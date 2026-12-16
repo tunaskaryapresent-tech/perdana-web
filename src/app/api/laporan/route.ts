@@ -102,8 +102,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const uniqueTitles = [...new Set(selectedTrips.map((t) => t.judul.trim()).filter(Boolean))];
     const judulGabungan =
-      String(body.judulGabungan || '').trim() || selectedTrips.map((t) => t.judul).join(' & ');
+      String(body.judulGabungan || '').trim() || uniqueTitles.join(' & ');
 
     const kodeLaporan = await generateNextCode('laporan', 'LPR');
 

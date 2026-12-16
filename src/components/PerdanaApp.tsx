@@ -257,24 +257,27 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
       {/* Main Content */}
       <main className="no-print flex-1 flex flex-col h-full overflow-hidden min-w-0">
-        <header className="no-print h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 md:px-8 shrink-0">
-          <div className="flex items-center gap-3">
+        <header className="no-print h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-3.5 md:px-8 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-700"
+              className="md:hidden w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-700 shrink-0"
               aria-label="Buka menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-base font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-500 truncate">
+            <div className="md:hidden shrink-0">
+              <PerdanaLogo size="sm" />
+            </div>
+            <span className="text-[15px] font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-500 truncate">
               {activeNavTitle}
             </span>
           </div>
           <button
             type="button"
             onClick={() => handleNavigate('profil')}
-            className="flex items-center gap-3 text-right group"
+            className="flex items-center gap-3 text-right group shrink-0"
             title="Buka Profil"
           >
             <div className="hidden sm:block">
@@ -289,7 +292,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           </button>
         </header>
 
-        <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8">
+        <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8">
           {loadingData && !appData ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-3">
               <Loader2 className="w-8 h-8 animate-spin text-[#811317]" />
@@ -398,6 +401,57 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             </>
           ) : null}
         </div>
+
+        {/* Mobile Bottom Navigation Bar — navigasi 1 jempol yang nyaman di HP */}
+        <nav
+          aria-label="Navigasi cepat mobile"
+          className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        >
+          <div className="grid grid-cols-5 gap-1">
+            {(
+              [
+                { id: 'dasbor', label: 'Dasbor', icon: Home },
+                { id: 'pengajuan', label: 'Pengajuan', icon: FileText },
+                { id: 'laporan', label: 'Laporan', icon: ClipboardList },
+                { id: 'pembayaran', label: 'Bayar', icon: DollarSign },
+              ] as { id: MenuId; label: string; icon: React.ComponentType<{ className?: string }> }[]
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activePage === item.id;
+              const allowed = session.role === 'Admin' || allowedMenus.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={!allowed}
+                  onClick={() => handleNavigate(item.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors ${
+                    active
+                      ? 'text-[#811317] bg-red-50/80 font-bold'
+                      : allowed
+                        ? 'text-slate-500 hover:text-slate-800 font-medium'
+                        : 'text-slate-300 opacity-50'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] leading-tight truncate max-w-full">{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors ${
+                !['dasbor', 'pengajuan', 'laporan', 'pembayaran'].includes(activePage)
+                  ? 'text-[#811317] bg-red-50/80 font-bold'
+                  : 'text-slate-500 hover:text-slate-800 font-medium'
+              }`}
+            >
+              <Menu className="w-5 h-5" />
+              <span className="text-[10px] leading-tight">Menu</span>
+            </button>
+          </div>
+        </nav>
       </main>
 
       {appData && (

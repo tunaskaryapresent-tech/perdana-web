@@ -1,8 +1,7 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
-import QrCodeBox from './QrCodeBox';
 import {
   cariUserDiList,
   formatRupiah,
@@ -231,6 +230,23 @@ export default function PrintDocumentsModal({
   onClose,
 }: Props) {
   const [previewZoom, setPreviewZoom] = useState<number>(100);
+
+  useEffect(() => {
+    if (!request || typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    if (vw < 640) {
+      const isLand =
+        request.type === 'kuitansi' || request.type === 'spip' || request.type === 'bpk';
+      setPreviewZoom(isLand ? 34 : 46);
+    } else if (vw < 1024) {
+      const isLand =
+        request.type === 'kuitansi' || request.type === 'spip' || request.type === 'bpk';
+      setPreviewZoom(isLand ? 58 : 78);
+    } else {
+      setPreviewZoom(100);
+    }
+  }, [request]);
+
   if (!request) return null;
 
   const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
@@ -319,6 +335,20 @@ export default function PrintDocumentsModal({
       const tglPenetapan = formatTanggalIndo(p.tglBerangkat || new Date().toISOString().slice(0, 10));
       const isDense = pesertaList.length >= 4 || rawMaksud.length > 180;
       const isVeryDense = pesertaList.length >= 8 || rawMaksud.length > 320;
+      const maxNamaLen = Math.max(
+        ...pesertaList.map((n) => (cariUserDiList(n, pegawai)?.namaLengkap || n).length),
+        0
+      );
+      const maxJabLen = Math.max(
+        ...pesertaList.map((n) => (cariUserDiList(n, pegawai)?.jabatan || '').length),
+        0
+      );
+      const kepadaFontClass =
+        maxNamaLen >= 30 || maxJabLen >= 32 || isVeryDense
+          ? 'text-[8.1pt] leading-[1.24]'
+          : maxNamaLen >= 25 || isDense
+            ? 'text-[8.6pt] leading-[1.28]'
+            : 'text-[9.1pt] leading-[1.34]';
 
       return (
         <FitSinglePageSheet
@@ -441,15 +471,11 @@ export default function PrintDocumentsModal({
                 <td className={`align-top ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>Kepada</td>
                 <td className={`align-top text-center ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>:</td>
                 <td className={`align-top ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>
-                  <table
-                    className={`w-full table-fixed border-collapse ${
-                      isDense ? 'text-[8.8pt] leading-[1.28]' : 'text-[9.4pt] leading-[1.35]'
-                    }`}
-                  >
+                  <table className={`w-full table-fixed border-collapse ${kepadaFontClass}`}>
                     <colgroup>
                       <col style={{ width: '18px' }} />
-                      <col style={{ width: '34%' }} />
-                      <col style={{ width: '30%' }} />
+                      <col style={{ width: '44%' }} />
+                      <col style={{ width: '23%' }} />
                       <col />
                     </colgroup>
                     <tbody>
@@ -458,7 +484,7 @@ export default function PrintDocumentsModal({
                         return (
                           <tr key={idx}>
                             <td className="align-top py-[1.5px]">{idx + 1}</td>
-                            <td className="align-top py-[1.5px] pr-1.5 doc-wrap-text">
+                            <td className="align-top py-[1.5px] pr-2 whitespace-nowrap">
                               {u?.namaLengkap || nama}
                             </td>
                             <td className="align-top py-[1.5px] pr-1.5 doc-wrap-text">
@@ -483,12 +509,9 @@ export default function PrintDocumentsModal({
             </tbody>
           </table>
 
-          {/* BLOK QR VERIFIKASI (KIRI) + PENETAPAN & TANDA TANGAN (KANAN — terkunci 1 lembar) */}
-          <div className={`flex items-end justify-between gap-4 ${isDense ? 'mt-2.5' : 'mt-4'} print-avoid-break print-keep-with-prev`}>
-            <div className="pb-1">
-              <QrCodeBox kodePengajuan={p.kodePengajuan} size={isDense ? 58 : 64} />
-            </div>
-            <div className="w-[330px] text-[9.4pt] leading-[1.34]">
+          {/* BLOK PENETAPAN & TANDA TANGAN (Dijaga selalu di 1 lembar & nama/tanggal 1 baris) */}
+          <div className={`flex justify-end ${isDense ? 'mt-2.5' : 'mt-4'} print-avoid-break print-keep-with-prev`}>
+            <div className="min-w-[330px] text-[9.4pt] leading-[1.34]">
               <table className="w-full table-fixed border-collapse mb-2">
                 <colgroup>
                   <col style={{ width: '98px' }} />
@@ -514,8 +537,8 @@ export default function PrintDocumentsModal({
                 <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
                 <div className="mt-0.5">{ttd.jabatanTtd}</div>
                 <div className={isDense ? 'h-[42px]' : 'h-[52px]'} />
-                <div className="font-bold underline">{ttd.namaTtd}</div>
-                <div className="text-[9.2pt] mt-0.5">{ttd.barisNip || '-'}</div>
+                <div className="font-bold underline whitespace-nowrap">{ttd.namaTtd}</div>
+                <div className="text-[9.2pt] mt-0.5 whitespace-nowrap">{ttd.barisNip || '-'}</div>
               </div>
             </div>
           </div>
@@ -610,11 +633,11 @@ export default function PrintDocumentsModal({
                   </div>
 
                   {/* Tabel Utama 10 Baris (4 Kolom Presisi: No | Label | : | Nilai) */}
-                  <table className="spd-table text-[8.9pt]">
+                  <table className="spd-table text-[8.8pt]">
                     <colgroup>
-                      <col style={{ width: '26px' }} />
-                      <col style={{ width: '43%' }} />
-                      <col style={{ width: '14px' }} />
+                      <col style={{ width: '24px' }} />
+                      <col style={{ width: '38%' }} />
+                      <col style={{ width: '12px' }} />
                       <col />
                     </colgroup>
                     <tbody>
@@ -625,7 +648,7 @@ export default function PrintDocumentsModal({
                           Pejabat Pembuat Komitmen
                         </td>
                         <td className="pl-1.5 py-[3px] align-top">:</td>
-                        <td className="pr-2 py-[3px] align-top doc-wrap-text">{ppkName}</td>
+                        <td className="pr-2 py-[3px] align-top whitespace-nowrap">{ppkName}</td>
                       </tr>
 
                       {/* 2 */}
@@ -635,8 +658,10 @@ export default function PrintDocumentsModal({
                           Nama/NIP Pegawai yang diperintahkan
                         </td>
                         <td className="pl-1.5 py-[3px] align-top">:</td>
-                        <td className="pr-2 py-[3px] align-top doc-wrap-text">
-                          {u?.namaLengkap || nama} / {u?.gigit || '-'}
+                        <td className="pr-2 py-[3px] align-top">
+                          <span className="whitespace-nowrap">{u?.namaLengkap || nama}</span>
+                          {' / '}
+                          <span className="whitespace-nowrap">{u?.gigit || '-'}</span>
                         </td>
                       </tr>
 
@@ -838,12 +863,9 @@ export default function PrintDocumentsModal({
                     </tbody>
                   </table>
 
-                  {/* Blok QR Verifikasi (Kiri) + Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
-                  <div className="flex items-end justify-between gap-4 mt-2.5 print-avoid-break print-keep-with-prev">
-                    <div className="pb-1">
-                      <QrCodeBox kodePengajuan={p.kodePengajuan} size={58} />
-                    </div>
-                    <div className="w-[325px] text-[9pt] leading-[1.3]">
+                  {/* Blok Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
+                  <div className="flex justify-end mt-2.5 print-avoid-break print-keep-with-prev">
+                    <div className="min-w-[325px] text-[9pt] leading-[1.3]">
                       <table className="w-full table-fixed border-collapse mb-2">
                         <colgroup>
                           <col style={{ width: '98px' }} />
@@ -869,8 +891,8 @@ export default function PrintDocumentsModal({
                         <div>KABUPATEN SUKABUMI</div>
                         <div>Pejabat Pembuat Komitmen,</div>
                         <div className="h-[46px]" />
-                        <div className="font-bold underline">{ppkName}</div>
-                        <div>NIP. {ppkNip}</div>
+                        <div className="font-bold underline whitespace-nowrap">{ppkName}</div>
+                        <div className="whitespace-nowrap">NIP. {ppkNip}</div>
                       </div>
                     </div>
                   </div>
@@ -934,8 +956,8 @@ export default function PrintDocumentsModal({
                           <div className="px-2.5 py-1.5 text-center">
                             <div className="font-bold">Sekretaris</div>
                             <div className="h-[38px]" />
-                            <div className="font-bold underline">{sekretaris.namaTtd}</div>
-                            <div>{sekretaris.barisNip}</div>
+                            <div className="font-bold underline whitespace-nowrap">{sekretaris.namaTtd}</div>
+                            <div className="whitespace-nowrap">{sekretaris.barisNip}</div>
                           </div>
                         </td>
                       </tr>
@@ -1124,8 +1146,8 @@ export default function PrintDocumentsModal({
                           <div className="text-center mt-1.5">
                             <div className="font-bold">Pejabat Pembuat Komitmen</div>
                             <div className="h-[36px]" />
-                            <div className="font-bold underline">{ppkName}</div>
-                            <div>NIP. {ppkNip}</div>
+                            <div className="font-bold underline whitespace-nowrap">{ppkName}</div>
+                            <div className="whitespace-nowrap">NIP. {ppkNip}</div>
                           </div>
                         </td>
                         <td className="border border-black px-2.5 py-1.5 align-top">
@@ -1137,8 +1159,8 @@ export default function PrintDocumentsModal({
                           <div className="text-center mt-3.5">
                             <div className="font-bold">Pejabat Pembuat Komitmen</div>
                             <div className="h-[36px]" />
-                            <div className="font-bold underline">{ppkName}</div>
-                            <div>NIP. {ppkNip}</div>
+                            <div className="font-bold underline whitespace-nowrap">{ppkName}</div>
+                            <div className="whitespace-nowrap">NIP. {ppkNip}</div>
                           </div>
                         </td>
                       </tr>
@@ -1171,7 +1193,7 @@ export default function PrintDocumentsModal({
     }
 
     // =========================================================================
-    // 3. LAPORAN PERJALANAN DINAS (DRAFT) — F4
+    // 3. LAPORAN PERJALANAN DINAS (DRAFT) — F4 (Bisa 1 atau 2 ST sekaligus + TTD Semua Peserta)
     // =========================================================================
     if (request.type === 'laporan') {
       const l = request.laporan;
@@ -1180,21 +1202,57 @@ export default function PrintDocumentsModal({
         .map((s) => s.trim())
         .filter(Boolean);
       const trips = allPengajuan.filter((p) => codes.includes(p.kodePengajuan));
-      const nomorStGabungan = trips.map((t) => t.nomorSt || '-').join(' & ');
-      const tujuanGabungan = [...new Set(trips.map((t) => t.tujuan))].join(' dan ');
-      const waktuGabungan = trips
-        .map((t) =>
-          t.tglBerangkat === t.tglKembali
-            ? formatTanggalIndo(t.tglBerangkat)
-            : `${formatTanggalIndo(t.tglBerangkat)} s.d. ${formatTanggalIndo(t.tglKembali)}`
-        )
-        .join(' dan ');
-      const totalHari = trips.reduce((acc, t) => acc + hitungLamaHari(t.tglBerangkat, t.tglKembali), 0);
+      const isMergedTwoSt = trips.length > 1;
+      const nomorStLines = trips.map((t) =>
+        isMergedTwoSt ? `${t.nomorSt || t.kodePengajuan} (${t.kategori})` : t.nomorSt || '-'
+      );
+      const judulBersih =
+        [...new Set(trips.map((t) => t.judul.trim()).filter(Boolean))].join(' & ') || l.judulGabungan;
+      const tujuanGabungan = [...new Set(trips.map((t) => t.tujuan.trim()).filter(Boolean))].join(' dan ');
+      const waktuUnik = [
+        ...new Set(
+          trips.map((t) =>
+            t.tglBerangkat === t.tglKembali
+              ? formatTanggalIndo(t.tglBerangkat)
+              : `${formatTanggalIndo(t.tglBerangkat)} s.d. ${formatTanggalIndo(t.tglKembali)}`
+          )
+        ),
+      ];
+      const waktuGabungan = waktuUnik.join(' dan ');
+
+      // Hitung jumlah hari unik (tidak menggandakan hari jika 2 ST Komisioner + Sekretariat di tanggal yang sama)
+      const uniqueDateKeys = new Set<string>();
+      for (const t of trips) {
+        const p1 = (t.tglBerangkat || '').slice(0, 10).split('-').map(Number);
+        const p2 = (t.tglKembali || '').slice(0, 10).split('-').map(Number);
+        if (p1.length === 3 && p2.length === 3) {
+          const cur = new Date(p1[0], p1[1] - 1, p1[2]);
+          const end = new Date(p2[0], p2[1] - 1, p2[2]);
+          let guard = 0;
+          while (cur <= end && guard < 60) {
+            uniqueDateKeys.add(`${cur.getFullYear()}-${cur.getMonth()}-${cur.getDate()}`);
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+          }
+        }
+      }
+      const totalHari =
+        uniqueDateKeys.size > 0
+          ? uniqueDateKeys.size
+          : trips[0]
+            ? hitungLamaHari(trips[0].tglBerangkat, trips[0].tglKembali)
+            : 1;
 
       const rawPeserta = trips.flatMap((t) => parseDaftarPeserta(t.peserta, pegawai));
       const uniqueSorted = sortPesertaByHierarki([...new Set(rawPeserta)], pegawai);
-      const perwakilanUser = uniqueSorted[0] ? cariUserDiList(uniqueSorted[0], pegawai) : null;
       const isFotoImage = Boolean(l.fotoDocId && /\.(jpg|jpeg|png|webp)$/i.test(l.fotoFileName || ''));
+      const manySigners = uniqueSorted.length >= 5;
+
+      // Kelompokkan peserta berpasangan (2 per baris) untuk kolom TTD agar tidak terpotong antar halaman
+      const signerRows: string[][] = [];
+      for (let i = 0; i < uniqueSorted.length; i += 2) {
+        signerRows.push(uniqueSorted.slice(i, i + 2));
+      }
 
       return (
         <FitSinglePageSheet
@@ -1205,7 +1263,18 @@ export default function PrintDocumentsModal({
           <KopSuratInstansiResmi compact />
           <div className="text-center mb-4">
             <h1 className="text-[11.5pt] font-bold tracking-[0.04em] uppercase">LAPORAN PERJALANAN DINAS</h1>
-            <p className="text-[10pt] mt-0.5">NOMOR SURAT TUGAS : {nomorStGabungan || '-'}</p>
+            {nomorStLines.length <= 1 ? (
+              <p className="text-[10pt] mt-0.5">NOMOR SURAT TUGAS : {nomorStLines[0] || '-'}</p>
+            ) : (
+              <div className="text-[9.5pt] mt-0.5 leading-snug">
+                <div className="font-semibold">NOMOR SURAT TUGAS GABUNGAN :</div>
+                {nomorStLines.map((line, i) => (
+                  <div key={i}>
+                    {i + 1}. {line}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <table className="w-full text-xs mb-4 border-collapse">
@@ -1213,7 +1282,7 @@ export default function PrintDocumentsModal({
               <tr>
                 <td className="py-1 w-44 font-semibold align-top">1. Nama Kegiatan</td>
                 <td className="py-1 w-4 align-top">:</td>
-                <td className="py-1 font-bold">{l.judulGabungan}</td>
+                <td className="py-1 font-bold">{judulBersih}</td>
               </tr>
               <tr>
                 <td className="py-1 font-semibold align-top">2. Daerah / Tujuan</td>
@@ -1236,8 +1305,11 @@ export default function PrintDocumentsModal({
                       const u = cariUserDiList(nama, pegawai);
                       return (
                         <li key={idx}>
-                          <strong>{u?.namaLengkap || nama}</strong>
-                          {u?.gigit && u.gigit !== '-' ? ` (NIP. ${u.gigit})` : ''}
+                          <strong className="whitespace-nowrap">{u?.namaLengkap || nama}</strong>
+                          {u?.jabatan ? ` — ${u.jabatan}` : ''}
+                          {u?.gigit && u.gigit !== '-' ? (
+                            <span className="whitespace-nowrap">{` (NIP. ${u.gigit})`}</span>
+                          ) : null}
                         </li>
                       );
                     })}
@@ -1254,32 +1326,77 @@ export default function PrintDocumentsModal({
             </div>
           </div>
 
-          <div className="print-avoid-break">
-            {isFotoImage && l.fotoDocId && (
-              <div className="mb-4">
-                <h2 className="text-xs font-bold uppercase mb-1.5">6. Dokumentasi Kegiatan</h2>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/documents/${l.fotoDocId}`}
-                  alt="Dokumentasi Kegiatan"
-                  className="max-h-56 rounded-lg border border-slate-300 object-contain mx-auto"
-                />
+          {isFotoImage && l.fotoDocId && (
+            <div className="mb-4 print-avoid-break">
+              <h2 className="text-xs font-bold uppercase mb-1.5">6. Dokumentasi Kegiatan</h2>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/documents/${l.fotoDocId}`}
+                alt="Dokumentasi Kegiatan"
+                className="max-h-56 rounded-lg border border-slate-300 object-contain mx-auto"
+              />
+            </div>
+          )}
+
+          {/* BLOK TANDA TANGAN WAJIB UNTUK SELURUH PESERTA PERJALANAN DINAS */}
+          <div className="mt-5 print-avoid-break print-keep-with-prev">
+            <div className="text-right text-xs mb-3">
+              <p className="whitespace-nowrap">
+                {satker.city}, {todayStr}
+              </p>
+              <p className="font-semibold mt-0.5">Yang Melaporkan / Pelaksana Tugas,</p>
+            </div>
+
+            {uniqueSorted.length <= 1 ? (
+              (() => {
+                const nama0 = uniqueSorted[0] || '-';
+                const u0 = cariUserDiList(nama0, pegawai);
+                return (
+                  <div className="flex justify-end">
+                    <div className="min-w-[260px] text-center text-xs">
+                      {u0?.jabatan && <p className="text-[11px]">{u0.jabatan}</p>}
+                      <div className="h-14" />
+                      <p className="font-bold underline whitespace-nowrap">{u0?.namaLengkap || nama0}</p>
+                      {u0?.gigit && u0.gigit !== '-' && (
+                        <p className="text-[11px] whitespace-nowrap">NIP. {u0.gigit}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="space-y-4">
+                {signerRows.map((pair, rowIdx) => (
+                  <div
+                    key={rowIdx}
+                    className={`grid ${
+                      pair.length === 1 ? 'grid-cols-1 max-w-[50%] mx-auto' : 'grid-cols-2'
+                    } gap-x-6 gap-y-4 text-center print-avoid-break ${
+                      manySigners ? 'text-[8.6pt] leading-tight' : 'text-[9.2pt] leading-snug'
+                    }`}
+                  >
+                    {pair.map((nama, colIdx) => {
+                      const nomor = rowIdx * 2 + colIdx + 1;
+                      const u = cariUserDiList(nama, pegawai);
+                      return (
+                        <div key={nomor} className="px-1">
+                          <div className="font-medium text-slate-800">
+                            {nomor}. {u?.jabatan || 'Pelaksana Tugas'}
+                          </div>
+                          <div className={manySigners ? 'h-11' : 'h-14'} />
+                          <div className="font-bold underline whitespace-nowrap">
+                            {u?.namaLengkap || nama}
+                          </div>
+                          <div className="text-[8.3pt] whitespace-nowrap">
+                            {u?.gigit && u.gigit !== '-' ? `NIP. ${u.gigit}` : '\u00A0'}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             )}
-
-            <div className="flex justify-end mt-5 print-avoid-break print-keep-with-prev">
-              <div className="w-64 text-center text-xs">
-                <p>
-                  {satker.city}, {todayStr}
-                </p>
-                <p className="font-semibold mt-0.5">Yang Melaporkan,</p>
-                <div className="h-14" />
-                <p className="font-bold underline">{perwakilanUser?.namaLengkap || uniqueSorted[0] || '-'}</p>
-                {perwakilanUser?.gigit && perwakilanUser.gigit !== '-' && (
-                  <p className="text-[11px]">NIP. {perwakilanUser.gigit}</p>
-                )}
-              </div>
-            </div>
           </div>
         </FitSinglePageSheet>
       );
@@ -1494,8 +1611,8 @@ export default function PrintDocumentsModal({
                     <div className="text-center">
                       <div>Bendahara,</div>
                       <div className="h-[46px]" />
-                      <div className="font-bold underline">{m.namaBendahara}</div>
-                      <div>NIP. {m.nipBendahara}</div>
+                      <div className="font-bold underline whitespace-nowrap">{m.namaBendahara}</div>
+                      <div className="whitespace-nowrap">NIP. {m.nipBendahara}</div>
                     </div>
                   </div>
 
@@ -1508,8 +1625,8 @@ export default function PrintDocumentsModal({
                     <div className="text-center">
                       <div>Yang Menerima</div>
                       <div className="h-[46px]" />
-                      <div className="font-bold underline doc-wrap-text">{pst.nama}</div>
-                      <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
+                      <div className="font-bold underline whitespace-nowrap">{pst.nama}</div>
+                      <div className="whitespace-nowrap">{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
                     </div>
                   </div>
                 </div>
@@ -1553,13 +1670,13 @@ export default function PrintDocumentsModal({
 
                 {/* Blok Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
                 <div className="flex justify-end mt-1 print-avoid-break print-keep-with-prev">
-                  <div className="w-[270px] text-center text-[9.2pt] leading-[1.3]">
+                  <div className="min-w-[270px] text-center text-[9.2pt] leading-[1.3]">
                     <div className="font-bold uppercase">KOMISI PEMILIHAN UMUM</div>
                     <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
                     <div>Pejabat Pembuat Komitmen,</div>
                     <div className="h-[46px]" />
-                    <div className="font-bold underline">{m.namaPpk}</div>
-                    <div>NIP. {m.nipPpk}</div>
+                    <div className="font-bold underline whitespace-nowrap">{m.namaPpk}</div>
+                    <div className="whitespace-nowrap">NIP. {m.nipPpk}</div>
                   </div>
                 </div>
               </FitSinglePageSheet>
@@ -1721,16 +1838,16 @@ export default function PrintDocumentsModal({
                     <div className="font-bold">Pejabat Pembuat Komitmen,</div>
                     <div className="font-bold">Komisi Pemilihan Umum Kabupaten Sukabumi</div>
                     <div className="h-[50px]" />
-                    <div className="font-bold">{m.namaPpk}</div>
-                    <div>NIP. {m.nipPpk}</div>
+                    <div className="font-bold whitespace-nowrap">{m.namaPpk}</div>
+                    <div className="whitespace-nowrap">NIP. {m.nipPpk}</div>
                   </div>
                   <div>
                     <div>Cisaat, {tglSingkat}</div>
                     <div className="font-bold">Yang melakukan Perjalanan Dinas</div>
                     <div className="invisible">.</div>
                     <div className="h-[50px]" />
-                    <div className="font-bold doc-wrap-text">{pst.nama}</div>
-                    <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
+                    <div className="font-bold whitespace-nowrap">{pst.nama}</div>
+                    <div className="whitespace-nowrap">{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
                   </div>
                 </div>
               </FitSinglePageSheet>
@@ -1917,15 +2034,15 @@ export default function PrintDocumentsModal({
                       <div>Mengetahui</div>
                       <div>Sekretaris KPU Kabupaten Sukabumi</div>
                       <div className="h-[48px]" />
-                      <div className="font-bold">{sekretaris.namaTtd}</div>
-                      <div>{sekretaris.barisNip}</div>
+                      <div className="font-bold whitespace-nowrap">{sekretaris.namaTtd}</div>
+                      <div className="whitespace-nowrap">{sekretaris.barisNip}</div>
                     </div>
                     <div>
                       <div>Cisaat, {todayStr}</div>
                       <div>Pejabat Pembuat Komitmen</div>
                       <div className="h-[48px]" />
-                      <div className="font-bold">{satker.defaultPpkName}</div>
-                      <div>NIP. {satker.defaultPpkNip}</div>
+                      <div className="font-bold whitespace-nowrap">{satker.defaultPpkName}</div>
+                      <div className="whitespace-nowrap">NIP. {satker.defaultPpkNip}</div>
                     </div>
                   </div>
                 </td>
@@ -2088,15 +2205,15 @@ export default function PrintDocumentsModal({
                       <div>Mengetahui</div>
                       <div>Sekretaris KPU Kabupaten Sukabumi</div>
                       <div className="h-[48px]" />
-                      <div className="font-bold">{sekretaris.namaTtd}</div>
-                      <div>{sekretaris.barisNip}</div>
+                      <div className="font-bold whitespace-nowrap">{sekretaris.namaTtd}</div>
+                      <div className="whitespace-nowrap">{sekretaris.barisNip}</div>
                     </div>
                     <div>
                       <div>Cisaat, {todayStr}</div>
                       <div>Pejabat Pembuat Komitmen</div>
                       <div className="h-[48px]" />
-                      <div className="font-bold">{satker.defaultPpkName}</div>
-                      <div>NIP. {satker.defaultPpkNip}</div>
+                      <div className="font-bold whitespace-nowrap">{satker.defaultPpkName}</div>
+                      <div className="whitespace-nowrap">NIP. {satker.defaultPpkNip}</div>
                     </div>
                   </div>
                 </td>

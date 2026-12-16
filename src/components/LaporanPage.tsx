@@ -12,7 +12,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { formatTanggalIndo } from '@/lib/perdana';
+import { formatTanggalIndo, parseDaftarPeserta } from '@/lib/perdana';
 import { uploadDocumentSafe } from '@/lib/upload';
 import type { LaporanItem, PembayaranItem, PengajuanItem } from '@/lib/types';
 
@@ -104,8 +104,8 @@ export default function LaporanPage({
 
   function handleExpandDescription() {
     if (selectedTrips.length === 0) return;
-    const judulList = selectedTrips.map((t) => t.judul).join(' dan ');
-    const tujuanList = [...new Set(selectedTrips.map((t) => t.tujuan))].join(' serta ');
+    const judulList = [...new Set(selectedTrips.map((t) => t.judul.trim()).filter(Boolean))].join(' dan ');
+    const tujuanList = [...new Set(selectedTrips.map((t) => t.tujuan.trim()).filter(Boolean))].join(' serta ');
     const baseNote = deskripsi.trim();
 
     const template = [
@@ -158,7 +158,7 @@ export default function LaporanPage({
         body: JSON.stringify({
           action: 'create',
           pengajuanIds: selectedCodes,
-          judulGabungan: selectedTrips.map((t) => t.judul).join(' & '),
+          judulGabungan: [...new Set(selectedTrips.map((t) => t.judul.trim()).filter(Boolean))].join(' & '),
           deskripsi,
           fotoDocId: foto.id,
           fotoFileName: foto.fileName,
@@ -359,11 +359,11 @@ export default function LaporanPage({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
                     <button
                       type="button"
                       onClick={() => onPrintLaporan(l)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Printer className="w-3.5 h-3.5" /> Cetak Draft
                     </button>
@@ -372,7 +372,7 @@ export default function LaporanPage({
                         type="button"
                         disabled={uploadingTtd}
                         onClick={() => triggerUploadScanTtd(l.id)}
-                        className="px-3.5 py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
                       >
                         {uploadingTtd && uploadTargetLaporanId === l.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -393,11 +393,26 @@ export default function LaporanPage({
           {step === 1 ? (
             <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-5">
               <div>
-                <h3 className="font-bold text-slate-800">Langkah 1: Pilih Pengajuan Perjalanan</h3>
+                <h3 className="font-bold text-slate-800">Langkah 1: Pilih Pengajuan Perjalanan (1 atau 2 ST)</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Pilih 1 atau maksimal 2 perjalanan dinas (berstatus Disetujui) untuk digabungkan ke dalam laporan.
+                  Anda dapat memilih <strong>1 ST</strong> atau menggabungkan <strong>2 ST sekaligus</strong> (misal: 1 ST Komisioner + 1 ST Sekretariat pada kegiatan yang sama) dalam 1 Laporan Perjalanan Dinas. Seluruh peserta dari ST terpilih otomatis mendapat kolom TTD.
                 </p>
               </div>
+
+              {selectedTrips.length === 2 && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+                  <span>
+                    <strong>Mode Gabungan 2 ST Aktif:</strong>{' '}
+                    {selectedTrips.map((t) => `${t.kategori} (${t.nomorSt || t.kodePengajuan})`).join(' + ')}
+                  </span>
+                  <span className="font-bold whitespace-nowrap">
+                    {
+                      new Set(selectedTrips.flatMap((t) => parseDaftarPeserta(t.peserta))).size
+                    }{' '}
+                    Peserta (Semua TTD)
+                  </span>
+                </div>
+              )}
 
               <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
                 {approvedTrips.length === 0 ? (
@@ -407,6 +422,7 @@ export default function LaporanPage({
                 ) : (
                   approvedTrips.map((p) => {
                     const checked = selectedCodes.includes(p.kodePengajuan);
+                    const jumlahPeserta = parseDaftarPeserta(p.peserta).length;
                     return (
                       <label
                         key={p.id}
@@ -420,12 +436,23 @@ export default function LaporanPage({
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleTrip(p.kodePengajuan)}
-                          className="mt-0.5 w-4 h-4 accent-[#811317]"
+                          className="mt-1 w-4 h-4 accent-[#811317] shrink-0"
                         />
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-red-50 text-[#811317]">
+                              {p.kategori}
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                              {p.nomorSt || p.kodePengajuan}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              • {jumlahPeserta} Peserta
+                            </span>
+                          </div>
                           <p className="text-sm font-bold text-slate-900">{p.judul}</p>
                           <p className="text-xs text-slate-500 mt-0.5">
-                            {p.kodePengajuan} • {p.tujuan} • {formatTanggalIndo(p.tglBerangkat)}
+                            {p.tujuan} • {formatTanggalIndo(p.tglBerangkat)}
                           </p>
                         </div>
                       </label>
