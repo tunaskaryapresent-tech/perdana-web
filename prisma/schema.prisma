@@ -24,6 +24,7 @@ model User {
   peranSistem       String    @default("Pegawai")
   isKomisaris       Boolean   @default(false)
   statusData        String    @default("ACTIVE")
+  avatarDocId       Int?
   otpCode           String    @default("")
   otpExpiry         DateTime?
   createdAt         DateTime  @default(now())

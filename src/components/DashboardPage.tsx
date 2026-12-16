@@ -9,19 +9,29 @@ import {
   CalendarDays,
   Car,
   CheckCircle2,
+  ClipboardList,
   FilePlus2,
   Files,
   MapPin,
   PieChart,
   PlaneTakeoff,
   TrendingUp,
+  UserCheck,
   Wallet,
 } from 'lucide-react';
-import { formatRupiah, formatTanggalSingkat } from '@/lib/perdana';
+import {
+  cariUserDiList,
+  formatRupiah,
+  formatTanggalSingkat,
+  hitungLamaHari,
+  parseDaftarPeserta,
+} from '@/lib/perdana';
 import type { DashboardStats, LaporanItem, MenuId, PegawaiItem, PengajuanItem } from '@/lib/types';
+import ScheduleCalendar from './ScheduleCalendar';
 
 interface Props {
   userName: string;
+  currentUser?: PegawaiItem | null;
   stats: DashboardStats;
   pengajuan?: PengajuanItem[];
   laporan?: LaporanItem[];
@@ -32,6 +42,7 @@ interface Props {
 
 export default function DashboardPage({
   userName,
+  currentUser = null,
   stats,
   pengajuan = [],
   laporan = [],
@@ -225,6 +236,28 @@ export default function DashboardPage({
       !completedReportCodes.has(p.kodePengajuan)
   );
 
+  // Ringkasan Personal ("Agenda Dinas Saya")
+  const myTrips = currentUser
+    ? pengajuan.filter((p) => {
+        if (p.status === 'Ditolak') return false;
+        const pesertaList = parseDaftarPeserta(p.peserta, pegawai);
+        return pesertaList.some((nama) => cariUserDiList(nama, [currentUser]) !== null);
+      })
+    : [];
+  const curYm = todayIso.slice(0, 7);
+  const myUpcomingTrips = myTrips
+    .filter((p) => p.tglKembali.slice(0, 10) >= todayIso)
+    .sort((a, b) => a.tglBerangkat.localeCompare(b.tglBerangkat));
+  const myPendingReports = myTrips.filter(
+    (p) =>
+      p.status === 'Disetujui' &&
+      p.tglKembali.slice(0, 10) < todayIso &&
+      !completedReportCodes.has(p.kodePengajuan)
+  );
+  const myDaysThisMonth = myTrips
+    .filter((p) => p.status === 'Disetujui' && p.tglBerangkat.startsWith(curYm))
+    .reduce((sum, p) => sum + hitungLamaHari(p.tglBerangkat, p.tglKembali), 0);
+
   return (
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -242,6 +275,79 @@ export default function DashboardPage({
           <FilePlus2 className="w-4 h-4" /> Buat Pengajuan
         </button>
       </div>
+
+      {/* Kartu Ringkasan Personal ("Agenda Dinas Saya") */}
+      {currentUser && (
+        <div className="bg-gradient-to-r from-[#811317] to-[#5a0b0e] text-white rounded-2xl p-4 sm:p-5 shadow-md">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-12 h-12 rounded-full bg-white/15 border-2 border-white/40 flex items-center justify-center font-extrabold text-lg shrink-0 overflow-hidden">
+                {currentUser.avatarDocId ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/documents/${currentUser.avatarDocId}`}
+                    alt={currentUser.namaLengkap}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  (currentUser.namaLengkap || 'U').charAt(0).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-200 inline-flex items-center gap-1">
+                    <UserCheck className="w-3.5 h-3.5" /> Agenda Dinas Saya
+                  </span>
+                </div>
+                <p className="text-sm sm:text-base font-bold truncate mt-0.5">
+                  {currentUser.namaLengkap}
+                </p>
+                <p className="text-xs text-white/75 truncate">{currentUser.jabatan}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
+              <div className="bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-center">
+                <p className="text-lg font-extrabold tabular-nums">{myUpcomingTrips.length}</p>
+                <p className="text-[10px] sm:text-[11px] text-white/80">Jadwal Aktif</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('laporan')}
+                className="bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-3 py-2 text-center transition-colors"
+              >
+                <p className="text-lg font-extrabold tabular-nums text-amber-200">
+                  {myPendingReports.length}
+                </p>
+                <p className="text-[10px] sm:text-[11px] text-white/80">Perlu Laporan</p>
+              </button>
+              <div className="bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-center">
+                <p className="text-lg font-extrabold tabular-nums">{myDaysThisMonth}</p>
+                <p className="text-[10px] sm:text-[11px] text-white/80">Hari Bulan Ini</p>
+              </div>
+            </div>
+          </div>
+
+          {myUpcomingTrips.length > 0 && (
+            <div className="mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <ClipboardList className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate">
+                  Terdekat: <strong>{myUpcomingTrips[0].judul}</strong> ({myUpcomingTrips[0].tujuan},{' '}
+                  {formatTanggalSingkat(myUpcomingTrips[0].tglBerangkat)})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('pengajuan')}
+                className="text-[11px] font-bold text-amber-200 hover:underline shrink-0"
+              >
+                Lihat Jadwal →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Pengingat Laporan Perjalanan Dinas Belum Diunggah */}
       {overdueReports.length > 0 && (
@@ -346,6 +452,9 @@ export default function DashboardPage({
           </h3>
         </div>
       </div>
+
+      {/* Kalender Jadwal Dinas Interaktif */}
+      <ScheduleCalendar pengajuan={pengajuan} pegawai={pegawai} />
 
       {/* 4 Multi-dimensional Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

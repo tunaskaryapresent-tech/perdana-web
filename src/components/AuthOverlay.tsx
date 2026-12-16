@@ -194,8 +194,23 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
           backgroundSize: '36px 36px',
         }}
       >
-        <div className="flex items-center gap-3.5 relative z-10">
-          <PerdanaLogo size="lg" />
+        {/* Ambient animated orbs */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-rose-500/20 blur-3xl animate-login-float"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-28 -left-24 w-[26rem] h-[26rem] rounded-full bg-amber-400/15 blur-3xl animate-login-float-reverse"
+        />
+        <div className="flex items-center gap-3.5 relative z-10 animate-login-card">
+          <div className="relative overflow-hidden rounded-xl">
+            <PerdanaLogo size="lg" />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 w-8 bg-white/25 blur-[2px] animate-login-shimmer"
+            />
+          </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-extrabold tracking-wider text-white">PERDANA</span>
@@ -209,7 +224,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
           </div>
         </div>
 
-        <div className="space-y-7 my-auto py-8 relative z-10 max-w-xl">
+        <div className="space-y-7 my-auto py-8 relative z-10 max-w-xl animate-login-card">
           <div className="space-y-3">
             <h1 className="text-3xl xl:text-[34px] font-bold tracking-tight text-white leading-tight">
               Sistem Pengajuan &amp; Manajemen Perjalanan Dinas
@@ -225,7 +240,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
               return (
                 <div
                   key={item.title}
-                  className="p-4 rounded-xl bg-black/20 border border-white/10 space-y-2"
+                  className="p-4 rounded-xl bg-black/20 border border-white/10 space-y-2 hover:bg-white/10 hover:-translate-y-0.5 transition-all duration-300"
                 >
                   <div className="w-8 h-8 rounded-lg bg-white/15 text-amber-200 flex items-center justify-center">
                     <Icon className="w-4 h-4" />
@@ -248,18 +263,32 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
       </aside>
 
       {/* RIGHT PANEL: Form Autentikasi Bersih (Desktop & Mobile) */}
-      <main className="flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-10">
+      <main className="flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-10 relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="lg:hidden pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-red-200/40 blur-3xl animate-login-float"
+        />
+        <div
+          aria-hidden="true"
+          className="lg:hidden pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-amber-100/50 blur-3xl animate-login-float-reverse"
+        />
         {/* Mobile Header Lockup */}
-        <div className="lg:hidden flex items-center justify-center gap-3 pt-2 pb-5">
-          <PerdanaLogo size="sm" />
+        <div className="lg:hidden flex items-center justify-center gap-3 pt-2 pb-5 relative z-10 animate-login-card">
+          <div className="relative overflow-hidden rounded-xl">
+            <PerdanaLogo size="sm" />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 w-6 bg-white/30 blur-[2px] animate-login-shimmer"
+            />
+          </div>
           <div className="leading-tight">
             <div className="text-base font-extrabold tracking-wider text-[#811317]">PERDANA</div>
             <div className="text-xs text-slate-500">KPU Kabupaten Sukabumi</div>
           </div>
         </div>
 
-        <div className="w-full max-w-[430px] mx-auto my-auto">
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div className="w-full max-w-[430px] mx-auto my-auto relative z-10 animate-login-card">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-lg shadow-slate-900/5 overflow-hidden">
             <div className="h-1.5 w-full bg-[#811317]" />
 
             <div className="p-6 sm:p-8 space-y-5">

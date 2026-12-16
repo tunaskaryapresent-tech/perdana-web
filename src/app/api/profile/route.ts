@@ -17,6 +17,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, message: 'Akun pengguna tidak ditemukan.' }, { status: 404 });
     }
 
+    if (action === 'updateAvatar') {
+      const avatarDocId = body.avatarDocId ? Number(body.avatarDocId) : null;
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { avatarDocId },
+      });
+      await appendAuditLog(
+        user.kodeUser,
+        user.namaBelakang,
+        'Update Foto Profil',
+        user.kodeUser,
+        avatarDocId ? 'Foto profil berhasil diperbarui' : 'Foto profil dihapus'
+      );
+      return NextResponse.json({
+        ok: true,
+        message: avatarDocId ? 'Foto profil berhasil diperbarui.' : 'Foto profil berhasil dihapus.',
+      });
+    }
+
     if (action === 'updateKontak') {
       const email = String(body.email || '').trim();
       const telepon = String(body.telepon || '').trim();

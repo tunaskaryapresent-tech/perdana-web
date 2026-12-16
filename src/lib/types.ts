@@ -37,6 +37,7 @@ export interface PegawaiItem {
   peranSistem: RoleName;
   isKomisaris: boolean;
   statusData: string;
+  avatarDocId?: number | null;
 }
 
 export interface PengajuanItem {

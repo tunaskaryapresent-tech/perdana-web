@@ -194,6 +194,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
       peranSistem,
       isKomisaris: u.isKomisaris,
       statusData: u.statusData,
+      avatarDocId: u.avatarDocId ?? null,
     };
   });
 

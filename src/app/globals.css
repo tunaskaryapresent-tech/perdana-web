@@ -78,6 +78,60 @@ h4 {
   animation: fadeIn 0.2s ease;
 }
 
+@keyframes loginFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -22px, 0) scale(1.06);
+  }
+}
+
+@keyframes loginFloatReverse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-20px, 18px, 0) scale(1.08);
+  }
+}
+
+@keyframes loginCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes loginShimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.animate-login-float {
+  animation: loginFloat 11s ease-in-out infinite;
+}
+
+.animate-login-float-reverse {
+  animation: loginFloatReverse 13s ease-in-out infinite;
+}
+
+.animate-login-card {
+  animation: loginCardIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-login-shimmer {
+  animation: loginShimmer 4.5s ease-in-out infinite;
+}
+
 @page {
   size: 215mm 330mm;
   margin: 12mm 16mm;

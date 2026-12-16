@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
+  FolderArchive,
   Link2,
   Loader2,
   Printer,
   Receipt,
   RefreshCw,
+  Search,
   Send,
   ShieldCheck,
   Wallet,
@@ -45,7 +47,7 @@ interface Props {
   userRole: RoleName;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error') => void;
-  onPrintDocument: (type: 'rpd' | 'kuitansi', item: PembayaranItem) => void;
+  onPrintDocument: (type: 'rpd' | 'kuitansi' | 'bundel', item: PembayaranItem) => void;
 }
 
 export default function PembayaranPage({
@@ -60,6 +62,9 @@ export default function PembayaranPage({
   onPrintDocument,
 }: Props) {
   const [tab, setTab] = useState<'daftar' | 'buat'>('daftar');
+  const [searchPay, setSearchPay] = useState('');
+  const [filterMonthPay, setFilterMonthPay] = useState('Semua');
+  const [filterStatusPay, setFilterStatusPay] = useState('Semua');
   const [selectedKodePengajuan, setSelectedKodePengajuan] = useState('');
   const [sumberDana, setSumberDana] = useState(SUMBER_DANA_LIST[0].value);
   const [akunBelanja, setAkunBelanja] = useState('524111');
@@ -132,6 +137,31 @@ export default function PembayaranPage({
       (p) => validCodes.has(p.kodePengajuan) && !alreadyPaidCodes.has(p.kodePengajuan)
     );
   }, [laporan, pengajuan, pembayaran]);
+
+  const availablePayMonths = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of pembayaran) {
+      const ym = (m.tglBerangkat || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) set.add(ym);
+    }
+    return [...set].sort((a, b) => b.localeCompare(a));
+  }, [pembayaran]);
+
+  const filteredPembayaran = useMemo(() => {
+    const q = searchPay.trim().toLowerCase();
+    return pembayaran.filter((m) => {
+      const okMonth = filterMonthPay === 'Semua' || (m.tglBerangkat || '').startsWith(filterMonthPay);
+      const okStatus = filterStatusPay === 'Semua' || m.status === filterStatusPay;
+      const okSearch =
+        !q ||
+        m.judulPengajuan.toLowerCase().includes(q) ||
+        m.tujuanPengajuan.toLowerCase().includes(q) ||
+        m.kodePembayaran.toLowerCase().includes(q) ||
+        m.akunBelanja.toLowerCase().includes(q) ||
+        m.nomorSt.toLowerCase().includes(q);
+      return okMonth && okStatus && okSearch;
+    });
+  }, [pembayaran, searchPay, filterMonthPay, filterStatusPay]);
 
   const selectedTrip = useMemo(
     () => eligiblePengajuan.find((p) => p.kodePengajuan === selectedKodePengajuan) || null,
@@ -424,13 +454,49 @@ export default function PembayaranPage({
 
       {tab === 'daftar' ? (
         <div className="space-y-4">
-          {pembayaran.length === 0 ? (
+          {/* Smart Filter Pembayaran */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="relative sm:col-span-6">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchPay}
+                onChange={(e) => setSearchPay(e.target.value)}
+                placeholder="Cari kegiatan, tujuan, kode, atau MAK..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#881C1F]"
+              />
+            </div>
+            <select
+              value={filterMonthPay}
+              onChange={(e) => setFilterMonthPay(e.target.value)}
+              className="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
+            >
+              <option value="Semua">Semua Bulan</option>
+              {availablePayMonths.map((ym) => (
+                <option key={ym} value={ym}>
+                  Bulan {ym}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterStatusPay}
+              onChange={(e) => setFilterStatusPay(e.target.value)}
+              className="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
+            >
+              <option value="Semua">Semua Status</option>
+              <option value="Disetujui">Disetujui</option>
+              <option value="Menunggu Admin">Menunggu Admin</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
+          </div>
+
+          {filteredPembayaran.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400">
               <Receipt className="w-10 h-10 mx-auto mb-3 opacity-40" />
-              <p className="text-sm font-semibold text-slate-600">Belum ada data pembayaran.</p>
+              <p className="text-sm font-semibold text-slate-600">Tidak ada data pembayaran sesuai filter.</p>
             </div>
           ) : (
-            pembayaran.map((item) => {
+            filteredPembayaran.map((item) => {
               const badge =
                 item.status === 'Disetujui'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -516,6 +582,14 @@ export default function PembayaranPage({
                           className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
                         >
                           <Printer className="w-3.5 h-3.5" /> Kuitansi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onPrintDocument('bundel', item)}
+                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5"
+                          title="Cetak 1 paket lengkap: ST + SPD + Laporan + RPD + Kuitansi"
+                        >
+                          <FolderArchive className="w-3.5 h-3.5" /> Bundel SPJ
                         </button>
                       </>
                     )}

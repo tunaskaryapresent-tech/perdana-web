@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -51,6 +51,9 @@ const NAV_ITEMS: { id: MenuId; label: string; icon: React.ComponentType<{ classN
   { id: 'profil', label: 'Profil', icon: User },
 ];
 
+const IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 menit sesi diam (silent background)
+const LAST_ACTIVE_KEY = 'perdana_last_active_ts';
+
 export default function PerdanaApp({ initialSession }: { initialSession: SessionUser | null }) {
   const [session, setSession] = useState<SessionUser | null>(initialSession);
   const [appData, setAppData] = useState<AppDataPayload | null>(null);
@@ -60,6 +63,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [printRequest, setPrintRequest] = useState<PrintRequest | null>(null);
+  const lastActiveRef = useRef<number>(Date.now());
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     const id = Date.now() + Math.random();
@@ -97,7 +101,103 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     }
   }, [session, fetchAppData]);
 
+  // Sesi login otomatis 3 menit diam di latar belakang (silent — tanpa notifikasi apapun)
+  useEffect(() => {
+    if (!session) return;
+
+    const nowInit = Date.now();
+    try {
+      const savedTs = Number(sessionStorage.getItem(LAST_ACTIVE_KEY) || '0');
+      if (savedTs > 0 && nowInit - savedTs >= IDLE_TIMEOUT_MS) {
+        sessionStorage.removeItem(LAST_ACTIVE_KEY);
+        fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'logout' }),
+        }).catch(() => {});
+        setSession(null);
+        setAppData(null);
+        setPrintRequest(null);
+        setActivePage('dasbor');
+        return;
+      }
+      lastActiveRef.current = nowInit;
+      sessionStorage.setItem(LAST_ACTIVE_KEY, String(nowInit));
+    } catch {
+      lastActiveRef.current = nowInit;
+    }
+
+    let lastRecorded = nowInit;
+    const markActivity = () => {
+      const now = Date.now();
+      if (now - lastRecorded < 4000) return;
+      lastRecorded = now;
+      lastActiveRef.current = now;
+      try {
+        sessionStorage.setItem(LAST_ACTIVE_KEY, String(now));
+      } catch {
+        // ignore
+      }
+    };
+
+    const performSilentLogout = () => {
+      try {
+        sessionStorage.removeItem(LAST_ACTIVE_KEY);
+      } catch {
+        // ignore
+      }
+      fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      }).catch(() => {});
+      setSession(null);
+      setAppData(null);
+      setPrintRequest(null);
+      setSidebarOpen(false);
+      setActivePage('dasbor');
+    };
+
+    const checkIdle = () => {
+      let latest = lastActiveRef.current;
+      try {
+        const stored = Number(sessionStorage.getItem(LAST_ACTIVE_KEY) || '0');
+        if (stored > latest) latest = stored;
+      } catch {
+        // ignore
+      }
+      if (Date.now() - latest >= IDLE_TIMEOUT_MS) {
+        performSilentLogout();
+      }
+    };
+
+    const events: (keyof WindowEventMap)[] = [
+      'pointerdown',
+      'keydown',
+      'mousemove',
+      'scroll',
+      'touchstart',
+    ];
+    events.forEach((evt) => window.addEventListener(evt, markActivity, { passive: true }));
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkIdle();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const intervalId = window.setInterval(checkIdle, 10000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, markActivity));
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [session]);
+
   async function handleLogout() {
+    try {
+      sessionStorage.removeItem(LAST_ACTIVE_KEY);
+    } catch {
+      // ignore
+    }
     try {
       await fetch('/api/auth', {
         method: 'POST',
@@ -156,6 +256,13 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         {toastContainer}
         <AuthOverlay
           onLoginSuccess={(user, msg) => {
+            const now = Date.now();
+            lastActiveRef.current = now;
+            try {
+              sessionStorage.setItem(LAST_ACTIVE_KEY, String(now));
+            } catch {
+              // ignore
+            }
             setSession(user);
             showToast(msg);
           }}
@@ -236,8 +343,17 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               onClick={() => handleNavigate('profil')}
               className="w-full flex items-center gap-3 bg-slate-50 hover:bg-slate-100 p-2.5 rounded-xl border border-slate-200/70 text-left transition-colors"
             >
-              <div className="w-9 h-9 bg-[#811317] rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0">
-                {(session.nama || 'U').charAt(0).toUpperCase()}
+              <div className="w-9 h-9 bg-[#811317] rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                {appData?.currentUser?.avatarDocId ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/documents/${appData.currentUser.avatarDocId}`}
+                    alt={session.nama}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  (session.nama || 'U').charAt(0).toUpperCase()
+                )}
               </div>
               <div className="overflow-hidden">
                 <p className="text-sm font-semibold text-slate-800 truncate leading-tight">{session.nama}</p>
@@ -267,9 +383,6 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="md:hidden shrink-0">
-              <PerdanaLogo size="sm" />
-            </div>
             <span className="text-[15px] font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-500 truncate">
               {activeNavTitle}
             </span>
@@ -286,8 +399,17 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               </p>
               <p className="text-xs text-slate-500 leading-tight mt-0.5">{session.role}</p>
             </div>
-            <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors">
-              <User className="w-4 h-4" />
+            <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors overflow-hidden">
+              {appData?.currentUser?.avatarDocId ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/documents/${appData.currentUser.avatarDocId}`}
+                  alt={session.nama}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <User className="w-4 h-4" />
+              )}
             </div>
           </button>
         </header>
@@ -303,6 +425,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               {activePage === 'dasbor' && (
                 <DashboardPage
                   userName={session.nama}
+                  currentUser={appData.currentUser}
                   stats={appData.stats}
                   pengajuan={appData.pengajuan}
                   laporan={appData.laporan}
@@ -326,6 +449,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   pengajuan={appData.pengajuan}
                   pegawai={appData.pegawai}
                   userRole={session.role}
+                  currentUserName={session.namaLengkap}
                   initialMode={pengajuanInitialMode}
                   onModeConsumed={() => setPengajuanInitialMode('list')}
                   onRefresh={fetchAppData}
@@ -460,6 +584,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           satker={appData.satker}
           pegawai={appData.pegawai}
           allPengajuan={appData.pengajuan}
+          allLaporan={appData.laporan}
           allPembayaran={appData.pembayaran}
           onClose={() => setPrintRequest(null)}
         />

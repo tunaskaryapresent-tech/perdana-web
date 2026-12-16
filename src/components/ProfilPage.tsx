@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Clock, KeyRound, Loader2, Mail, PieChart } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Camera, Clock, KeyRound, Loader2, Mail, PieChart, Trash2 } from 'lucide-react';
 import { parseDaftarPeserta } from '@/lib/perdana';
+import { uploadDocumentSafe } from '@/lib/upload';
 import type { AuditLogItem, PegawaiItem, PengajuanItem } from '@/lib/types';
 
 interface Props {
@@ -22,6 +23,8 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPwd, setSavingPwd] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const personalStats = useMemo(() => {
     if (!user) return { disetujui: 0, menunggu: 0, ditolak: 0 };
@@ -89,6 +92,50 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
     }
   }
 
+  async function handleAvatarFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onToast('Pilih berkas gambar (JPG, PNG, atau WEBP) untuk foto profil.', 'error');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const uploaded = await uploadDocumentSafe(file, 'AVATAR');
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'updateAvatar', avatarDocId: uploaded.id }),
+      });
+      const json = await res.json();
+      onToast(json.message || 'Foto profil diperbarui.', json.ok ? 'success' : 'error');
+      if (json.ok) await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal mengunggah foto profil.', 'error');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setUploadingAvatar(true);
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'updateAvatar', avatarDocId: null }),
+      });
+      const json = await res.json();
+      onToast(json.message || 'Foto profil dihapus.', json.ok ? 'success' : 'error');
+      if (json.ok) await onRefresh();
+    } catch {
+      onToast('Gagal menghapus foto profil.', 'error');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
   if (!user) return null;
 
   return (
@@ -101,8 +148,62 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
             <div className="h-20 bg-gradient-to-r from-[#811317] to-[#B22222]" />
             <div className="px-6 pb-6 flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full bg-white border-4 border-white shadow-md flex items-center justify-center text-[#811317] font-extrabold text-2xl -mt-10 mb-3">
-                {(user.namaLengkap || 'U').charAt(0).toUpperCase()}
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleAvatarFileChange}
+              />
+              <div className="relative -mt-12 mb-3 group">
+                <div className="w-24 h-24 rounded-full bg-white border-4 border-white shadow-md flex items-center justify-center text-[#811317] font-extrabold text-2xl overflow-hidden">
+                  {user.avatarDocId ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/api/documents/${user.avatarDocId}`}
+                      alt={user.namaLengkap}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>{(user.namaLengkap || 'U').charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#811317] hover:bg-[#681014] text-white border-2 border-white shadow-md flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
+                  title="Unggah / Ganti Foto Profil"
+                >
+                  {uploadingAvatar ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+              <div className="flex items-center gap-2 mb-2">
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="text-xs font-semibold text-[#811317] hover:underline"
+                >
+                  {uploadingAvatar ? 'Mengunggah...' : user.avatarDocId ? 'Ganti Foto' : 'Upload Foto Profil'}
+                </button>
+                {user.avatarDocId && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <button
+                      type="button"
+                      disabled={uploadingAvatar}
+                      onClick={handleRemoveAvatar}
+                      className="text-xs font-medium text-slate-400 hover:text-red-600 inline-flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" /> Hapus
+                    </button>
+                  </>
+                )}
               </div>
               <h3 className="font-bold text-slate-900 text-base leading-snug">{user.namaLengkap}</h3>
               <p className="text-[11px] font-semibold text-[#811317] bg-red-50 px-3 py-1 rounded-full border border-red-100 mt-1.5 mb-4">

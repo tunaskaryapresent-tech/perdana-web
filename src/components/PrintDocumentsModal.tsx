@@ -27,7 +27,7 @@ import type {
 export type PrintRequest =
   | { type: 'st' | 'sppd'; pengajuan: PengajuanItem }
   | { type: 'laporan'; laporan: LaporanItem }
-  | { type: 'rpd' | 'kuitansi'; pembayaran: PembayaranItem }
+  | { type: 'rpd' | 'kuitansi' | 'bundel'; pembayaran: PembayaranItem }
   | { type: 'spip'; data: SpipPrintRequestData }
   | { type: 'bpk'; rows: BpkRow[]; periodeLabel: string };
 
@@ -36,6 +36,7 @@ interface Props {
   satker: SatkerConfig;
   pegawai: PegawaiItem[];
   allPengajuan: PengajuanItem[];
+  allLaporan?: LaporanItem[];
   allPembayaran?: PembayaranItem[];
   onClose: () => void;
 }
@@ -226,6 +227,7 @@ export default function PrintDocumentsModal({
   satker,
   pegawai,
   allPengajuan,
+  allLaporan = [],
   allPembayaran = [],
   onClose,
 }: Props) {
@@ -253,6 +255,14 @@ export default function PrintDocumentsModal({
 
   const paperConfig = (() => {
     switch (request.type) {
+      case 'bundel':
+        return {
+          key: 'bundel-spj',
+          label: 'Bundel SPJ Lengkap (ST + SPD + Laporan + RPD + Kuitansi)',
+          sizeCss: '215mm 330mm',
+          marginCss: '10mm 14mm 10mm 14mm',
+          isLandscape: false,
+        };
       case 'rpd':
         return {
           key: 'a4-portrait',
@@ -317,14 +327,7 @@ export default function PrintDocumentsModal({
     window.print();
   }
 
-  function renderContent() {
-    if (!request) return null;
-
-    // =========================================================================
-    // 1. SURAT TUGAS (ST) — FORMAT RESMI F4 + KOP SURAT KPU (ST_93 + KOP_SURAT)
-    // =========================================================================
-    if (request.type === 'st') {
-      const p = request.pengajuan;
+  function renderStSheet(p: PengajuanItem, pageBreakAfter = false) {
       const pesertaList = sortPesertaByHierarki(parseDaftarPeserta(p.peserta, pegawai), pegawai);
       const ttd = resolveSignatory(p.kategori, pegawai, pesertaList);
       const rawMaksud = (p.deskripsi || p.judul || '').trim();
@@ -353,6 +356,7 @@ export default function PrintDocumentsModal({
       return (
         <FitSinglePageSheet
           maxContentHeightMm={298}
+          pageBreakAfter={pageBreakAfter}
           sheetClassName={`f4-sheet f4-sheet-st print-f4-st font-surat-tugas text-black ${
             isVeryDense
               ? 'text-[8.8pt] leading-[1.28]'
@@ -549,8 +553,7 @@ export default function PrintDocumentsModal({
     // =========================================================================
     // 2. SURAT PERJALANAN DINAS (SPD) — 2 HALAMAN F4 PER PESERTA (SPD_93.pdf)
     // =========================================================================
-    if (request.type === 'sppd') {
-      const p = request.pengajuan;
+  function renderSppdSheets(p: PengajuanItem, trailingPageBreak = false) {
       const pesertaList = sortPesertaByHierarki(parseDaftarPeserta(p.peserta, pegawai), pegawai);
       const sekretaris = resolveSignatory('Sekretariat', pegawai);
       const pembayaranMatch = allPembayaran.find((m) => m.kodePengajuan === p.kodePengajuan);
@@ -903,7 +906,7 @@ export default function PrintDocumentsModal({
                 {/* --------------------------------------------------------- */}
                 <FitSinglePageSheet
                   maxContentHeightMm={300}
-                  pageBreakAfter={!isLast}
+                  pageBreakAfter={!isLast || trailingPageBreak}
                   sheetClassName="f4-sheet f4-sheet-spd print-f4-spd font-spd text-[8.8pt] leading-[1.28] text-black"
                 >
                   {/* Header Atas Lampiran SPD */}
@@ -1195,8 +1198,7 @@ export default function PrintDocumentsModal({
     // =========================================================================
     // 3. LAPORAN PERJALANAN DINAS (DRAFT) — F4 (Bisa 1 atau 2 ST sekaligus + TTD Semua Peserta)
     // =========================================================================
-    if (request.type === 'laporan') {
-      const l = request.laporan;
+  function renderLaporanSheet(l: LaporanItem, pageBreakAfter = false) {
       const codes = l.pengajuanIds
         .split(',')
         .map((s) => s.trim())
@@ -1258,6 +1260,7 @@ export default function PrintDocumentsModal({
         <FitSinglePageSheet
           maxContentHeightMm={298}
           onlyIfSlightlyOver
+          pageBreakAfter={pageBreakAfter}
           sheetClassName="f4-sheet f4-sheet-st print-f4-portrait font-surat-tugas text-[10pt] leading-[1.45] text-black"
         >
           <KopSuratInstansiResmi compact />
@@ -1403,10 +1406,9 @@ export default function PrintDocumentsModal({
     }
 
     // =========================================================================
-    // 4. RPD — FORMAT RESMI RINCIAN BIAYA PERJALANAN DINAS (F4)
+    // 4. RPD — FORMAT RESMI RINCIAN BIAYA PERJALANAN DINAS (A4 Portrait)
     // =========================================================================
-    if (request.type === 'rpd') {
-      const m = request.pembayaran;
+  function renderRpdSheets(m: PembayaranItem, trailingPageBreak = false) {
       const relatedTrip = allPengajuan.find((p) => p.kodePengajuan === m.kodePengajuan);
       const lamaHari = hitungLamaHari(m.tglBerangkat, m.tglKembali);
       const rawKet = (relatedTrip?.deskripsi || m.judulPengajuan || '').trim();
@@ -1473,7 +1475,7 @@ export default function PrintDocumentsModal({
               <FitSinglePageSheet
                 key={idx}
                 maxContentHeightMm={268}
-                pageBreakAfter={!isLast}
+                pageBreakAfter={!isLast || trailingPageBreak}
                 sheetClassName="a4-sheet-portrait print-a4-portrait font-spd text-[9.2pt] leading-[1.32] text-black"
               >
                 {/* Kop Logo KPU Tengah */}
@@ -1687,10 +1689,9 @@ export default function PrintDocumentsModal({
     }
 
     // =========================================================================
-    // 5. KUITANSI — FORMAT RESMI K U I T A N S I KPU SUKABUMI (F4)
+    // 5. KUITANSI — FORMAT RESMI K U I T A N S I KPU SUKABUMI (A4 Landscape)
     // =========================================================================
-    if (request.type === 'kuitansi') {
-      const m = request.pembayaran;
+  function renderKuitansiSheets(m: PembayaranItem, trailingPageBreak = false) {
       const relatedTrip = allPengajuan.find((p) => p.kodePengajuan === m.kodePengajuan);
       const tglSingkat = formatTanggalSingkat(m.tglBerangkat || new Date().toISOString().slice(0, 10));
       const rawKet = (relatedTrip?.deskripsi || m.judulPengajuan || '').trim();
@@ -1711,7 +1712,7 @@ export default function PrintDocumentsModal({
               <FitSinglePageSheet
                 key={idx}
                 maxContentHeightMm={182}
-                pageBreakAfter={!isLast}
+                pageBreakAfter={!isLast || trailingPageBreak}
                 sheetClassName="a4-sheet-landscape print-a4-landscape text-[9.8pt] leading-[1.38] text-black"
               >
                 {/* Header Kiri (Satker) + Kanan (Lembar ke :) */}
@@ -1853,6 +1854,36 @@ export default function PrintDocumentsModal({
               </FitSinglePageSheet>
             );
           })}
+        </div>
+      );
+    }
+
+  function renderContent() {
+    if (!request) return null;
+
+    if (request.type === 'st') return renderStSheet(request.pengajuan, false);
+    if (request.type === 'sppd') return renderSppdSheets(request.pengajuan, false);
+    if (request.type === 'laporan') return renderLaporanSheet(request.laporan, false);
+    if (request.type === 'rpd') return renderRpdSheets(request.pembayaran, false);
+    if (request.type === 'kuitansi') return renderKuitansiSheets(request.pembayaran, false);
+
+    // BUNDEL SPJ LENGKAP (1 KLIK): ST -> SPD -> Laporan -> RPD -> Kuitansi
+    if (request.type === 'bundel') {
+      const m = request.pembayaran;
+      const relatedTrip = allPengajuan.find((p) => p.kodePengajuan === m.kodePengajuan);
+      const relatedLaporan = allLaporan.find((l) =>
+        l.pengajuanIds
+          .split(',')
+          .map((s) => s.trim())
+          .includes(m.kodePengajuan)
+      );
+      return (
+        <div>
+          {relatedTrip && renderStSheet(relatedTrip, true)}
+          {relatedTrip && renderSppdSheets(relatedTrip, true)}
+          {relatedLaporan && renderLaporanSheet(relatedLaporan, true)}
+          {renderRpdSheets(m, true)}
+          {renderKuitansiSheets(m, false)}
         </div>
       );
     }
@@ -2229,7 +2260,9 @@ export default function PrintDocumentsModal({
 
   return (
     <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 print-root">
-      <style>{`@media print { @page { size: ${paperConfig.sizeCss}; margin: ${paperConfig.marginCss}; } }`}</style>
+      {request.type !== 'bundel' && (
+        <style>{`@media print { @page { size: ${paperConfig.sizeCss}; margin: ${paperConfig.marginCss}; } }`}</style>
+      )}
       <div
         className={`bg-slate-200 sm:rounded-2xl shadow-2xl w-full h-full sm:h-auto ${
           paperConfig.isLandscape ? 'sm:max-w-[1280px]' : 'sm:max-w-5xl'

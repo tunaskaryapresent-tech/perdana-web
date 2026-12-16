@@ -259,8 +259,17 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                 className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3"
               >
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#811317] text-white flex items-center justify-center text-sm font-bold shrink-0">
-                    {(p.namaLengkap || 'U').charAt(0).toUpperCase()}
+                  <div className="w-10 h-10 rounded-full bg-[#811317] text-white flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
+                    {p.avatarDocId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/documents/${p.avatarDocId}`}
+                        alt={p.namaLengkap}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      (p.namaLengkap || 'U').charAt(0).toUpperCase()
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-slate-900 leading-snug">{p.namaLengkap}</p>
@@ -351,8 +360,17 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-[#E5484D] text-white flex items-center justify-center text-xs font-bold shadow-sm shrink-0">
-                            {(p.namaLengkap || 'U').charAt(0).toUpperCase()}
+                          <div className="w-9 h-9 rounded-full bg-[#E5484D] text-white flex items-center justify-center text-xs font-bold shadow-sm shrink-0 overflow-hidden">
+                            {p.avatarDocId ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={`/api/documents/${p.avatarDocId}`}
+                                alt={p.namaLengkap}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              (p.namaLengkap || 'U').charAt(0).toUpperCase()
+                            )}
                           </div>
                           <div className="min-w-0">
                             <span className="font-semibold text-slate-900 text-sm block leading-snug">
