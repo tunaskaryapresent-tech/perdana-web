@@ -107,12 +107,7 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
 
   return (
     <div className="fade-in w-full max-w-4xl mx-auto pb-10 space-y-6">
-      <div>
-        <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Lacak Perjalanan Dinas</h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Pantau progres pengajuan, penerbitan ST/SPPD, laporan TTD basah, hingga pencairan RPD &amp; Kuitansi
-        </p>
-      </div>
+      <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Lacak Pengajuan</h2>
 
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
         <label className="block text-xs font-bold text-slate-700 mb-2">

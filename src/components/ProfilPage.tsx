@@ -93,10 +93,7 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
 
   return (
     <div className="fade-in w-full max-w-5xl mx-auto pb-10 space-y-6">
-      <div>
-        <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Profil Pegawai</h2>
-        <p className="text-xs text-slate-500 mt-1">Kelola informasi akun, kontak, dan kata sandi Anda</p>
-      </div>
+      <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Profil</h2>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left ID Card & Stats */}
@@ -112,42 +109,39 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
                 {user.jabatan} ({user.peranSistem})
               </p>
 
-              <div className="w-full text-left space-y-3 pt-4 border-t border-slate-100 text-xs">
+              <div className="w-full text-left space-y-3 pt-4 border-t border-slate-100 text-sm">
                 <div>
-                  <p className="text-[10px] text-slate-400 font-medium">NIP / GIGIT</p>
-                  <p className="font-semibold text-slate-700 font-mono">{user.gigit}</p>
+                  <p className="text-xs text-slate-400 font-medium">NIP / GIGIT</p>
+                  <p className="font-semibold text-slate-800 font-mono">{user.gigit}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-400 font-medium">Pangkat / Golongan</p>
-                  <p className="font-semibold text-slate-700">{user.golongan}</p>
+                  <p className="text-xs text-slate-400 font-medium">Pangkat / Golongan</p>
+                  <p className="font-semibold text-slate-800">{user.golongan}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-slate-400 font-medium">Subbagian</p>
-                  <p className="font-semibold text-slate-700 leading-snug">{user.subbagian}</p>
+                  <p className="text-xs text-slate-400 font-medium">Subbagian</p>
+                  <p className="font-semibold text-slate-800 leading-snug">{user.subbagian}</p>
                 </div>
               </div>
-              <p className="mt-5 text-[9px] text-slate-400 uppercase tracking-wider">
-                Komisi Pemilihan Umum Kab. Sukabumi
-              </p>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
-            <h4 className="text-xs font-bold text-slate-800 mb-3.5 flex items-center gap-2">
-              <PieChart className="w-4 h-4 text-[#811317]" /> Statistik Perjalanan Anda
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+            <h4 className="text-sm font-bold text-slate-900 mb-3.5 flex items-center gap-2">
+              <PieChart className="w-4 h-4 text-[#811317]" /> Statistik Perjalanan
             </h4>
             <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div className="bg-emerald-50 rounded-xl p-2.5 border border-emerald-100">
-                <p className="text-xl font-black text-emerald-700">{personalStats.disetujui}</p>
-                <p className="text-[9px] text-emerald-600 font-semibold uppercase mt-0.5">Disetujui</p>
+              <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
+                <p className="text-xl font-bold text-emerald-700">{personalStats.disetujui}</p>
+                <p className="text-xs text-emerald-700 font-medium mt-0.5">Disetujui</p>
               </div>
-              <div className="bg-amber-50 rounded-xl p-2.5 border border-amber-100">
-                <p className="text-xl font-black text-amber-700">{personalStats.menunggu}</p>
-                <p className="text-[9px] text-amber-600 font-semibold uppercase mt-0.5">Menunggu</p>
+              <div className="bg-amber-50 rounded-xl p-3 border border-amber-100">
+                <p className="text-xl font-bold text-amber-700">{personalStats.menunggu}</p>
+                <p className="text-xs text-amber-700 font-medium mt-0.5">Menunggu</p>
               </div>
-              <div className="bg-red-50 rounded-xl p-2.5 border border-red-100">
-                <p className="text-xl font-black text-red-700">{personalStats.ditolak}</p>
-                <p className="text-[9px] text-red-600 font-semibold uppercase mt-0.5">Ditolak</p>
+              <div className="bg-red-50 rounded-xl p-3 border border-red-100">
+                <p className="text-xl font-bold text-red-700">{personalStats.ditolak}</p>
+                <p className="text-xs text-red-700 font-medium mt-0.5">Ditolak</p>
               </div>
             </div>
           </div>

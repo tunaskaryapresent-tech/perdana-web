@@ -96,8 +96,64 @@ export default function PrintDocumentsModal({
   if (!request) return null;
 
   const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
-  const isBpk = request.type === 'bpk';
-  const paperBadge = isBpk ? 'F4 Landscape (330 × 215 mm)' : 'F4 Portrait (215 × 330 mm)';
+
+  const paperConfig = (() => {
+    switch (request.type) {
+      case 'rpd':
+        return {
+          key: 'a4-portrait',
+          label: 'A4 Portrait (210 × 297 mm)',
+          sizeCss: 'A4 portrait',
+          marginCss: '12mm 16mm 14mm 16mm',
+          isLandscape: false,
+        };
+      case 'kuitansi':
+        return {
+          key: 'a4-landscape',
+          label: 'A4 Landscape (297 × 210 mm)',
+          sizeCss: 'A4 landscape',
+          marginCss: '14mm 18mm 14mm 18mm',
+          isLandscape: true,
+        };
+      case 'bpk':
+        return {
+          key: 'f4-landscape',
+          label: 'F4 Landscape (330 × 215 mm)',
+          sizeCss: '330mm 215mm',
+          marginCss: '10mm 12mm',
+          isLandscape: true,
+        };
+      case 'st':
+        return {
+          key: 'f4-portrait',
+          label: 'F4 Portrait (215 × 330 mm)',
+          sizeCss: '215mm 330mm',
+          marginCss: '15mm 20mm 16mm 22mm',
+          isLandscape: false,
+        };
+      case 'sppd':
+        return {
+          key: 'f4-portrait',
+          label: 'F4 Portrait (215 × 330 mm)',
+          sizeCss: '215mm 330mm',
+          marginCss: '10mm 14mm 12mm 14mm',
+          isLandscape: false,
+        };
+      default:
+        return {
+          key: 'f4-portrait',
+          label: 'F4 Portrait (215 × 330 mm)',
+          sizeCss: '215mm 330mm',
+          marginCss: '14mm 20mm 16mm 20mm',
+          isLandscape: false,
+        };
+    }
+  })();
+
+  function handlePrintNow() {
+    (window as Window & { __perdanaPrintPaper?: string }).__perdanaPrintPaper = paperConfig.key;
+    window.print();
+  }
 
   function renderContent() {
     if (!request) return null;
@@ -968,11 +1024,11 @@ export default function PrintDocumentsModal({
       const isFotoImage = Boolean(l.fotoDocId && /\.(jpg|jpeg|png|webp)$/i.test(l.fotoFileName || ''));
 
       return (
-        <div className="f4-sheet print-f4-portrait text-[12px] leading-relaxed text-slate-900">
-          <KopSuratKpu satker={satker} />
+        <div className="f4-sheet f4-sheet-st print-f4-portrait font-surat-tugas text-[10.5pt] leading-[1.5] text-black">
+          <KopSuratResmiST />
           <div className="text-center mb-5">
-            <h1 className="text-base font-extrabold underline uppercase">LAPORAN PERJALANAN DINAS</h1>
-            <p className="text-xs text-slate-600 mt-0.5">Nomor Surat Tugas: {nomorStGabungan || '-'}</p>
+            <h1 className="text-[11.5pt] font-bold tracking-[0.04em] uppercase">LAPORAN PERJALANAN DINAS</h1>
+            <p className="text-[10pt] mt-0.5">NOMOR SURAT TUGAS : {nomorStGabungan || '-'}</p>
           </div>
 
           <table className="w-full text-xs mb-5 border-collapse">
@@ -1117,7 +1173,7 @@ export default function PrintDocumentsModal({
             return (
               <div
                 key={idx}
-                className={`f4-sheet f4-sheet-spd print-f4-spd font-spd text-[9.5pt] leading-[1.38] text-black ${
+                className={`a4-sheet-portrait print-a4-portrait font-spd text-[9.5pt] leading-[1.36] text-black ${
                   !isLast ? 'print-page-break' : ''
                 }`}
               >
@@ -1355,40 +1411,40 @@ export default function PrintDocumentsModal({
             return (
               <div
                 key={idx}
-                className={`f4-sheet f4-sheet-spd print-f4-spd text-[9.5pt] leading-[1.42] text-black ${
+                className={`a4-sheet-landscape print-a4-landscape text-[10pt] leading-[1.45] text-black ${
                   !isLast ? 'print-page-break' : ''
                 }`}
               >
                 {/* Header Kiri (Satker) + Kanan (Lembar ke :) */}
                 <div className="flex items-start justify-between mb-4">
-                  <div className="w-[56%] text-center font-spd">
-                    <div className="text-[11pt] font-bold uppercase leading-tight">
+                  <div className="w-[46%] text-center font-spd">
+                    <div className="text-[11.5pt] font-bold uppercase leading-tight">
                       KOMISI PEMILIHAN UMUM
                     </div>
-                    <div className="text-[11pt] font-bold uppercase leading-tight">
+                    <div className="text-[11.5pt] font-bold uppercase leading-tight">
                       KABUPATEN SUKABUMI
                     </div>
-                    <div className="text-[8.5pt] mt-0.5">
+                    <div className="text-[8.8pt] mt-0.5">
                       {satker.address || 'Jl. Letkol Eddie Soekardi, Cisaat, Kabupaten Sukabumi'}
                     </div>
                   </div>
-                  <div className="font-surat-tugas italic text-[9.5pt] pr-4 pt-0.5">
+                  <div className="font-surat-tugas italic text-[10pt] pr-6 pt-0.5">
                     Lembar ke :
                   </div>
                 </div>
 
                 {/* Judul K U I T A N S I */}
                 <div className="text-center mb-3">
-                  <h1 className="font-surat-tugas text-[11.5pt] font-bold underline tracking-[0.22em] uppercase">
+                  <h1 className="font-surat-tugas text-[12pt] font-bold underline tracking-[0.24em] uppercase">
                     KUITANSI
                   </h1>
                 </div>
 
                 {/* Metadata Nomor & M.A. */}
-                <table className="w-full table-fixed border-collapse font-surat-tugas text-[9.5pt] mb-4">
+                <table className="w-full table-fixed border-collapse font-surat-tugas text-[10pt] mb-3">
                   <colgroup>
-                    <col style={{ width: '64px' }} />
-                    <col style={{ width: '14px' }} />
+                    <col style={{ width: '68px' }} />
+                    <col style={{ width: '16px' }} />
                     <col />
                   </colgroup>
                   <tbody>
@@ -1405,12 +1461,12 @@ export default function PrintDocumentsModal({
                   </tbody>
                 </table>
 
-                {/* Isi Utama Kuitansi (Indented) */}
-                <div className="pl-10 sm:pl-14 font-surat-tugas text-[9.5pt]">
+                {/* Isi Utama Kuitansi (Indented persis contoh A4 Landscape) */}
+                <div className="pl-16 sm:pl-24 font-surat-tugas text-[10pt]">
                   <table className="w-full table-fixed border-collapse mb-4">
                     <colgroup>
-                      <col style={{ width: '138px' }} />
-                      <col style={{ width: '16px' }} />
+                      <col style={{ width: '160px' }} />
+                      <col style={{ width: '18px' }} />
                       <col />
                     </colgroup>
                     <tbody>
@@ -1432,7 +1488,7 @@ export default function PrintDocumentsModal({
                         <td className="pt-4 pb-1 align-middle">Guna Pembayaran</td>
                         <td className="pt-4 pb-1 align-middle">:</td>
                         <td className="pt-4 pb-1 align-middle">
-                          <div className="w-[78%] text-center">
+                          <div className="w-[62%] text-center">
                             <div className="pb-0.5">biaya perjalanan dinas (lumpsum)</div>
                             <div className="border-t border-black pt-0.5 line-through">
                               kekurangan biaya perjalanan dinas
@@ -1444,7 +1500,7 @@ export default function PrintDocumentsModal({
                   </table>
 
                   {/* Dasar Surat Perintah Perjalanan Dinas (Ketua vs Sekretaris) */}
-                  <div className="space-y-1 mb-6">
+                  <div className="space-y-1 mb-7">
                     <p className="doc-wrap-text">
                       Menurut Surat Perintah Perjalanan Dinas dari {pejabatPemberiSpd} Komisi
                       Pemilihan Umum Kabupaten Sukabumi
@@ -1452,16 +1508,16 @@ export default function PrintDocumentsModal({
                     <p className="doc-wrap-text">
                       Tanggal &nbsp;{tglSingkat} &nbsp;Nomor : &nbsp;{m.nomorSt || '-'}
                     </p>
-                    <p className="font-spd text-[9pt] leading-[1.4] text-justify doc-wrap-text pt-0.5">
+                    <p className="font-spd text-[9.5pt] leading-[1.4] text-justify doc-wrap-text pt-0.5">
                       {ketBahwa}
                     </p>
                   </div>
                 </div>
 
                 {/* Terbilang */}
-                <table className="w-full table-fixed border-collapse font-surat-tugas text-[9.5pt] mb-6">
+                <table className="w-full table-fixed border-collapse font-surat-tugas text-[10pt] mb-6">
                   <colgroup>
-                    <col style={{ width: '96px' }} />
+                    <col style={{ width: '100px' }} />
                     <col style={{ width: '16px' }} />
                     <col />
                   </colgroup>
@@ -1469,7 +1525,7 @@ export default function PrintDocumentsModal({
                     <tr>
                       <td className="py-1 align-top">Terbilang</td>
                       <td className="py-1 align-top">:</td>
-                      <td className="py-1 align-top pl-16 doc-wrap-text">
+                      <td className="py-1 align-top pl-32 doc-wrap-text">
                         {terbilang(pst.total)} Rupiah
                       </td>
                     </tr>
@@ -1477,12 +1533,12 @@ export default function PrintDocumentsModal({
                 </table>
 
                 {/* Blok Tanda Tangan 2 Kolom (PPK & Yang Melakukan Perjalanan Dinas) */}
-                <div className="grid grid-cols-2 gap-8 text-center font-surat-tugas text-[9.5pt] leading-[1.4] mt-4 print-avoid-break">
+                <div className="grid grid-cols-2 gap-12 text-center font-surat-tugas text-[10pt] leading-[1.4] mt-3 print-avoid-break">
                   <div>
                     <div>Mengetahui / Setuju dibayar</div>
                     <div className="font-bold">Pejabat Pembuat Komitmen,</div>
                     <div className="font-bold">Komisi Pemilihan Umum Kabupaten Sukabumi</div>
-                    <div className="h-[68px]" />
+                    <div className="h-[64px]" />
                     <div className="font-bold">{m.namaPpk}</div>
                     <div>NIP. {m.nipPpk}</div>
                   </div>
@@ -1490,7 +1546,7 @@ export default function PrintDocumentsModal({
                     <div>Cisaat, Sukabumi {tglSingkat}</div>
                     <div className="font-bold">Yang melakukan Perjalanan Dinas</div>
                     <div className="invisible">.</div>
-                    <div className="h-[68px]" />
+                    <div className="h-[64px]" />
                     <div className="font-bold doc-wrap-text">{pst.nama}</div>
                     <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
                   </div>
@@ -1601,23 +1657,26 @@ export default function PrintDocumentsModal({
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 print-root">
-      <div className="bg-slate-200 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden print-root">
+      <style>{`@media print { @page { size: ${paperConfig.sizeCss}; margin: ${paperConfig.marginCss}; } }`}</style>
+      <div
+        className={`bg-slate-200 rounded-2xl shadow-2xl w-full ${
+          paperConfig.isLandscape ? 'max-w-[1220px]' : 'max-w-5xl'
+        } max-h-[94vh] flex flex-col overflow-hidden print-root`}
+      >
         <div className="no-print px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-bold uppercase tracking-wider">
-              Pratinjau Cetak Dokumen Resmi PERDANA
-            </span>
-            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-red-900/70 text-red-100 border border-red-700/60">
-              {paperBadge}
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-semibold">Pratinjau Dokumen</span>
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-white/10 text-slate-200">
+              {paperConfig.label}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => window.print()}
-              className="px-4 py-2 rounded-lg bg-[#811317] hover:bg-[#a61c21] text-white text-xs font-bold flex items-center gap-1.5"
+              onClick={handlePrintNow}
+              className="px-4 py-2 rounded-lg bg-[#811317] hover:bg-[#9c1a1f] text-white text-xs font-semibold flex items-center gap-1.5"
             >
-              <Printer className="w-4 h-4" /> Cetak / Simpan PDF (F4)
+              <Printer className="w-4 h-4" /> Cetak / Simpan PDF
             </button>
             <button
               type="button"
@@ -1629,7 +1688,7 @@ export default function PrintDocumentsModal({
           </div>
         </div>
 
-        <div className="p-3 sm:p-6 overflow-y-auto flex-1 bg-slate-200 print-root">
+        <div className="p-3 sm:p-6 overflow-auto flex-1 bg-slate-200 print-root">
           {renderContent()}
         </div>
       </div>

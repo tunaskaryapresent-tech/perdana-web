@@ -9,8 +9,8 @@ body {
 
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: #fcf8f8;
-  color: #1f2937;
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
 p,
@@ -100,6 +100,16 @@ h4 {
   margin: 14mm 18mm 16mm 18mm;
 }
 
+@page a4-portrait {
+  size: 210mm 297mm;
+  margin: 12mm 16mm 14mm 16mm;
+}
+
+@page a4-landscape {
+  size: 297mm 210mm;
+  margin: 12mm 16mm 12mm 16mm;
+}
+
 @page f4-landscape {
   size: 330mm 215mm;
   margin: 10mm 12mm;
@@ -119,6 +129,14 @@ h4 {
 
 .print-f4-spd {
   page: f4-spd;
+}
+
+.print-a4-portrait {
+  page: a4-portrait;
+}
+
+.print-a4-landscape {
+  page: a4-landscape;
 }
 
 .print-f4-portrait {
@@ -152,6 +170,36 @@ h4 {
   padding: 10mm 14mm 12mm 14mm;
 }
 
+.a4-sheet-portrait {
+  width: 210mm;
+  max-width: 100%;
+  min-height: 297mm;
+  padding: 12mm 16mm 14mm 16mm;
+  margin: 0 auto 20px auto;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+  border: 1px solid #cbd5e1;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.a4-sheet-landscape {
+  width: 297mm;
+  max-width: 100%;
+  min-height: 210mm;
+  padding: 14mm 18mm 14mm 18mm;
+  margin: 0 auto 20px auto;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+  border: 1px solid #cbd5e1;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .doc-wrap-text {
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -176,7 +224,9 @@ h4 {
 @media screen and (max-width: 900px) {
   .f4-sheet,
   .f4-sheet-st,
-  .f4-sheet-spd {
+  .f4-sheet-spd,
+  .a4-sheet-portrait,
+  .a4-sheet-landscape {
     width: 100%;
     min-height: auto;
     padding: 18px 20px;
@@ -214,7 +264,9 @@ h4 {
   }
   .f4-sheet,
   .f4-sheet-st,
-  .f4-sheet-spd {
+  .f4-sheet-spd,
+  .a4-sheet-portrait,
+  .a4-sheet-landscape {
     width: 100% !important;
     max-width: 100% !important;
     min-height: auto !important;

@@ -168,43 +168,45 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const allowedMenus =
     appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || (['dasbor', 'profil'] as MenuId[]);
 
+  const activeNavTitle = NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dasbor';
+
   return (
-    <div className="h-screen w-full flex overflow-hidden bg-gradient-to-br from-[#FFF5F5] to-white text-slate-800">
+    <div className="h-screen w-full flex overflow-hidden bg-slate-50 text-slate-900">
       {toastContainer}
 
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
-          className="no-print fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 md:hidden"
+          className="no-print fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-40 md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-100 flex flex-col h-full shadow-[4px_0_24px_rgba(0,0,0,0.03)] shrink-0 transition-transform duration-300 ${
+        className={`no-print fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200/80 flex flex-col h-full shrink-0 transition-transform duration-300 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-50">
+        <div className="flex items-center justify-between px-5 py-5 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <PerdanaLogo size="sm" />
             <div>
-              <h2 className="font-bold text-[#7C1A1D] text-[15px] leading-tight">PERDANA</h2>
-              <p className="text-[10px] text-gray-500 leading-tight">KPU Kab. Sukabumi</p>
+              <h2 className="font-bold text-slate-900 text-base tracking-tight leading-tight">PERDANA</h2>
+              <p className="text-xs text-slate-500 leading-tight mt-0.5">KPU Kab. Sukabumi</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden w-8 h-8 flex items-center justify-center text-gray-400 hover:bg-gray-100 rounded-lg"
+            className="md:hidden w-8 h-8 flex items-center justify-center text-slate-400 hover:bg-slate-100 rounded-lg"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto flex flex-col">
-          <nav className="py-6 px-4 flex flex-col gap-1.5 flex-1">
+          <nav className="py-4 px-3 flex flex-col gap-1 flex-1">
             {NAV_ITEMS.filter((item) => session.role === 'Admin' || allowedMenus.includes(item.id)).map(
               (item) => {
                 const Icon = item.icon;
@@ -214,10 +216,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     key={item.id}
                     type="button"
                     onClick={() => handleNavigate(item.id)}
-                    className={`flex items-center gap-3 px-4 py-3 md:py-2.5 rounded-xl text-sm transition-all text-left w-full hover:bg-[#FDE8E8] hover:text-[#811317] ${
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all text-left w-full ${
                       active
-                        ? 'text-[#811317] bg-gray-100 font-bold'
-                        : 'text-gray-600 font-medium'
+                        ? 'bg-[#811317] text-white font-semibold shadow-sm'
+                        : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
                     <Icon className="w-[18px] h-[18px] shrink-0" />
@@ -228,24 +230,24 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             )}
           </nav>
 
-          <div className="p-4 border-t border-gray-50 bg-white mt-auto">
+          <div className="p-3.5 border-t border-slate-100 bg-white mt-auto space-y-2">
             <button
               type="button"
               onClick={() => handleNavigate('profil')}
-              className="w-full flex items-center gap-3 bg-[#FDE8E8]/50 hover:bg-[#FDE8E8] p-3 rounded-xl mb-3 border border-red-50 text-left transition-colors"
+              className="w-full flex items-center gap-3 bg-slate-50 hover:bg-slate-100 p-2.5 rounded-xl border border-slate-200/70 text-left transition-colors"
             >
-              <div className="w-10 h-10 bg-[#E5484D] rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm">
+              <div className="w-9 h-9 bg-[#811317] rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0">
                 {(session.nama || 'U').charAt(0).toUpperCase()}
               </div>
               <div className="overflow-hidden">
-                <p className="text-xs font-bold text-gray-800 truncate">{session.nama}</p>
-                <p className="text-[10px] text-gray-500 truncate">{session.role}</p>
+                <p className="text-sm font-semibold text-slate-800 truncate leading-tight">{session.nama}</p>
+                <p className="text-xs text-slate-500 truncate mt-0.5">{session.role}</p>
               </div>
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center justify-center gap-2 text-red-600 text-sm font-semibold px-4 py-3 md:py-2.5 hover:bg-red-50 w-full rounded-xl transition-all border border-transparent hover:border-red-100"
+              className="flex items-center justify-center gap-2 text-red-600 text-sm font-semibold px-4 py-2.5 hover:bg-red-50 w-full rounded-xl transition-colors"
             >
               <LogOut className="w-4 h-4" /> Keluar
             </button>
@@ -255,30 +257,31 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
-        <header className="no-print h-16 bg-white/50 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-4 md:px-6 shrink-0">
-          <div>
+        <header className="no-print h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 md:px-8 shrink-0">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden w-11 h-11 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-700"
+              className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-700"
               aria-label="Buka menu"
             >
-              <Menu className="w-6 h-6" />
+              <Menu className="w-5 h-5" />
             </button>
+            <span className="text-sm font-semibold text-slate-500 hidden md:inline">{activeNavTitle}</span>
           </div>
           <button
             type="button"
             onClick={() => handleNavigate('profil')}
-            className="flex items-center gap-3 md:gap-4 text-right group"
+            className="flex items-center gap-3 text-right group"
             title="Buka Profil"
           >
             <div className="hidden sm:block">
-              <p className="text-xs font-bold text-gray-800 leading-tight group-hover:text-[#811317] transition-colors">
+              <p className="text-sm font-semibold text-slate-800 leading-tight group-hover:text-[#811317] transition-colors">
                 {session.nama}
               </p>
-              <p className="text-[10px] text-gray-500 leading-tight mt-0.5">{session.role}</p>
+              <p className="text-xs text-slate-500 leading-tight mt-0.5">{session.role}</p>
             </div>
-            <div className="w-9 h-9 bg-gray-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-gray-200 rounded-full flex items-center justify-center text-gray-600 shadow-sm transition-colors">
+            <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors">
               <User className="w-4 h-4" />
             </div>
           </button>
@@ -341,6 +344,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 <LaporanPage
                   laporan={appData.laporan}
                   pengajuan={appData.pengajuan}
+                  pembayaran={appData.pembayaran}
                   onRefresh={fetchAppData}
                   onToast={showToast}
                   onPrintLaporan={(item) => setPrintRequest({ type: 'laporan', laporan: item })}

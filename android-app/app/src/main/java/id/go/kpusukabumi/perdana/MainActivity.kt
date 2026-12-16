@@ -244,7 +244,7 @@ class MainActivity : AppCompatActivity() {
 
               window.print = function() {
                 if (window.PerdanaAndroid && window.PerdanaAndroid.printPage) {
-                  window.PerdanaAndroid.printPage();
+                  window.PerdanaAndroid.printPage(window.__perdanaPrintPaper || 'f4-portrait');
                 }
               };
 
@@ -276,20 +276,26 @@ class MainActivity : AppCompatActivity() {
 
     inner class PerdanaJsBridge {
         @JavascriptInterface
-        fun printPage() {
+        fun printPage(paperType: String? = "f4-portrait") {
             runOnUiThread {
                 try {
                     val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
                     val jobName = "PERDANA_KPU_Sukabumi_${System.currentTimeMillis()}"
                     val printAdapter = webView.createPrintDocumentAdapter(jobName)
-                    val f4MediaSize = PrintAttributes.MediaSize(
+                    val f4Portrait = PrintAttributes.MediaSize(
                         "INDONESIA_F4",
                         "F4 (215 x 330 mm)",
                         8465,
                         12992
                     )
+                    val mediaSize = when (paperType) {
+                        "a4-portrait" -> PrintAttributes.MediaSize.ISO_A4
+                        "a4-landscape" -> PrintAttributes.MediaSize.ISO_A4.asLandscape()
+                        "f4-landscape" -> f4Portrait.asLandscape()
+                        else -> f4Portrait
+                    }
                     val attrs = PrintAttributes.Builder()
-                        .setMediaSize(f4MediaSize)
+                        .setMediaSize(mediaSize)
                         .build()
                     printManager.print(jobName, printAdapter, attrs)
                 } catch (_: Exception) {

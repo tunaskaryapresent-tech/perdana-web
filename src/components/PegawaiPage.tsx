@@ -189,12 +189,12 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
 
   return (
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Data Pegawai</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Kelola data pegawai &amp; Komisioner KPU Kabupaten Sukabumi ({pegawai.length} aktif)
-          </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Data Pegawai</h2>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-200/80 text-slate-700">
+            {pegawai.length} Aktif
+          </span>
         </div>
         {isAdmin && (
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -273,19 +273,19 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                             {(p.namaLengkap || 'U').charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-slate-800 text-xs sm:text-sm block leading-snug">
+                            <span className="font-semibold text-slate-900 text-sm block leading-snug">
                               {p.namaLengkap}
                             </span>
-                            <div className="text-[10px] text-slate-400 font-mono sm:hidden">
+                            <div className="text-xs text-slate-400 font-mono sm:hidden">
                               {p.gigit && p.gigit !== '-' ? p.gigit : ''}
                             </div>
-                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
                               {p.isKomisaris && (
-                                <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-[9px] rounded-md font-bold uppercase">
+                                <span className="px-2 py-0.5 bg-purple-50 text-purple-700 text-xs rounded-md font-semibold">
                                   Komisioner
                                 </span>
                               )}
-                              <span className={`px-2 py-0.5 ${roleBadgeColor} text-[9px] rounded-md font-bold uppercase`}>
+                              <span className={`px-2 py-0.5 ${roleBadgeColor} text-xs rounded-md font-semibold`}>
                                 {p.peranSistem}
                               </span>
                             </div>

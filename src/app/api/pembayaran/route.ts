@@ -65,6 +65,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Cegah pengajuan pembayaran ganda untuk perjalanan yang sama
+    const existingPayment = await prisma.pembayaran.findFirst({
+      where: {
+        kodePengajuan,
+        status: { not: 'Ditolak' },
+      },
+    });
+    if (existingPayment) {
+      return NextResponse.json(
+        { ok: false, message: `Perjalanan ${kodePengajuan} sudah masuk ke proses pembayaran (${existingPayment.kodePembayaran}).` },
+        { status: 400 }
+      );
+    }
+
     // Verify Laporan TTD Basah is complete
     const completedReports = await prisma.laporan.findMany({
       where: { status: { contains: 'Selesai' } },

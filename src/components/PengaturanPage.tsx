@@ -61,15 +61,10 @@ export default function PengaturanPage({ roleMap, isAdmin, onRefresh, onToast }:
 
   return (
     <div className="fade-in w-full max-w-5xl mx-auto pb-10 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D] flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6" /> Pengaturan Hak Akses (RBAC)
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Kelola menu yang dapat diakses oleh setiap peran secara dinamis dan tersimpan di PostgreSQL
-          </p>
-        </div>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+          <ShieldCheck className="w-6 h-6 text-[#811317]" /> Pengaturan Hak Akses
+        </h2>
         {isAdmin && (
           <button
             type="button"

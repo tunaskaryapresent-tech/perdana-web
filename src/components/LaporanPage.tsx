@@ -13,11 +13,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { formatTanggalIndo } from '@/lib/perdana';
-import type { LaporanItem, PengajuanItem } from '@/lib/types';
+import type { LaporanItem, PembayaranItem, PengajuanItem } from '@/lib/types';
 
 interface Props {
   laporan: LaporanItem[];
   pengajuan: PengajuanItem[];
+  pembayaran: PembayaranItem[];
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error') => void;
   onPrintLaporan: (item: LaporanItem) => void;
@@ -26,6 +27,7 @@ interface Props {
 export default function LaporanPage({
   laporan,
   pengajuan,
+  pembayaran,
   onRefresh,
   onToast,
   onPrintLaporan,
@@ -44,9 +46,52 @@ export default function LaporanPage({
   const [uploadTargetLaporanId, setUploadTargetLaporanId] = useState<number | null>(null);
   const [uploadingTtd, setUploadingTtd] = useState(false);
 
+  // Kode pengajuan yang sudah masuk ke proses Pembayaran (selain Ditolak)
+  const paidPengajuanCodes = useMemo(
+    () =>
+      new Set(
+        pembayaran
+          .filter((m) => m.status !== 'Ditolak')
+          .map((m) => m.kodePengajuan.trim())
+      ),
+    [pembayaran]
+  );
+
+  // Daftar laporan aktif: hilangkan laporan yang seluruh perjalanannya sudah masuk Pembayaran
+  const visibleLaporan = useMemo(() => {
+    return laporan.filter((l) => {
+      const codes = l.pengajuanIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (codes.length === 0) return true;
+      return !codes.every((code) => paidPengajuanCodes.has(code));
+    });
+  }, [laporan, paidPengajuanCodes]);
+
+  // Pengajuan yang sudah memiliki laporan
+  const reportedCodes = useMemo(() => {
+    const set = new Set<string>();
+    for (const l of laporan) {
+      l.pengajuanIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((c) => set.add(c));
+    }
+    return set;
+  }, [laporan]);
+
+  // Hanya tampilkan perjalanan disetujui yang belum dilaporkan & belum masuk Pembayaran
   const approvedTrips = useMemo(
-    () => pengajuan.filter((p) => p.status === 'Disetujui'),
-    [pengajuan]
+    () =>
+      pengajuan.filter(
+        (p) =>
+          p.status === 'Disetujui' &&
+          !paidPengajuanCodes.has(p.kodePengajuan) &&
+          !reportedCodes.has(p.kodePengajuan)
+      ),
+    [pengajuan, paidPengajuanCodes, reportedCodes]
   );
 
   const selectedTrips = useMemo(
@@ -227,61 +272,55 @@ export default function LaporanPage({
         onChange={handleFileScanChange}
       />
 
-      <div className="text-center">
-        <h2 className="text-xl md:text-2xl font-bold text-[#811317]">Laporan Perjalanan Dinas</h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Susun laporan kegiatan, cetak draft resmi, dan unggah dokumen final bertanda tangan basah
-        </p>
-      </div>
-
-      <div className="flex justify-center">
-        <div className="bg-white p-1 rounded-full border border-slate-100 shadow-sm inline-flex w-full sm:w-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Laporan Perjalanan</h2>
+        <div className="bg-white p-1 rounded-xl border border-slate-200/80 shadow-sm inline-flex w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setTab('daftar')}
-            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
-              tab === 'daftar' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-sm transition-all ${
+              tab === 'daftar' ? 'font-semibold bg-[#811317] text-white shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'
             }`}
           >
-            Daftar Laporan ({laporan.length})
+            Daftar Laporan ({visibleLaporan.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('buat')}
-            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
-              tab === 'buat' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-sm transition-all ${
+              tab === 'buat' ? 'font-semibold bg-[#811317] text-white shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'
             }`}
           >
-            Buat Laporan Baru
+            Buat Laporan
           </button>
         </div>
       </div>
 
       {tab === 'daftar' ? (
         <div className="space-y-4">
-          {laporan.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400">
+          {visibleLaporan.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400">
               <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-40" />
-              <p className="text-sm font-semibold text-slate-500">Belum ada laporan perjalanan dinas.</p>
+              <p className="text-sm font-semibold text-slate-600">Tidak ada laporan perjalanan aktif.</p>
             </div>
           ) : (
-            laporan.map((l) => {
+            visibleLaporan.map((l) => {
               const selesai = l.status.includes('Selesai');
               return (
                 <div
                   key={l.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
+                  className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
                 >
-                  <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
                         {l.kodeLaporan}
                       </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-red-50 text-[#811317] font-semibold">
-                        Ref: {l.pengajuanIds}
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-md bg-red-50 text-[#811317] font-semibold">
+                        {l.pengajuanIds}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
                           selesai
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -290,21 +329,21 @@ export default function LaporanPage({
                         {l.status}
                       </span>
                     </div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
+                    <h3 className="text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                       {l.judulGabungan}
                     </h3>
-                    <p className="text-xs text-slate-500 line-clamp-2 break-words [overflow-wrap:anywhere]">
+                    <p className="text-sm text-slate-500 line-clamp-2 break-words [overflow-wrap:anywhere]">
                       {l.deskripsi}
                     </p>
-                    <div className="flex flex-wrap gap-2 pt-1">
+                    <div className="flex flex-wrap gap-3 pt-1">
                       {l.fotoDocId && (
                         <a
                           href={`/api/documents/${l.fotoDocId}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                          className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
                         >
-                          <ExternalLink className="w-3 h-3" /> Foto Kegiatan
+                          <ExternalLink className="w-3.5 h-3.5" /> Foto Kegiatan
                         </a>
                       )}
                       {l.hotelDocId && (
@@ -312,9 +351,9 @@ export default function LaporanPage({
                           href={`/api/documents/${l.hotelDocId}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                          className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
                         >
-                          <ExternalLink className="w-3 h-3" /> Bukti Hotel
+                          <ExternalLink className="w-3.5 h-3.5" /> Bukti Hotel
                         </a>
                       )}
                       {l.bensinDocId && (
@@ -322,9 +361,9 @@ export default function LaporanPage({
                           href={`/api/documents/${l.bensinDocId}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                          className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
                         >
-                          <ExternalLink className="w-3 h-3" /> Bukti Transport
+                          <ExternalLink className="w-3.5 h-3.5" /> Bukti Transport
                         </a>
                       )}
                       {l.finalTtdDocId && (
@@ -332,9 +371,9 @@ export default function LaporanPage({
                           href={`/api/documents/${l.finalTtdDocId}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                          className="text-xs font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1"
                         >
-                          <FileCheck2 className="w-3.5 h-3.5" /> Dokumen Final TTD Basah
+                          <FileCheck2 className="w-3.5 h-3.5" /> Scan TTD Basah
                         </a>
                       )}
                     </div>

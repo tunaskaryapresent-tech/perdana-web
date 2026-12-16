@@ -73,7 +73,7 @@ export default function PembayaranPage({
   const [detailModal, setDetailModal] = useState<PembayaranItem | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  // Only Pengajuan whose Laporan is Selesai (Telah di-TTD)
+  // Only Pengajuan whose Laporan is Selesai (Telah di-TTD) and not yet submitted to Pembayaran
   const eligiblePengajuan = useMemo(() => {
     const validCodes = new Set<string>();
     for (const l of laporan) {
@@ -85,8 +85,13 @@ export default function PembayaranPage({
           .forEach((c) => validCodes.add(c));
       }
     }
-    return pengajuan.filter((p) => validCodes.has(p.kodePengajuan));
-  }, [laporan, pengajuan]);
+    const alreadyPaidCodes = new Set(
+      pembayaran.filter((m) => m.status !== 'Ditolak').map((m) => m.kodePengajuan.trim())
+    );
+    return pengajuan.filter(
+      (p) => validCodes.has(p.kodePengajuan) && !alreadyPaidCodes.has(p.kodePengajuan)
+    );
+  }, [laporan, pengajuan, pembayaran]);
 
   const selectedTrip = useMemo(
     () => eligiblePengajuan.find((p) => p.kodePengajuan === selectedKodePengajuan) || null,
@@ -223,38 +228,28 @@ export default function PembayaranPage({
 
   return (
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
-      <div>
-        <div className="flex items-center flex-wrap gap-2">
-          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Pembayaran Perjalanan Dinas</h2>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-red-100 text-[#811317] border border-red-200 uppercase">
-            PMK SBM
-          </span>
-        </div>
-        <p className="text-xs text-slate-500 mt-1">
-          Penerbitan Rencana Penarikan Dana (RPD) dan Kuitansi terintegrasi APBN &amp; Dana Hibah Pilkada
-        </p>
-      </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Pembayaran</h2>
 
-      {/* Tabs */}
-      <div className="flex justify-center">
-        <div className="bg-white p-1 rounded-full border border-slate-100 shadow-sm inline-flex w-full sm:w-auto">
+        {/* Tabs */}
+        <div className="bg-white p-1 rounded-xl border border-slate-200/80 shadow-sm inline-flex w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setTab('daftar')}
-            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
-              tab === 'daftar' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-sm transition-all ${
+              tab === 'daftar' ? 'font-semibold bg-[#811317] text-white shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'
             }`}
           >
-            Daftar Pembayaran ({pembayaran.length})
+            Daftar ({pembayaran.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('buat')}
-            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
-              tab === 'buat' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-sm transition-all ${
+              tab === 'buat' ? 'font-semibold bg-[#811317] text-white shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'
             }`}
           >
-            Ajukan Pembayaran Baru
+            Ajukan Pembayaran
           </button>
         </div>
       </div>
@@ -262,12 +257,9 @@ export default function PembayaranPage({
       {tab === 'daftar' ? (
         <div className="space-y-4">
           {pembayaran.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400">
               <Receipt className="w-10 h-10 mx-auto mb-3 opacity-40" />
-              <p className="text-sm font-semibold text-slate-500">Belum ada pengajuan pembayaran.</p>
-              <p className="text-xs mt-1">
-                Pastikan Laporan Perjalanan Dinas telah diunggah TTD Basah terlebih dahulu.
-              </p>
+              <p className="text-sm font-semibold text-slate-600">Belum ada data pembayaran.</p>
             </div>
           ) : (
             pembayaran.map((item) => {
@@ -280,27 +272,27 @@ export default function PembayaranPage({
               return (
                 <div
                   key={item.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
+                  className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
                 >
-                  <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                      <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
                         {item.kodePembayaran}
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                      <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700">
                         {item.sumberDana} • MAK {item.akunBelanja}
                       </span>
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badge}`}>
+                      <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badge}`}>
                         {item.status}
                       </span>
                     </div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
+                    <h3 className="text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                       {item.judulPengajuan}
                     </h3>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                      <span className="break-words [overflow-wrap:anywhere]">Tujuan: {item.tujuanPengajuan}</span>
-                      <span>Peserta: {item.detailBiaya.length} orang</span>
-                      <span className="font-extrabold text-[#811317] tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-600">
+                      <span className="break-words [overflow-wrap:anywhere]">{item.tujuanPengajuan}</span>
+                      <span>{item.detailBiaya.length} Peserta</span>
+                      <span className="font-bold text-[#811317] tabular-nums">
                         {formatRupiah(item.totalKeseluruhan)}
                       </span>
                     </div>
@@ -478,20 +470,15 @@ export default function PembayaranPage({
           {/* Seksi 3 */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+              <div className="w-7 h-7 rounded-lg bg-red-50 text-[#811317] flex items-center justify-center font-bold text-xs">
                 3
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-800">Rincian Komponen Biaya per Peserta (PMK SBM)</h3>
-                <p className="text-[11px] text-slate-500">
-                  Uang harian, tiket transport, BBM/tol lokal, hotel at-cost, uang representasi
-                </p>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">Rincian Biaya per Peserta</h3>
             </div>
 
             {biayaList.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl bg-slate-50">
-                Silakan pilih perjalanan dinas pada Langkah 1 untuk memuat daftar peserta.
+              <div className="p-6 text-center text-sm text-slate-400 border border-dashed border-slate-200 rounded-xl bg-slate-50">
+                Pilih perjalanan dinas pada bagian 1 untuk memuat peserta.
               </div>
             ) : (
               <div className="space-y-4">
@@ -499,30 +486,30 @@ export default function PembayaranPage({
                   <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-sm font-bold text-slate-900">
                           {idx + 1}. {item.nama}
                         </p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           {item.jabatan} • NIP: {item.nip}
                         </p>
                       </div>
-                      <span className="text-xs font-extrabold text-[#811317] bg-red-50 px-3 py-1 rounded-lg border border-red-100 tabular-nums">
-                        Subtotal: {formatRupiah(item.total)}
+                      <span className="text-sm font-bold text-[#811317] bg-red-50 px-3 py-1 rounded-lg border border-red-100 tabular-nums">
+                        {formatRupiah(item.total)}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                       {(
                         [
-                          ['harian', 'Uang Harian (Rp)'],
-                          ['transport', 'Tiket Transport (Rp)'],
-                          ['bensin', 'BBM / Lokal (Rp)'],
-                          ['hotel', 'Hotel At-Cost (Rp)'],
-                          ['representasi', 'Representasi (Rp)'],
+                          ['harian', 'Uang Harian'],
+                          ['transport', 'Transport'],
+                          ['bensin', 'BBM / Lokal'],
+                          ['hotel', 'Hotel'],
+                          ['representasi', 'Representasi'],
                         ] as const
                       ).map(([field, label]) => (
                         <div key={field}>
-                          <label className="block text-[10px] font-semibold text-slate-500 mb-1">{label}</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1">{label}</label>
                           <input
                             type="number"
                             min={0}
@@ -530,7 +517,7 @@ export default function PembayaranPage({
                             value={item[field] || ''}
                             onChange={(e) => updateBiayaField(idx, field, e.target.value)}
                             placeholder="0"
-                            className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-[#881C1F]"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-semibold tabular-nums focus:outline-none focus:border-[#881C1F]"
                           />
                         </div>
                       ))}

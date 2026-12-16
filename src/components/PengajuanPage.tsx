@@ -322,8 +322,8 @@ export default function PengajuanPage({
                 }}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
               >
-                <option value="Sekretariat">Sekretariat (No. ST Terpisah • TTD Sekretaris KPU)</option>
-                <option value="Komisioner">Komisioner (No. ST Terpisah • TTD Ketua KPU)</option>
+                <option value="Sekretariat">Sekretariat (TTD Sekretaris)</option>
+                <option value="Komisioner">Komisioner (TTD Ketua)</option>
               </select>
             </div>
           </div>
@@ -450,18 +450,13 @@ export default function PengajuanPage({
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label className="text-xs font-semibold text-slate-700">
                 {isKomisionerKategori
-                  ? `Peserta Komisioner KPU (${selectedPeserta.length} terpilih)`
-                  : `Peserta Pegawai Sekretariat (${selectedPeserta.length} terpilih)`}{' '}
+                  ? `Peserta Komisioner (${selectedPeserta.length})`
+                  : `Peserta Sekretariat (${selectedPeserta.length})`}{' '}
                 <span className="text-red-500">*</span>
               </label>
-              <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-red-50 text-[#811317] border border-red-100">
-                {isKomisionerKategori
-                  ? 'Khusus Komisioner • ST ditandatangani Ketua KPU'
-                  : 'Khusus Sekretariat • ST ditandatangani Sekretaris KPU'}
-              </span>
               {liveConflicts.length > 0 && (
-                <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                  <AlertTriangle className="w-3.5 h-3.5" /> {liveConflicts.length} Jadwal Bentrok
+                <span className="text-xs font-semibold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                  <AlertTriangle className="w-3.5 h-3.5" /> {liveConflicts.length} Bentrok
                 </span>
               )}
             </div>
@@ -502,7 +497,7 @@ export default function PengajuanPage({
                       hasConflict
                         ? 'bg-amber-50/90'
                         : checked
-                          ? 'bg-[#FDE8E8]/70'
+                          ? 'bg-red-50/80'
                           : 'hover:bg-white'
                     }`}
                   >
@@ -514,14 +509,14 @@ export default function PengajuanPage({
                         className="w-4 h-4 accent-[#811317] rounded shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-800 truncate">{p.namaLengkap}</p>
-                        <p className="text-[10px] text-slate-500 truncate">
+                        <p className="text-sm font-semibold text-slate-800 truncate">{p.namaLengkap}</p>
+                        <p className="text-xs text-slate-500 truncate">
                           {p.jabatan} {p.golongan !== '-' ? `• ${p.golongan}` : ''}
                         </p>
                       </div>
                     </div>
                     {hasConflict && (
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md shrink-0">
+                      <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md shrink-0">
                         Bentrok
                       </span>
                     )}
@@ -529,9 +524,6 @@ export default function PengajuanPage({
                 );
               })}
             </div>
-            <p className="text-[10px] text-slate-400 mt-1.5">
-              Urutan peserta pada Surat Tugas &amp; SPPD otomatis disusun berdasarkan hierarki resmi KPU.
-            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
@@ -789,17 +781,12 @@ export default function PengajuanPage({
   // ===================== LIST VIEW =====================
   return (
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Pengajuan Perjalanan Dinas</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Kelola usulan perjalanan dinas, persetujuan berjenjang, serta penerbitan ST &amp; SPPD
-          </p>
-        </div>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Pengajuan</h2>
         <button
           type="button"
           onClick={() => setView('create')}
-          className="w-full sm:w-auto bg-[#811317] hover:bg-[#6C1518] text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-red-900/20 flex items-center justify-center gap-2"
+          className="w-full sm:w-auto bg-[#811317] hover:bg-[#6C1518] text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
         >
           <Plus className="w-4 h-4" />
           <span>Buat Pengajuan</span>
@@ -852,31 +839,31 @@ export default function PengajuanPage({
             return (
               <div
                 key={p.id}
-                className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-red-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
+                className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-slate-300 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
               >
-                <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="space-y-2 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                    <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600">
                       {p.kodePengajuan}
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#811317]">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-red-50 text-[#811317]">
                       {p.kategori}
                     </span>
-                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass(p.status)}`}>
+                    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${statusBadgeClass(p.status)}`}>
                       {p.status}
                     </span>
                     {p.nomorSt && (
-                      <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                        ST: {p.nomorSt}
+                      <span className="text-xs font-mono text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
+                        {p.nomorSt}
                       </span>
                     )}
                   </div>
 
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+                  <h3 className="text-base font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
                     {p.judul}
                   </h3>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1 break-words [overflow-wrap:anywhere] max-w-full">
                       <MapPin className="w-3.5 h-3.5 text-[#811317] shrink-0" /> {p.tujuan}
                     </span>
