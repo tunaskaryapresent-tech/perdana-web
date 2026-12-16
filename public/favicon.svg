@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="perdanaBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9C2226"/>
+      <stop offset="100%" stop-color="#4A0407"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#perdanaBg)"/>
+  <g transform="translate(10.5, 10.5) scale(0.168)">
+    <path d="M240,136a8,8,0,0,1-8,8H64a40,40,0,0,1-36.79-24.21L16.58,95.21A8,8,0,0,1,24,84h24a8,8,0,0,1,6.4,3.2L68,105.33V104h38.79L81.47,48.55A8,8,0,0,1,88.74,37.33l16-1.33a8,8,0,0,1,7.39,4.39L144.47,104H200a32,32,0,0,1,32,32A8,8,0,0,1,240,136ZM216,208H72a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z" fill="#FFFFFF"/>
+  </g>
+</svg>
