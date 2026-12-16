@@ -67,8 +67,13 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
       });
   }, [pegawai, search]);
 
-  const isKomisionerJab = form.jabatan === 'Ketua KPU' || form.jabatan === 'Anggota KPU' || form.jabatan === 'Ketua' || form.jabatan === 'Anggota';
-  const isSekretarisJab = form.jabatan === 'Sekretaris';
+  const isKomisionerJab =
+    form.jabatan === 'Ketua KPU' ||
+    form.jabatan === 'Anggota KPU' ||
+    form.jabatan === 'Ketua' ||
+    form.jabatan === 'Anggota' ||
+    form.statusKepegawaian === 'Komisioner KPU';
+  const isSekretarisJab = form.jabatan.toLowerCase().includes('sekretaris');
 
   function openCreate() {
     setForm({ ...emptyForm });
@@ -105,7 +110,7 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
         body: JSON.stringify({
           action: form.id ? 'update' : 'create',
           ...form,
-          isKomisaris: isKomisionerJab || form.isKomisaris,
+          isKomisaris: isKomisionerJab,
         }),
       });
       const json = await res.json();
@@ -188,6 +193,7 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
         : [];
 
   return (
+    <>
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
@@ -414,15 +420,16 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
           </table>
         </div>
       </div>
+    </div>
 
-      {/* Modal Tambah / Edit Pegawai */}
+      {/* Modal Tambah / Edit Pegawai — dirender di luar .fade-in agar selalu tepat di tengah layar */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
             onClick={() => setModalOpen(false)}
           />
-          <div className="relative bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[90vh]">
+          <div className="relative z-10 bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center shrink-0">
               <h3 className="text-lg font-bold text-[#811317]">
                 {form.id ? 'Edit Data Pegawai' : 'Tambah Pegawai Baru'}
@@ -473,30 +480,41 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Jabatan *</label>
-                  <select
+                  <input
+                    type="text"
                     required
+                    list="jabatan-kpu-options"
                     value={form.jabatan}
                     onChange={(e) => {
                       const val = e.target.value;
+                      const isKom =
+                        val === 'Ketua' ||
+                        val === 'Anggota' ||
+                        val === 'Ketua KPU' ||
+                        val === 'Anggota KPU';
                       setForm({
                         ...form,
                         jabatan: val,
-                        isKomisaris: val === 'Ketua KPU' || val === 'Anggota KPU',
+                        isKomisaris: isKom,
+                        statusKepegawaian: isKom ? 'Komisioner KPU' : form.statusKepegawaian,
                       });
                     }}
+                    placeholder="Pilih atau ketik jabatan pegawai..."
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
-                  >
-                    <option value="" disabled>
-                      Pilih Jabatan
-                    </option>
-                    <option value="Ketua KPU">Ketua KPU</option>
-                    <option value="Anggota KPU">Anggota KPU</option>
-                    <option value="Sekretaris">Sekretaris</option>
-                    <option value="Kasubbag">Kasubbag</option>
-                    <option value="Fungsional Umum">Fungsional Umum</option>
-                    <option value="Ahli Pertama-Penata Kelola Pemilu">Ahli Pertama-Penata Kelola Pemilu</option>
-                    <option value="Pelaksana">Pelaksana / Staf</option>
-                  </select>
+                  />
+                  <datalist id="jabatan-kpu-options">
+                    <option value="Ketua" />
+                    <option value="Anggota" />
+                    <option value="Sekretaris" />
+                    <option value="Kasubbag Sosparmas dan SDM" />
+                    <option value="Kasubbag Teknis dan Hukum" />
+                    <option value="Kasubbag Keuangan, Umum dan Logistik" />
+                    <option value="Kasubbag Rendatin" />
+                    <option value="Fungsional" />
+                    <option value="Fungsional Umum" />
+                    <option value="Ahli Pertama-Penata Kelola Pemilu" />
+                    <option value="Pelaksana" />
+                  </datalist>
                 </div>
 
                 {!isKomisionerJab && (
@@ -574,6 +592,9 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                           {s}
                         </option>
                       ))}
+                      {form.subbagian && !SUBBAGIAN_LIST.includes(form.subbagian) && (
+                        <option value={form.subbagian}>{form.subbagian}</option>
+                      )}
                     </select>
                   </div>
                 )}
@@ -632,6 +653,6 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
