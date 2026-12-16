@@ -52,33 +52,71 @@ export async function POST(req: NextRequest) {
       if (!existing) {
         return NextResponse.json({ ok: false, message: 'Pengajuan tidak ditemukan.' }, { status: 404 });
       }
-      if (!existing.status.startsWith('Menunggu')) {
+      const isAdmin = session.role === 'Admin';
+      const isPending = existing.status.startsWith('Menunggu');
+      if (!isAdmin && !isPending) {
         return NextResponse.json(
-          { ok: false, message: 'Hanya pengajuan berstatus Menunggu yang dapat dibatalkan.' },
-          { status: 400 }
+          { ok: false, message: 'Hanya Admin yang dapat menghapus pengajuan yang sudah diproses.' },
+          { status: 403 }
         );
       }
       const canDelete =
-        session.role === 'Admin' ||
+        isAdmin ||
         session.role === 'Sekretaris' ||
         existing.createdBy === session.namaLengkap;
       if (!canDelete) {
         return NextResponse.json(
-          { ok: false, message: 'Anda tidak memiliki izin untuk membatalkan pengajuan ini.' },
+          { ok: false, message: 'Anda tidak memiliki izin untuk menghapus pengajuan ini.' },
           { status: 403 }
         );
       }
+
+      // Bersihkan data Pembayaran & Laporan terkait agar tidak ada data yatim (orphan)
+      const deletedPembayaran = await prisma.pembayaran.deleteMany({
+        where: { kodePengajuan: existing.kodePengajuan },
+      });
+
+      const allLaporan = await prisma.laporan.findMany({
+        where: { pengajuanIds: { contains: existing.kodePengajuan } },
+      });
+      let deletedLaporanCount = 0;
+      for (const lap of allLaporan) {
+        const remainingIds = lap.pengajuanIds
+          .split(',')
+          .map((x) => x.trim())
+          .filter((x) => x && x !== existing.kodePengajuan);
+        if (remainingIds.length === 0) {
+          await prisma.laporan.delete({ where: { id: lap.id } });
+          deletedLaporanCount++;
+        } else {
+          await prisma.laporan.update({
+            where: { id: lap.id },
+            data: { pengajuanIds: remainingIds.join(', ') },
+          });
+        }
+      }
+
+      if (existing.undanganDocId) {
+        await prisma.document.deleteMany({ where: { id: existing.undanganDocId } });
+      }
+
       await prisma.pengajuan.delete({ where: { id } });
       await appendAuditLog(
         session.kodeUser,
         session.nama,
-        'Batalkan Pengajuan',
+        isPending ? 'Batalkan Pengajuan' : 'Hapus Pengajuan (Admin)',
         existing.kodePengajuan,
-        `Pengajuan "${existing.judul}" dibatalkan sebelum persetujuan`
+        `Pengajuan "${existing.judul}" [${existing.status}] dihapus${
+          deletedLaporanCount > 0 || deletedPembayaran.count > 0
+            ? ` (terkait: ${deletedLaporanCount} laporan, ${deletedPembayaran.count} pembayaran)`
+            : ''
+        }`
       );
       return NextResponse.json({
         ok: true,
-        message: `Pengajuan ${existing.kodePengajuan} berhasil dibatalkan.`,
+        message: isPending
+          ? `Pengajuan ${existing.kodePengajuan} berhasil dibatalkan.`
+          : `Pengajuan ${existing.kodePengajuan} beserta data terkait berhasil dihapus.`,
       });
     }
 

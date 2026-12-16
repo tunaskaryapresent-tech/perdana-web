@@ -206,7 +206,11 @@ export default function PengajuanPage({
   }
 
   async function handleDeletePengajuan(p: PengajuanItem) {
-    if (!confirm(`Batalkan & hapus pengajuan "${p.judul}" (${p.kodePengajuan})?`)) return;
+    const isPending = p.status.startsWith('Menunggu');
+    const confirmMsg = isPending
+      ? `Batalkan & hapus pengajuan "${p.judul}" (${p.kodePengajuan})?`
+      : `Hapus permanen pengajuan "${p.judul}" (${p.kodePengajuan}${p.nomorSt ? ` • ${p.nomorSt}` : ''})?\n\nLaporan dan Pembayaran yang terhubung dengan pengajuan ini juga akan ikut dihapus.`;
+    if (!confirm(confirmMsg)) return;
     setDeletingId(p.id);
     try {
       const res = await fetch('/api/pengajuan', {
@@ -216,7 +220,7 @@ export default function PengajuanPage({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        onToast(json.message || 'Gagal membatalkan pengajuan.', 'error');
+        onToast(json.message || 'Gagal menghapus pengajuan.', 'error');
         return;
       }
       onToast(json.message);
@@ -235,6 +239,11 @@ export default function PengajuanPage({
   function canModifyPending(p: PengajuanItem): boolean {
     if (!p.status.startsWith('Menunggu')) return false;
     return userRole === 'Admin' || userRole === 'Sekretaris' || (Boolean(currentUserName) && p.createdBy === currentUserName);
+  }
+
+  function canDeletePengajuan(p: PengajuanItem): boolean {
+    if (userRole === 'Admin') return true;
+    return canModifyPending(p);
   }
 
   function togglePeserta(namaLengkap: string) {
@@ -818,23 +827,28 @@ export default function PengajuanPage({
             </div>
           )}
 
-          {canModifyPending(activeDetail) && (
+          {(canModifyPending(activeDetail) || canDeletePengajuan(activeDetail)) && (
             <div className="flex flex-wrap gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => openEditPengajuan(activeDetail)}
-                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                <Pencil className="w-3.5 h-3.5" /> Edit Pengajuan
-              </button>
-              <button
-                type="button"
-                disabled={deletingId === activeDetail.id}
-                onClick={() => handleDeletePengajuan(activeDetail)}
-                className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Batalkan Pengajuan
-              </button>
+              {canModifyPending(activeDetail) && (
+                <button
+                  type="button"
+                  onClick={() => openEditPengajuan(activeDetail)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit Pengajuan
+                </button>
+              )}
+              {canDeletePengajuan(activeDetail) && (
+                <button
+                  type="button"
+                  disabled={deletingId === activeDetail.id}
+                  onClick={() => handleDeletePengajuan(activeDetail)}
+                  className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200/70 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />{' '}
+                  {activeDetail.status.startsWith('Menunggu') ? 'Batalkan Pengajuan' : 'Hapus Pengajuan'}
+                </button>
+              )}
             </div>
           )}
 
@@ -1019,25 +1033,14 @@ export default function PengajuanPage({
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
                   {canModifyPending(p) && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openEditPengajuan(p)}
-                        className="flex-1 md:flex-none justify-center px-3 py-2.5 md:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
-                        title="Edit pengajuan"
-                      >
-                        <Pencil className="w-3.5 h-3.5" /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId === p.id}
-                        onClick={() => handleDeletePengajuan(p)}
-                        className="px-3 py-2.5 md:py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold flex items-center justify-center"
-                        title="Batalkan pengajuan"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => openEditPengajuan(p)}
+                      className="flex-1 md:flex-none justify-center px-3 py-2.5 md:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+                      title="Edit pengajuan"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </button>
                   )}
                   {p.status === 'Disetujui' && (
                     <>
@@ -1067,6 +1070,18 @@ export default function PengajuanPage({
                   >
                     <Eye className="w-3.5 h-3.5" /> Detail
                   </button>
+                  {canDeletePengajuan(p) && (
+                    <button
+                      type="button"
+                      disabled={deletingId === p.id}
+                      onClick={() => handleDeletePengajuan(p)}
+                      className="px-3 py-2.5 md:py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200/70 text-red-600 text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50"
+                      title={p.status.startsWith('Menunggu') ? 'Batalkan pengajuan' : 'Hapus pengajuan (Admin)'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="md:hidden">Hapus</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
