@@ -284,7 +284,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           </button>
         </header>
 
-        <div className="no-print flex-1 overflow-y-auto p-4 md:p-8">
+        <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8">
           {loadingData && !appData ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-3">
               <Loader2 className="w-8 h-8 animate-spin text-[#811317]" />

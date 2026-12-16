@@ -138,14 +138,17 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
       </div>
 
       {activeTrip ? (
-        <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100">
-          <div className="mb-6 pb-5 border-b border-slate-100">
+        <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+          <div className="mb-6 pb-5 border-b border-slate-100 min-w-0">
             <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-red-50 text-[#811317]">
               {activeTrip.kodePengajuan}
             </span>
-            <h3 className="text-lg font-bold text-slate-900 mt-2">{activeTrip.judul}</h3>
-            <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#811317]" /> {activeTrip.tujuan}
+            <h3 className="text-lg font-bold text-slate-900 mt-2 break-words [overflow-wrap:anywhere]">
+              {activeTrip.judul}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 flex items-start gap-1.5 break-words [overflow-wrap:anywhere]">
+              <MapPin className="w-3.5 h-3.5 text-[#811317] shrink-0 mt-0.5" />
+              <span className="min-w-0">{activeTrip.tujuan}</span>
             </p>
           </div>
 
@@ -172,14 +175,14 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
                       <Clock className="w-5 h-5" />
                     )}
                   </div>
-                  <div className="flex-1 bg-slate-50/70 p-4 rounded-xl border border-slate-100">
+                  <div className="flex-1 min-w-0 bg-slate-50/70 p-4 rounded-xl border border-slate-100">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-bold text-slate-900">{m.title}</h4>
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${iconBg}`}>
                         {m.status}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1">{m.desc}</p>
+                    <p className="text-xs text-slate-600 mt-1 break-words [overflow-wrap:anywhere]">{m.desc}</p>
                   </div>
                 </div>
               );

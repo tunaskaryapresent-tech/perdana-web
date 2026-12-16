@@ -270,9 +270,9 @@ export default function LaporanPage({
               return (
                 <div
                   key={l.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
                 >
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                         {l.kodeLaporan}
@@ -290,8 +290,12 @@ export default function LaporanPage({
                         {l.status}
                       </span>
                     </div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900">{l.judulGabungan}</h3>
-                    <p className="text-xs text-slate-500 line-clamp-2">{l.deskripsi}</p>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
+                      {l.judulGabungan}
+                    </h3>
+                    <p className="text-xs text-slate-500 line-clamp-2 break-words [overflow-wrap:anywhere]">
+                      {l.deskripsi}
+                    </p>
                     <div className="flex flex-wrap gap-2 pt-1">
                       {l.fotoDocId && (
                         <a

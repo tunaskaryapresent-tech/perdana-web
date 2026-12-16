@@ -280,9 +280,9 @@ export default function PembayaranPage({
               return (
                 <div
                   key={item.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
                 >
-                  <div className="space-y-1.5 min-w-0">
+                  <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                         {item.kodePembayaran}
@@ -294,9 +294,11 @@ export default function PembayaranPage({
                         {item.status}
                       </span>
                     </div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900">{item.judulPengajuan}</h3>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
+                      {item.judulPengajuan}
+                    </h3>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                      <span>Tujuan: {item.tujuanPengajuan}</span>
+                      <span className="break-words [overflow-wrap:anywhere]">Tujuan: {item.tujuanPengajuan}</span>
                       <span>Peserta: {item.detailBiaya.length} orang</span>
                       <span className="font-extrabold text-[#811317] tabular-nums">
                         {formatRupiah(item.totalKeseluruhan)}

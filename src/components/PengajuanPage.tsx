@@ -609,9 +609,9 @@ export default function PengajuanPage({
           <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Pengajuan
         </button>
 
-        <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
+        <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6 overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-5">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600">
                   {activeDetail.kodePengajuan}
@@ -624,14 +624,16 @@ export default function PengajuanPage({
                   {activeDetail.status}
                 </span>
               </div>
-              <h2 className="text-xl md:text-2xl font-bold text-[#811317]">{activeDetail.judul}</h2>
-              <p className="text-sm text-slate-600 mt-1 flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#811317] shrink-0" />
-                {activeDetail.tujuan}
+              <h2 className="text-xl md:text-2xl font-bold text-[#811317] break-words [overflow-wrap:anywhere]">
+                {activeDetail.judul}
+              </h2>
+              <p className="text-sm text-slate-600 mt-1 flex items-start gap-1.5 break-words [overflow-wrap:anywhere]">
+                <MapPin className="w-4 h-4 text-[#811317] shrink-0 mt-0.5" />
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">{activeDetail.tujuan}</span>
               </p>
             </div>
             {activeDetail.nomorSt && (
-              <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-2.5 text-xs">
+              <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-2.5 text-xs shrink-0">
                 <span className="text-slate-500 block text-[10px]">Nomor Surat Tugas</span>
                 <span className="font-bold text-[#811317] font-mono">{activeDetail.nomorSt}</span>
               </div>
@@ -661,10 +663,14 @@ export default function PengajuanPage({
             </div>
           </div>
 
-          <div className="text-sm text-slate-700 space-y-1">
+          <div className="text-sm text-slate-700 space-y-1.5 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Deskripsi &amp; Alamat</p>
-            <p>{activeDetail.deskripsi}</p>
-            <p className="text-xs text-slate-500">Alamat: {activeDetail.alamat}</p>
+            <p className="whitespace-pre-line text-justify leading-relaxed break-words [overflow-wrap:anywhere]">
+              {activeDetail.deskripsi}
+            </p>
+            <p className="text-xs text-slate-500 break-words [overflow-wrap:anywhere]">
+              Alamat: {activeDetail.alamat}
+            </p>
           </div>
 
           <div>
@@ -829,9 +835,9 @@ export default function PengajuanPage({
             return (
               <div
                 key={p.id}
-                className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-red-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-red-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 overflow-hidden"
               >
-                <div className="space-y-1.5 min-w-0">
+                <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
                       {p.kodePengajuan}
@@ -849,11 +855,13 @@ export default function PengajuanPage({
                     )}
                   </div>
 
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{p.judul}</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug break-words [overflow-wrap:anywhere]">
+                    {p.judul}
+                  </h3>
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-[#811317]" /> {p.tujuan}
+                    <span className="inline-flex items-center gap-1 break-words [overflow-wrap:anywhere] max-w-full">
+                      <MapPin className="w-3.5 h-3.5 text-[#811317] shrink-0" /> {p.tujuan}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-slate-400" /> {p.tglBerangkat} s.d. {p.tglKembali}
