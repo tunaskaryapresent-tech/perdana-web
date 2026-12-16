@@ -7,6 +7,7 @@ import {
   formatTanggalIndo,
   formatTanggalSingkat,
   hitungLamaHari,
+  isKomisionerUser,
   parseDaftarPeserta,
   resolveSignatory,
   sortPesertaByHierarki,
@@ -107,7 +108,7 @@ export default function PrintDocumentsModal({
     if (request.type === 'st') {
       const p = request.pengajuan;
       const pesertaList = sortPesertaByHierarki(parseDaftarPeserta(p.peserta, pegawai), pegawai);
-      const ttd = resolveSignatory(p.kategori, pegawai);
+      const ttd = resolveSignatory(p.kategori, pegawai, pesertaList);
       const rawMaksud = (p.deskripsi || p.judul || '').trim();
       const maksudBahwa = /^bahwa\b/i.test(rawMaksud)
         ? rawMaksud
@@ -1050,128 +1051,277 @@ export default function PrintDocumentsModal({
     }
 
     // =========================================================================
-    // 4. RPD (Per Participant) — F4
+    // 4. RPD — FORMAT RESMI RINCIAN BIAYA PERJALANAN DINAS (F4)
     // =========================================================================
     if (request.type === 'rpd') {
       const m = request.pembayaran;
+      const relatedTrip = allPengajuan.find((p) => p.kodePengajuan === m.kodePengajuan);
+      const lamaHari = hitungLamaHari(m.tglBerangkat, m.tglKembali);
+      const rawKet = (relatedTrip?.deskripsi || m.judulPengajuan || '').trim();
+      const ketBahwa = /^bahwa\b/i.test(rawKet) ? rawKet : `Bahwa ${rawKet}`;
+      const tglSingkat = formatTanggalSingkat(m.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const tglIndo = formatTanggalIndo(m.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const fmtNum = (n: number) => Math.round(Number(n) || 0).toLocaleString('id-ID');
+
       return (
         <div>
           {m.detailBiaya.map((pst, idx) => {
             const isLast = idx === m.detailBiaya.length - 1;
+            const rincianRows: { label: string; qty: number; unit: number; jumlah: number }[] = [];
+
+            if (pst.harian > 0) {
+              const qty = lamaHari > 1 && pst.harian % lamaHari === 0 ? lamaHari : 1;
+              rincianRows.push({
+                label: 'Uang Harian',
+                qty,
+                unit: Math.round(pst.harian / qty),
+                jumlah: pst.harian,
+              });
+            }
+            if (pst.transport > 0) {
+              rincianRows.push({
+                label: 'Transport',
+                qty: 1,
+                unit: pst.transport,
+                jumlah: pst.transport,
+              });
+            }
+            if (pst.bensin > 0) {
+              rincianRows.push({
+                label: 'BBM / Transport Lokal',
+                qty: 1,
+                unit: pst.bensin,
+                jumlah: pst.bensin,
+              });
+            }
+            if (pst.hotel > 0) {
+              const malam = Math.max(1, lamaHari - 1);
+              const qty = malam > 1 && pst.hotel % malam === 0 ? malam : 1;
+              rincianRows.push({
+                label: 'Hotel',
+                qty,
+                unit: Math.round(pst.hotel / qty),
+                jumlah: pst.hotel,
+              });
+            }
+            if (pst.representasi > 0) {
+              const qty = lamaHari > 1 && pst.representasi % lamaHari === 0 ? lamaHari : 1;
+              rincianRows.push({
+                label: 'Uang Representasi',
+                qty,
+                unit: Math.round(pst.representasi / qty),
+                jumlah: pst.representasi,
+              });
+            }
+
             return (
               <div
                 key={idx}
-                className={`f4-sheet print-f4-portrait text-[11.5px] leading-relaxed text-slate-900 ${
+                className={`f4-sheet f4-sheet-spd print-f4-spd font-spd text-[9.5pt] leading-[1.38] text-black ${
                   !isLast ? 'print-page-break' : ''
                 }`}
               >
-                <KopSuratKpu satker={satker} />
+                {/* Kop Logo KPU Tengah */}
                 <div className="text-center mb-4">
-                  <h1 className="text-sm font-extrabold underline uppercase">
-                    RINCIAN BIAYA PERJALANAN DINAS (RPD)
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/logo/kpu-logo.jpg"
+                    alt="Logo Komisi Pemilihan Umum"
+                    className="w-[62px] h-[70px] mx-auto object-contain mb-1.5"
+                  />
+                  <div className="text-[11pt] font-bold uppercase leading-tight">
+                    KOMISI PEMILIHAN UMUM
+                  </div>
+                  <div className="text-[11pt] font-bold uppercase leading-tight">
+                    KABUPATEN SUKABUMI
+                  </div>
+                </div>
+
+                {/* Judul */}
+                <div className="text-center mb-3">
+                  <h1 className="text-[12pt] font-bold uppercase tracking-[0.02em]">
+                    RINCIAN BIAYA PERJALANAN DINAS
                   </h1>
-                  <p className="text-[11px] mt-0.5">
-                    Lampiran SPD Nomor: {m.nomorSt || '-'} • {m.sumberDana} (MAK {m.akunBelanja})
-                  </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs mb-4 bg-slate-50 p-3 rounded border border-slate-200">
-                  <div>
-                    <strong>Nama Pelaksana:</strong> {pst.nama}
-                  </div>
-                  <div>
-                    <strong>NIP:</strong> {pst.nip}
-                  </div>
-                  <div>
-                    <strong>Kegiatan:</strong> {m.judulPengajuan}
-                  </div>
-                  <div>
-                    <strong>Kode KRO/RO:</strong> {m.kodeKegiatan}
-                  </div>
-                </div>
-
-                <table className="w-full border-collapse border border-slate-800 text-xs mb-4">
-                  <thead>
-                    <tr className="bg-slate-100">
-                      <th className="border border-slate-800 py-2 px-2 w-10 text-center">No</th>
-                      <th className="border border-slate-800 py-2 px-3 text-left">Perincian Biaya (PMK SBM)</th>
-                      <th className="border border-slate-800 py-2 px-3 text-right w-40">Jumlah (Rp)</th>
-                    </tr>
-                  </thead>
+                {/* Metadata Lampiran SPPD & Tanggal */}
+                <table className="w-full table-fixed border-collapse text-[9.5pt] mb-3">
+                  <colgroup>
+                    <col style={{ width: '130px' }} />
+                    <col style={{ width: '16px' }} />
+                    <col />
+                  </colgroup>
                   <tbody>
                     <tr>
-                      <td className="border border-slate-800 py-1.5 px-2 text-center">1</td>
-                      <td className="border border-slate-800 py-1.5 px-3">Uang Harian Perjalanan Dinas</td>
-                      <td className="border border-slate-800 py-1.5 px-3 text-right tabular-nums">
-                        {formatRupiah(pst.harian)}
-                      </td>
+                      <td className="py-0.5">Lampiran SPPD</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5 doc-wrap-text">{m.nomorSt || '-'}</td>
                     </tr>
                     <tr>
-                      <td className="border border-slate-800 py-1.5 px-2 text-center">2</td>
-                      <td className="border border-slate-800 py-1.5 px-3">Biaya Tiket Transportasi (PP)</td>
-                      <td className="border border-slate-800 py-1.5 px-3 text-right tabular-nums">
-                        {formatRupiah(pst.transport)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 py-1.5 px-2 text-center">3</td>
-                      <td className="border border-slate-800 py-1.5 px-3">Biaya BBM / Tol / Transport Lokal</td>
-                      <td className="border border-slate-800 py-1.5 px-3 text-right tabular-nums">
-                        {formatRupiah(pst.bensin)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 py-1.5 px-2 text-center">4</td>
-                      <td className="border border-slate-800 py-1.5 px-3">Biaya Penginapan / Hotel (At-Cost)</td>
-                      <td className="border border-slate-800 py-1.5 px-3 text-right tabular-nums">
-                        {formatRupiah(pst.hotel)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 py-1.5 px-2 text-center">5</td>
-                      <td className="border border-slate-800 py-1.5 px-3">Uang Representasi</td>
-                      <td className="border border-slate-800 py-1.5 px-3 text-right tabular-nums">
-                        {formatRupiah(pst.representasi)}
-                      </td>
-                    </tr>
-                    <tr className="bg-slate-100 font-bold">
-                      <td colSpan={2} className="border border-slate-800 py-2 px-3 text-right">
-                        JUMLAH TOTAL
-                      </td>
-                      <td className="border border-slate-800 py-2 px-3 text-right tabular-nums">
-                        {formatRupiah(pst.total)}
-                      </td>
+                      <td className="py-0.5">Tanggal</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5">{tglSingkat}</td>
                     </tr>
                   </tbody>
                 </table>
 
-                <p className="text-xs italic mb-6">
-                  Terbilang: <strong>{terbilang(pst.total)} Rupiah</strong>
-                </p>
+                {/* Tabel Rincian Biaya 4 Kolom */}
+                <table className="w-full table-fixed border-collapse border border-black text-[9.5pt] mb-4">
+                  <colgroup>
+                    <col style={{ width: '36px' }} />
+                    <col style={{ width: '36%' }} />
+                    <col style={{ width: '18%' }} />
+                    <col />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-black font-bold text-center">
+                      <th className="border-r border-black py-2 px-1">NO</th>
+                      <th className="border-r border-black py-2 px-2">PERINCIAN BIAYA</th>
+                      <th className="border-r border-black py-2 px-2">JUMLAH</th>
+                      <th className="py-2 px-2">KETERANGAN</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rincianRows.map((row, rIdx) => (
+                      <tr key={rIdx}>
+                        <td className="border-r border-black px-1 pt-2 pb-1 text-center align-top">
+                          {rIdx + 1}
+                        </td>
+                        <td className="border-r border-black px-2.5 pt-2 pb-1 align-top">
+                          <div className="doc-wrap-text">{row.label}</div>
+                          <div className="flex items-center justify-end gap-3 pr-1 tabular-nums mt-0.5">
+                            <span>{row.qty}</span>
+                            <span>x</span>
+                            <span className="inline-flex justify-between min-w-[82px]">
+                              <span>Rp</span>
+                              <span>{fmtNum(row.unit)}</span>
+                            </span>
+                          </div>
+                        </td>
+                        <td className="border-r border-black px-2.5 pt-2 pb-1 align-bottom">
+                          <div className="flex items-center justify-between tabular-nums">
+                            <span>Rp</span>
+                            <span>{fmtNum(row.jumlah)}</span>
+                          </div>
+                        </td>
+                        {rIdx === 0 && (
+                          <td
+                            rowSpan={rincianRows.length + 1}
+                            className="px-2.5 py-2 align-top text-justify doc-wrap-text leading-[1.42]"
+                          >
+                            {ketBahwa}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
 
-                <div className="grid grid-cols-3 gap-4 text-center text-[11px] mt-6 print-avoid-break">
+                    {/* Ruang kosong penyeimbang tinggi kotak RPD sesuai referensi */}
+                    <tr>
+                      <td className="border-r border-black h-[72px]" />
+                      <td className="border-r border-black h-[72px]" />
+                      <td className="border-r border-black h-[72px]" />
+                      {rincianRows.length === 0 && (
+                        <td className="px-2.5 py-2 align-top text-justify doc-wrap-text leading-[1.42]">
+                          {ketBahwa}
+                        </td>
+                      )}
+                    </tr>
+
+                    {/* Baris Jumlah Total */}
+                    <tr className="border-t border-black font-bold">
+                      <td colSpan={2} className="py-2 px-2" />
+                      <td className="py-2 px-2.5">
+                        <div className="flex items-center justify-between tabular-nums">
+                          <span>Rp</span>
+                          <span>{fmtNum(pst.total)}</span>
+                        </div>
+                      </td>
+                      <td className="py-2 px-2" />
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Tanggal & Blok Tanda Tangan Bendahara + Yang Menerima */}
+                <div className="text-right text-[9.5pt] mb-3 pr-4">
+                  Sukabumi, {tglIndo}
+                </div>
+
+                <div className="grid grid-cols-2 gap-8 text-[9.5pt] mb-5 print-avoid-break">
+                  {/* Kiri: Bendahara */}
                   <div>
-                    <p>Mengetahui / Setuju Dibayar,</p>
-                    <p className="font-bold">Pejabat Pembuat Komitmen</p>
-                    <div className="h-16" />
-                    <p className="font-bold underline">{m.namaPpk}</p>
-                    <p>NIP. {m.nipPpk}</p>
+                    <div className="flex items-center justify-between pr-4 mb-5">
+                      <span>Telah Dibayar sejumlah</span>
+                      <span className="font-bold tabular-nums">Rp{fmtNum(pst.total)}</span>
+                    </div>
+                    <div className="text-center">
+                      <div>Bendahara,</div>
+                      <div className="h-[60px]" />
+                      <div className="font-bold underline">{m.namaBendahara}</div>
+                      <div>NIP. {m.nipBendahara}</div>
+                    </div>
                   </div>
+
+                  {/* Kanan: Yang Menerima */}
                   <div>
-                    <p>Telah dibayar sejumlah {formatRupiah(pst.total)}</p>
-                    <p className="font-bold">Bendahara Pengeluaran</p>
-                    <div className="h-16" />
-                    <p className="font-bold underline">{m.namaBendahara}</p>
-                    <p>NIP. {m.nipBendahara}</p>
+                    <div className="text-center">Telah Terima Jumlah Uang Sebesar</div>
+                    <div className="text-right font-bold pr-4 mt-1 mb-1 tabular-nums">
+                      Rp{fmtNum(pst.total)}
+                    </div>
+                    <div className="text-center">
+                      <div>Yang Menerima</div>
+                      <div className="h-[60px]" />
+                      <div className="font-bold underline doc-wrap-text">{pst.nama}</div>
+                      <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
+                    </div>
                   </div>
-                  <div>
-                    <p>
-                      {satker.city}, {todayStr}
-                    </p>
-                    <p className="font-bold">Yang Menerima</p>
-                    <div className="h-16" />
-                    <p className="font-bold underline">{pst.nama}</p>
-                    <p>NIP. {pst.nip}</p>
+                </div>
+
+                {/* Garis Pemisah */}
+                <hr className="border-t border-black my-4" />
+
+                {/* PERHITUNGAN SPPD RAMPUNG */}
+                <div className="text-center font-bold text-[10.5pt] uppercase tracking-[0.02em] mb-3">
+                  PERHITUNGAN SPPD RAMPUNG
+                </div>
+
+                <table className="w-[62%] table-fixed border-collapse text-[9.5pt] mb-4">
+                  <colgroup>
+                    <col style={{ width: '175px' }} />
+                    <col style={{ width: '16px' }} />
+                    <col style={{ width: '28px' }} />
+                    <col />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="py-0.5">Ditetapkan Sejumlah</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5 text-right pr-1">Rp</td>
+                      <td className="py-0.5 text-right tabular-nums">{fmtNum(pst.total)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-0.5">Yang Telah Dibayar Semua</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5 text-right pr-1">Rp</td>
+                      <td className="py-0.5 text-right tabular-nums">{fmtNum(pst.total)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-0.5">Sisa Kurang Lebih</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5 text-right pr-1">Rp</td>
+                      <td className="py-0.5 text-right tabular-nums">0</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Blok Tanda Tangan PPK (Kanan Bawah) */}
+                <div className="flex justify-end mt-2 print-avoid-break">
+                  <div className="w-[270px] text-center text-[9.5pt] leading-[1.35]">
+                    <div className="font-bold uppercase">KOMISI PEMILIHAN UMUM</div>
+                    <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
+                    <div>Pejabat Pembuat Komitmen,</div>
+                    <div className="h-[60px]" />
+                    <div className="font-bold underline">{m.namaPpk}</div>
+                    <div>NIP. {m.nipPpk}</div>
                   </div>
                 </div>
               </div>
@@ -1182,95 +1332,167 @@ export default function PrintDocumentsModal({
     }
 
     // =========================================================================
-    // 5. KUITANSI (Per Participant) — F4
+    // 5. KUITANSI — FORMAT RESMI K U I T A N S I KPU SUKABUMI (F4)
     // =========================================================================
     if (request.type === 'kuitansi') {
       const m = request.pembayaran;
+      const relatedTrip = allPengajuan.find((p) => p.kodePengajuan === m.kodePengajuan);
+      const tglSingkat = formatTanggalSingkat(m.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const rawKet = (relatedTrip?.deskripsi || m.judulPengajuan || '').trim();
+      const ketBahwa = /^bahwa\b/i.test(rawKet) ? rawKet : `Bahwa ${rawKet}`;
+      const fmtNum = (n: number) => Math.round(Number(n) || 0).toLocaleString('id-ID');
+
       return (
         <div>
           {m.detailBiaya.map((pst, idx) => {
             const isLast = idx === m.detailBiaya.length - 1;
+            const pstUser = cariUserDiList(pst.nama, pegawai);
+            const isKomisioner =
+              Boolean(relatedTrip?.kategori.toLowerCase().includes('komisioner')) ||
+              isKomisionerUser(pstUser);
+            const pejabatPemberiSpd = isKomisioner ? 'Ketua' : 'Sekretaris';
+
             return (
               <div
                 key={idx}
-                className={`f4-sheet print-f4-portrait text-[12px] leading-relaxed text-slate-900 ${
+                className={`f4-sheet f4-sheet-spd print-f4-spd text-[9.5pt] leading-[1.42] text-black ${
                   !isLast ? 'print-page-break' : ''
                 }`}
               >
-                <div className="border-2 border-slate-900 p-6">
-                  <div className="flex justify-between text-[11px] mb-3 border-b border-slate-300 pb-2">
-                    <div>
-                      <div>Tahun Anggaran: {new Date().getFullYear()}</div>
-                      <div>Sumber Dana: {m.sumberDana}</div>
+                {/* Header Kiri (Satker) + Kanan (Lembar ke :) */}
+                <div className="flex items-start justify-between mb-4">
+                  <div className="w-[56%] text-center font-spd">
+                    <div className="text-[11pt] font-bold uppercase leading-tight">
+                      KOMISI PEMILIHAN UMUM
                     </div>
-                    <div className="text-right">
-                      <div>MAK: {m.akunBelanja}</div>
-                      <div>
-                        No. Bukti: {m.kodePembayaran}/{idx + 1}
-                      </div>
+                    <div className="text-[11pt] font-bold uppercase leading-tight">
+                      KABUPATEN SUKABUMI
+                    </div>
+                    <div className="text-[8.5pt] mt-0.5">
+                      {satker.address || 'Jl. Letkol Eddie Soekardi, Cisaat, Kabupaten Sukabumi'}
                     </div>
                   </div>
+                  <div className="font-surat-tugas italic text-[9.5pt] pr-4 pt-0.5">
+                    Lembar ke :
+                  </div>
+                </div>
 
-                  <h1 className="text-center text-base font-extrabold underline uppercase tracking-widest mb-5">
-                    KUITANSI / BUKTI PEMBAYARAN
+                {/* Judul K U I T A N S I */}
+                <div className="text-center mb-3">
+                  <h1 className="font-surat-tugas text-[11.5pt] font-bold underline tracking-[0.22em] uppercase">
+                    KUITANSI
                   </h1>
+                </div>
 
-                  <table className="w-full text-xs mb-5">
+                {/* Metadata Nomor & M.A. */}
+                <table className="w-full table-fixed border-collapse font-surat-tugas text-[9.5pt] mb-4">
+                  <colgroup>
+                    <col style={{ width: '64px' }} />
+                    <col style={{ width: '14px' }} />
+                    <col />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="py-0.5">Nomor</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5 doc-wrap-text">{m.nomorSt || '-'}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-0.5">M.A.</td>
+                      <td className="py-0.5">:</td>
+                      <td className="py-0.5 doc-wrap-text">{m.akunBelanja || ''}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Isi Utama Kuitansi (Indented) */}
+                <div className="pl-10 sm:pl-14 font-surat-tugas text-[9.5pt]">
+                  <table className="w-full table-fixed border-collapse mb-4">
+                    <colgroup>
+                      <col style={{ width: '138px' }} />
+                      <col style={{ width: '16px' }} />
+                      <col />
+                    </colgroup>
                     <tbody>
                       <tr>
-                        <td className="py-1.5 w-44 font-semibold align-top">Sudah Terima Dari</td>
-                        <td className="py-1.5 w-4 align-top">:</td>
-                        <td className="py-1.5">
-                          Kuasa Pengguna Anggaran / Pejabat Pembuat Komitmen {satker.name}
+                        <td className="py-1 align-top">Sudah terima dari</td>
+                        <td className="py-1 align-top">:</td>
+                        <td className="py-1 align-top doc-wrap-text">
+                          Bendahara Pengeluaran Komisi Pemilihan Umum Kabupaten Sukabumi
                         </td>
                       </tr>
                       <tr>
-                        <td className="py-1.5 font-semibold align-top">Uang Sebesar</td>
-                        <td className="py-1.5 align-top">:</td>
-                        <td className="py-1.5 font-bold text-sm">{formatRupiah(pst.total)}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-1.5 font-semibold align-top">Terbilang</td>
-                        <td className="py-1.5 align-top">:</td>
-                        <td className="py-1.5 italic font-semibold bg-slate-100 px-2 rounded">
-                          {terbilang(pst.total)} Rupiah
+                        <td className="py-1 align-top">Uang Sebesar</td>
+                        <td className="py-1 align-top">:</td>
+                        <td className="py-1 align-top font-bold tabular-nums">
+                          Rp{fmtNum(pst.total)}
                         </td>
                       </tr>
                       <tr>
-                        <td className="py-1.5 font-semibold align-top">Untuk Pembayaran</td>
-                        <td className="py-1.5 align-top">:</td>
-                        <td className="py-1.5 text-justify">
-                          Biaya Perjalanan Dinas dalam rangka <strong>{m.judulPengajuan}</strong> ke{' '}
-                          {m.tujuanPengajuan} berdasarkan Surat Tugas Nomor {m.nomorSt || '-'}.
+                        <td className="pt-4 pb-1 align-middle">Guna Pembayaran</td>
+                        <td className="pt-4 pb-1 align-middle">:</td>
+                        <td className="pt-4 pb-1 align-middle">
+                          <div className="w-[78%] text-center">
+                            <div className="pb-0.5">biaya perjalanan dinas (lumpsum)</div>
+                            <div className="border-t border-black pt-0.5 line-through">
+                              kekurangan biaya perjalanan dinas
+                            </div>
+                          </div>
                         </td>
                       </tr>
                     </tbody>
                   </table>
 
-                  <div className="grid grid-cols-3 gap-4 text-center text-[11px] mt-8 print-avoid-break">
-                    <div>
-                      <p>Setuju dibebankan pada mata anggaran berkenaan,</p>
-                      <p className="font-bold">Pejabat Pembuat Komitmen</p>
-                      <div className="h-16" />
-                      <p className="font-bold underline">{m.namaPpk}</p>
-                      <p>NIP. {m.nipPpk}</p>
-                    </div>
-                    <div>
-                      <p>Lunas dibayar tanggal {todayStr}</p>
-                      <p className="font-bold">Bendahara Pengeluaran</p>
-                      <div className="h-16" />
-                      <p className="font-bold underline">{m.namaBendahara}</p>
-                      <p>NIP. {m.nipBendahara}</p>
-                    </div>
-                    <div>
-                      <p>
-                        {satker.city}, {todayStr}
-                      </p>
-                      <p className="font-bold">Penerima Uang</p>
-                      <div className="h-16" />
-                      <p className="font-bold underline">{pst.nama}</p>
-                      <p>NIP. {pst.nip}</p>
-                    </div>
+                  {/* Dasar Surat Perintah Perjalanan Dinas (Ketua vs Sekretaris) */}
+                  <div className="space-y-1 mb-6">
+                    <p className="doc-wrap-text">
+                      Menurut Surat Perintah Perjalanan Dinas dari {pejabatPemberiSpd} Komisi
+                      Pemilihan Umum Kabupaten Sukabumi
+                    </p>
+                    <p className="doc-wrap-text">
+                      Tanggal &nbsp;{tglSingkat} &nbsp;Nomor : &nbsp;{m.nomorSt || '-'}
+                    </p>
+                    <p className="font-spd text-[9pt] leading-[1.4] text-justify doc-wrap-text pt-0.5">
+                      {ketBahwa}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Terbilang */}
+                <table className="w-full table-fixed border-collapse font-surat-tugas text-[9.5pt] mb-6">
+                  <colgroup>
+                    <col style={{ width: '96px' }} />
+                    <col style={{ width: '16px' }} />
+                    <col />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="py-1 align-top">Terbilang</td>
+                      <td className="py-1 align-top">:</td>
+                      <td className="py-1 align-top pl-16 doc-wrap-text">
+                        {terbilang(pst.total)} Rupiah
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Blok Tanda Tangan 2 Kolom (PPK & Yang Melakukan Perjalanan Dinas) */}
+                <div className="grid grid-cols-2 gap-8 text-center font-surat-tugas text-[9.5pt] leading-[1.4] mt-4 print-avoid-break">
+                  <div>
+                    <div>Mengetahui / Setuju dibayar</div>
+                    <div className="font-bold">Pejabat Pembuat Komitmen,</div>
+                    <div className="font-bold">Komisi Pemilihan Umum Kabupaten Sukabumi</div>
+                    <div className="h-[68px]" />
+                    <div className="font-bold">{m.namaPpk}</div>
+                    <div>NIP. {m.nipPpk}</div>
+                  </div>
+                  <div>
+                    <div>Cisaat, Sukabumi {tglSingkat}</div>
+                    <div className="font-bold">Yang melakukan Perjalanan Dinas</div>
+                    <div className="invisible">.</div>
+                    <div className="h-[68px]" />
+                    <div className="font-bold doc-wrap-text">{pst.nama}</div>
+                    <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
                   </div>
                 </div>
               </div>

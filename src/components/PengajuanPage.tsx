@@ -24,6 +24,7 @@ import {
   formatLamaHari,
   formatTanggalIndo,
   hitungBobotHierarkiPegawai,
+  isKomisionerUser,
   parseDaftarPeserta,
   sortPesertaByHierarki,
 } from '@/lib/perdana';
@@ -92,13 +93,17 @@ export default function PengajuanPage({
     [pegawai]
   );
 
+  const isKomisionerKategori = kategori === 'Komisioner';
+
   const filteredPegawaiChecklist = useMemo(() => {
     const q = pesertaSearch.trim().toLowerCase();
-    if (!q) return sortedPegawai;
-    return sortedPegawai.filter(
-      (p) => p.namaLengkap.toLowerCase().includes(q) || p.jabatan.toLowerCase().includes(q)
-    );
-  }, [sortedPegawai, pesertaSearch]);
+    return sortedPegawai.filter((p) => {
+      const kom = isKomisionerUser(p);
+      if (isKomisionerKategori ? !kom : kom) return false;
+      if (!q) return true;
+      return p.namaLengkap.toLowerCase().includes(q) || p.jabatan.toLowerCase().includes(q);
+    });
+  }, [sortedPegawai, pesertaSearch, isKomisionerKategori]);
 
   const liveConflicts: ScheduleConflict[] = useMemo(() => {
     if (!tglBerangkat || !tglKembali || selectedPeserta.length === 0) return [];
@@ -310,11 +315,15 @@ export default function PengajuanPage({
               <select
                 required
                 value={kategori}
-                onChange={(e) => setKategori(e.target.value)}
+                onChange={(e) => {
+                  const nextKat = e.target.value;
+                  setKategori(nextKat);
+                  setSelectedPeserta([]);
+                }}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
               >
-                <option value="Sekretariat">Sekretariat (Persetujuan Sekretaris &amp; TTD Sekretaris)</option>
-                <option value="Komisioner">Komisioner (Persetujuan Admin &amp; TTD Ketua KPU)</option>
+                <option value="Sekretariat">Sekretariat (No. ST Terpisah • TTD Sekretaris KPU)</option>
+                <option value="Komisioner">Komisioner (No. ST Terpisah • TTD Ketua KPU)</option>
               </select>
             </div>
           </div>
@@ -440,8 +449,16 @@ export default function PengajuanPage({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label className="text-xs font-semibold text-slate-700">
-                Peserta Perjalanan ({selectedPeserta.length} terpilih) <span className="text-red-500">*</span>
+                {isKomisionerKategori
+                  ? `Peserta Komisioner KPU (${selectedPeserta.length} terpilih)`
+                  : `Peserta Pegawai Sekretariat (${selectedPeserta.length} terpilih)`}{' '}
+                <span className="text-red-500">*</span>
               </label>
+              <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-red-50 text-[#811317] border border-red-100">
+                {isKomisionerKategori
+                  ? 'Khusus Komisioner • ST ditandatangani Ketua KPU'
+                  : 'Khusus Sekretariat • ST ditandatangani Sekretaris KPU'}
+              </span>
               {liveConflicts.length > 0 && (
                 <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
                   <AlertTriangle className="w-3.5 h-3.5" /> {liveConflicts.length} Jadwal Bentrok

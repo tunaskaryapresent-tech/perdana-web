@@ -321,15 +321,44 @@ export function sortPesertaByHierarki(listNama: string[], dbUsers: Partial<Pegaw
   });
 }
 
-export function resolveSignatory(kategori: string, dbUsers: Partial<PegawaiItem>[]) {
+export function isKomisionerUser(user: Partial<PegawaiItem> | null | undefined): boolean {
+  if (!user) return false;
+  if (user.isKomisaris) return true;
+  const jab = String(user.jabatan || '').toUpperCase();
+  const stat = String(user.statusKepegawaian || '').toUpperCase();
+  const gol = String(user.golongan || '').toUpperCase();
+  return (
+    jab.includes('KETUA') ||
+    jab.includes('ANGGOTA') ||
+    stat.includes('KOMISIONER') ||
+    gol.includes('KOMISIONER')
+  );
+}
+
+export function resolveSignatory(
+  kategori: string,
+  dbUsers: Partial<PegawaiItem>[],
+  pesertaList?: string[]
+) {
   const kat = String(kategori || '').toLowerCase();
-  if (kat.includes('komisioner')) {
+  let isKomisionerTrip = kat.includes('komisioner');
+
+  // Fallback proteksi untuk data lama: jika semua peserta adalah Komisioner, tetap gunakan Ketua
+  if (!isKomisionerTrip && Array.isArray(pesertaList) && pesertaList.length > 0) {
+    const matched = pesertaList.map((n) => cariUserDiList(n, dbUsers)).filter(Boolean);
+    if (matched.length > 0 && matched.every((u) => isKomisionerUser(u))) {
+      isKomisionerTrip = true;
+    }
+  }
+
+  if (isKomisionerTrip) {
     const ketua = dbUsers.find((u) => String(u.jabatan || '').toUpperCase().includes('KETUA'));
     return {
       namaTtd: ketua?.namaLengkap || 'KASMIN BELLE',
       nipTtd: '',
       jabatanTtd: 'Ketua',
       barisNip: '',
+      isKomisioner: true,
     };
   }
 
@@ -340,6 +369,7 @@ export function resolveSignatory(kategori: string, dbUsers: Partial<PegawaiItem>
     nipTtd: nip,
     jabatanTtd: 'Sekretaris',
     barisNip: nip && nip !== '-' ? `NIP. ${nip}` : '',
+    isKomisioner: false,
   };
 }
 

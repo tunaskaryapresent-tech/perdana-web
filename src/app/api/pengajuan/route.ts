@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
-import { checkScheduleConflicts, parseDaftarPeserta, sortPesertaByHierarki } from '@/lib/perdana';
+import {
+  cariUserDiList,
+  checkScheduleConflicts,
+  isKomisionerUser,
+  parseDaftarPeserta,
+  sortPesertaByHierarki,
+} from '@/lib/perdana';
 import type { PengajuanItem } from '@/lib/types';
 
 export async function POST(req: NextRequest) {
@@ -60,10 +66,14 @@ export async function POST(req: NextRequest) {
       let nomorSppd = existing.nomorSppd;
 
       if (statusBaru === 'Disetujui' && !nomorSt) {
-        const countApproved = await prisma.pengajuan.count({
-          where: { status: 'Disetujui' },
+        // Nomor ST & SPD dipisahkan tersendiri untuk kategori Komisioner vs Sekretariat
+        const countApprovedInKategori = await prisma.pengajuan.count({
+          where: {
+            status: 'Disetujui',
+            kategori: existing.kategori,
+          },
         });
-        const noUrut = countApproved + 1;
+        const noUrut = countApprovedInKategori + 1;
         const now = new Date();
         const tahun = now.getFullYear();
         nomorSt = `${noUrut}/RT.02.1-ST/3202/${tahun}`;
@@ -128,19 +138,44 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Sort participants by official KPU hierarchy
+    // Sort participants by official KPU hierarchy & enforce Komisioner vs Sekretariat separation
     const allUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
-    const sortedPeserta = sortPesertaByHierarki(
-      rawPeserta,
-      allUsers.map((u) => ({
-        namaBelakang: u.namaBelakang,
-        namaLengkap: u.namaLengkap,
-        jabatan: u.jabatan,
-        tingkatJabatan: u.tingkatJabatan,
-        golongan: u.golongan,
-        statusKepegawaian: u.statusKepegawaian,
-      }))
-    );
+    const mappedUsers = allUsers.map((u) => ({
+      namaBelakang: u.namaBelakang,
+      namaLengkap: u.namaLengkap,
+      jabatan: u.jabatan,
+      tingkatJabatan: u.tingkatJabatan,
+      golongan: u.golongan,
+      statusKepegawaian: u.statusKepegawaian,
+      isKomisaris: u.isKomisaris,
+    }));
+
+    const isKomisionerKategori = kategori.toLowerCase().includes('komisioner');
+    for (const namaPeserta of rawPeserta) {
+      const matched = cariUserDiList(namaPeserta, mappedUsers);
+      if (!matched) continue;
+      const pesertaKomisioner = isKomisionerUser(matched);
+      if (isKomisionerKategori && !pesertaKomisioner) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: `Peserta "${matched.namaLengkap}" adalah pegawai Sekretariat. Untuk perjalanan Komisioner, peserta & Nomor ST harus terpisah dari Sekretariat.`,
+          },
+          { status: 400 }
+        );
+      }
+      if (!isKomisionerKategori && pesertaKomisioner) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: `Peserta "${matched.namaLengkap}" adalah Komisioner KPU. Perjalanan Komisioner harus diajukan terpisah pada kategori Komisioner (Nomor ST & TTD Ketua terpisah).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const sortedPeserta = sortPesertaByHierarki(rawPeserta, mappedUsers);
 
     const kodePengajuan = await generateNextCode('pengajuan', 'PJN');
     const statusAwal = kategori === 'Sekretariat' ? 'Menunggu Sekretaris' : 'Menunggu Admin';
