@@ -1,0 +1,90 @@
+name: Build PERDANA Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Android Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore ${{ runner.temp }}/perdana-release.jks \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias perdana \
+            -storepass perdana2026kpu \
+            -keypass perdana2026kpu \
+            -dname "CN=PERDANA KPU Kabupaten Sukabumi, OU=Sekretariat Satker 657012, O=KPU Kabupaten Sukabumi, L=Cibadak, ST=Jawa Barat, C=ID"
+
+      - name: Build Signed Release APK
+        env:
+          PERDANA_KEYSTORE_PATH: ${{ runner.temp }}/perdana-release.jks
+          PERDANA_KEYSTORE_PASS: perdana2026kpu
+          PERDANA_KEY_ALIAS: perdana
+          PERDANA_KEY_PASS: perdana2026kpu
+        run: |
+          gradle -p android-app assembleRelease --no-daemon
+
+      - name: Prepare APK Output
+        run: |
+          mkdir -p dist-apk
+          cp android-app/app/build/outputs/apk/release/app-release.apk dist-apk/PERDANA-KPU-Sukabumi.apk
+          ls -lh dist-apk/PERDANA-KPU-Sukabumi.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PERDANA-KPU-Sukabumi-APK
+          path: dist-apk/PERDANA-KPU-Sukabumi.apk
+          retention-days: 90
+
+      - name: Publish Public GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-android
+          name: PERDANA Android APK (v2.0)
+          body: |
+            ## PERDANA — KPU Kabupaten Sukabumi (Satker 657012) untuk Android
+
+            Aplikasi Android resmi untuk mengakses **PERDANA** (`https://perdana-web.vercel.app/`).
+
+            ### Cara Install di HP Android
+            1. Unduh file **`PERDANA-KPU-Sukabumi.apk`** di bawah ini.
+            2. Buka file APK yang sudah diunduh di HP Anda.
+            3. Jika muncul peringatan keamanan, pilih **Setelan / Izinkan dari sumber ini**, lalu tekan **Install**.
+
+            ### Fitur Utama di APK
+            - Ikon resmi PERDANA Maroon-Gold & status bar marun khas KPU
+            - Mendukung upload berkas undangan PDF, foto kegiatan, bukti hotel/BBM, & scan TTD basah
+            - Mendukung ekspor **Rekap BPK Excel (.xlsx)** langsung ke folder **Download** HP
+            - Mendukung **Cetak / Simpan PDF** Surat Tugas (ST), SPPD, Laporan, RPD, & Kuitansi via Android Print Manager
+            - Selalu otomatis sinkron dengan pembaruan terbaru di server PERDANA
+          files: dist-apk/PERDANA-KPU-Sukabumi.apk
+          make_latest: true

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Perdana" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/perdana_maroon</item>
+        <item name="colorPrimaryVariant">@color/perdana_maroon</item>
+        <item name="colorSecondary">@color/perdana_gold</item>
+        <item name="android:statusBarColor">@color/perdana_maroon</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:windowBackground">@color/perdana_bg</item>
+    </style>
+</resources>
