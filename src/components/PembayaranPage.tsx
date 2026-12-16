@@ -8,6 +8,7 @@ import {
   Loader2,
   Printer,
   Receipt,
+  RefreshCw,
   Send,
   ShieldCheck,
   Wallet,
@@ -76,24 +77,40 @@ export default function PembayaranPage({
   const [paguInfo, setPaguInfo] = useState<{
     connected: boolean;
     tahun: string;
+    availableYears?: string[];
+    accounts?: {
+      code: string;
+      description: string;
+      sumberDana: string;
+      kodeProgram?: string;
+      paguAkhir: number;
+      realisasiSimkas: number;
+      sisaAnggaran: number;
+    }[];
     totalPagu: number;
     totalRealisasi: number;
     totalSisa: number;
-    realisasiPerdanaDisetujui: number;
-    realisasiPerdanaMenunggu: number;
+    realisasiPerdanaDisetujui?: number;
+    realisasiPerdanaMenunggu?: number;
   } | null>(null);
+  const [loadingPagu, setLoadingPagu] = useState(false);
+
+  async function fetchSimkasPagu(tahunParam?: string) {
+    setLoadingPagu(true);
+    try {
+      const qs = tahunParam ? `?tahun=${encodeURIComponent(tahunParam)}` : '';
+      const r = await fetch(`/api/simkas-pagu${qs}`, { cache: 'no-store' });
+      const json = await r.json();
+      if (json.ok) setPaguInfo(json);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingPagu(false);
+    }
+  }
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/simkas-pagu', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((json) => {
-        if (active && json.ok) setPaguInfo(json);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+    fetchSimkasPagu();
   }, [pembayaran]);
 
   // Only Pengajuan whose Laporan is Selesai (Telah di-TTD) and not yet submitted to Pembayaran
@@ -277,59 +294,131 @@ export default function PembayaranPage({
         </div>
       </div>
 
-      {/* Ringkasan Pagu & Realisasi Perjalanan Dinas (Siap Integrasi Live SIMKAS) */}
+      {/* Monitoring Sisa Anggaran Perjalanan Dinas dari SIMKAS (Read-Only) */}
       {paguInfo && (
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Link2 className="w-4 h-4 text-[#811317]" />
-              <span>Anggaran Perjalanan Dinas ({paguInfo.tahun})</span>
+              <span>Sisa Anggaran Perjalanan Dinas SIMKAS (TA {paguInfo.tahun})</span>
             </div>
-            <span
-              className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
-                paguInfo.connected
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}
-            >
-              {paguInfo.connected ? 'Terhubung SIMKAS (Live)' : 'Siap Integrasi SIMKAS'}
-            </span>
+            <div className="flex items-center gap-2">
+              {paguInfo.availableYears && paguInfo.availableYears.length > 1 && (
+                <select
+                  value={paguInfo.tahun}
+                  onChange={(e) => fetchSimkasPagu(e.target.value)}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700"
+                >
+                  {paguInfo.availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      TA {yr}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={() => fetchSimkasPagu(paguInfo.tahun)}
+                disabled={loadingPagu}
+                className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                title="Perbarui sisa anggaran dari SIMKAS"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingPagu ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Perbarui</span>
+              </button>
+              <span
+                className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                  paguInfo.connected
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {paguInfo.connected ? 'SIMKAS Live (Pantau Sisa)' : 'Belum Terhubung SIMKAS'}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
               <p className="text-xs font-medium text-slate-500">
-                {paguInfo.connected ? 'Pagu Perjadin (SIMKAS)' : 'Realisasi Disetujui'}
+                {paguInfo.connected ? 'Pagu DIPA Perjadin (SIMKAS)' : 'Realisasi Disetujui'}
               </p>
               <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
                 {formatRupiah(
-                  paguInfo.connected ? paguInfo.totalPagu : paguInfo.realisasiPerdanaDisetujui
+                  paguInfo.connected
+                    ? paguInfo.totalPagu
+                    : paguInfo.realisasiPerdanaDisetujui || 0
                 )}
               </p>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
               <p className="text-xs font-medium text-slate-500">
-                {paguInfo.connected ? 'Total Realisasi' : 'Menunggu Persetujuan'}
+                {paguInfo.connected ? 'Terpakai (Kuitansi SIMKAS)' : 'Menunggu Persetujuan'}
               </p>
               <p className="text-lg font-bold text-[#811317] tabular-nums mt-0.5">
                 {formatRupiah(
-                  paguInfo.connected ? paguInfo.totalRealisasi : paguInfo.realisasiPerdanaMenunggu
+                  paguInfo.connected
+                    ? paguInfo.totalRealisasi
+                    : paguInfo.realisasiPerdanaMenunggu || 0
                 )}
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
-              <p className="text-xs font-medium text-slate-500">
-                {paguInfo.connected ? 'Sisa Anggaran' : 'Total Diajukan'}
+            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+              <p className="text-xs font-semibold text-emerald-800">
+                {paguInfo.connected ? 'Sisa Anggaran Perjadin' : 'Total Diajukan'}
               </p>
-              <p className="text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
+              <p className="text-lg font-extrabold text-emerald-700 tabular-nums mt-0.5">
                 {formatRupiah(
                   paguInfo.connected
                     ? paguInfo.totalSisa
-                    : paguInfo.realisasiPerdanaDisetujui + paguInfo.realisasiPerdanaMenunggu
+                    : (paguInfo.realisasiPerdanaDisetujui || 0) +
+                        (paguInfo.realisasiPerdanaMenunggu || 0)
                 )}
               </p>
             </div>
           </div>
+
+          {paguInfo.connected && paguInfo.accounts && paguInfo.accounts.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th className="py-2 px-3 font-semibold">MAK</th>
+                    <th className="py-2 px-3 font-semibold">Uraian Akun Perjadin</th>
+                    <th className="py-2 px-3 font-semibold text-right">Pagu SIMKAS</th>
+                    <th className="py-2 px-3 font-semibold text-right">Terpakai</th>
+                    <th className="py-2 px-3 font-semibold text-right">Sisa Anggaran</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paguInfo.accounts.map((acc, idx) => (
+                    <tr key={`${acc.code}-${idx}`} className="hover:bg-slate-50/70">
+                      <td className="py-2 px-3 font-mono font-bold text-slate-800 whitespace-nowrap">
+                        {acc.code}
+                      </td>
+                      <td className="py-2 px-3 text-slate-700">
+                        {acc.description}
+                        {acc.sumberDana ? (
+                          <span className="ml-1.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                            {acc.sumberDana}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums text-slate-700 whitespace-nowrap">
+                        {formatRupiah(acc.paguAkhir)}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums text-[#811317] whitespace-nowrap">
+                        {formatRupiah(acc.realisasiSimkas)}
+                      </td>
+                      <td className="py-2 px-3 text-right tabular-nums font-bold text-emerald-700 whitespace-nowrap">
+                        {formatRupiah(acc.sisaAnggaran)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

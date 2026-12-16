@@ -87,32 +87,32 @@ h4 {
 
 @page f4-st {
   size: 215mm 330mm;
-  margin: 15mm 20mm 16mm 22mm;
+  margin: 11mm 18mm 11mm 20mm;
 }
 
 @page f4-spd {
   size: 215mm 330mm;
-  margin: 10mm 14mm 12mm 14mm;
+  margin: 8mm 13mm 8mm 13mm;
 }
 
 @page f4-portrait {
   size: 215mm 330mm;
-  margin: 14mm 18mm 16mm 18mm;
+  margin: 11mm 18mm 11mm 18mm;
 }
 
 @page a4-portrait {
   size: 210mm 297mm;
-  margin: 12mm 16mm 14mm 16mm;
+  margin: 10mm 15mm 10mm 15mm;
 }
 
 @page a4-landscape {
   size: 297mm 210mm;
-  margin: 12mm 16mm 12mm 16mm;
+  margin: 10mm 16mm 10mm 16mm;
 }
 
 @page f4-landscape {
   size: 330mm 215mm;
-  margin: 10mm 12mm;
+  margin: 9mm 10mm 9mm 10mm;
 }
 
 .font-surat-tugas {
@@ -163,18 +163,18 @@ h4 {
 }
 
 .f4-sheet-st {
-  padding: 15mm 20mm 16mm 22mm;
+  padding: 11mm 18mm 11mm 20mm;
 }
 
 .f4-sheet-spd {
-  padding: 10mm 14mm 12mm 14mm;
+  padding: 8mm 13mm 8mm 13mm;
 }
 
 .a4-sheet-portrait {
   width: 210mm;
   min-width: 210mm;
   min-height: 297mm;
-  padding: 12mm 16mm 14mm 16mm;
+  padding: 10mm 15mm 10mm 15mm;
   margin: 0 auto 20px auto;
   background: #ffffff;
   color: #000000;
@@ -189,7 +189,7 @@ h4 {
   width: 297mm;
   min-width: 297mm;
   min-height: 210mm;
-  padding: 14mm 18mm 14mm 18mm;
+  padding: 10mm 16mm 10mm 16mm;
   margin: 0 auto 20px auto;
   background: #ffffff;
   color: #000000;
@@ -305,5 +305,9 @@ h4 {
   .print-avoid-break {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+  }
+  .print-keep-with-prev {
+    break-before: avoid !important;
+    page-break-before: avoid !important;
   }
 }
