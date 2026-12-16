@@ -21,11 +21,13 @@ model User {
   subbagian         String   @default("-")
   email             String   @default("-")
   telepon           String   @default("-")
-  peranSistem       String   @default("Pegawai")
-  isKomisaris       Boolean  @default(false)
-  statusData        String   @default("ACTIVE")
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  peranSistem       String    @default("Pegawai")
+  isKomisaris       Boolean   @default(false)
+  statusData        String    @default("ACTIVE")
+  otpCode           String    @default("")
+  otpExpiry         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([namaBelakang])
   @@index([statusData])

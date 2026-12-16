@@ -1,8 +1,10 @@
 'use client';
 
-import { Printer, X } from 'lucide-react';
+import { useState } from 'react';
+import { Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   cariUserDiList,
+  formatRupiah,
   formatTanggalIndo,
   formatTanggalSingkat,
   hitungBobotHierarkiPegawai,
@@ -13,7 +15,7 @@ import {
   sortPesertaByHierarki,
   terbilang,
 } from '@/lib/perdana';
-import type { SpipPrintRequestData } from '@/lib/excel';
+import type { BpkRow, SpipPrintRequestData } from '@/lib/excel';
 import type {
   LaporanItem,
   PegawaiItem,
@@ -26,7 +28,8 @@ export type PrintRequest =
   | { type: 'st' | 'sppd'; pengajuan: PengajuanItem }
   | { type: 'laporan'; laporan: LaporanItem }
   | { type: 'rpd' | 'kuitansi'; pembayaran: PembayaranItem }
-  | { type: 'spip'; data: SpipPrintRequestData };
+  | { type: 'spip'; data: SpipPrintRequestData }
+  | { type: 'bpk'; rows: BpkRow[]; periodeLabel: string };
 
 interface Props {
   request: PrintRequest | null;
@@ -62,6 +65,56 @@ function KopSuratResmiST({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/**
+ * Kop Surat Resmi KPU Kabupaten Sukabumi (Format Terlampir: Logo Kiri + Alamat Babakan Kec. Cisaat + Telp/Email + Garis Bawah).
+ * Digunakan pada Laporan Perjalanan Dinas, Rekap PDF SPIP, dan Rekap PDF BPK.
+ * (Kop ST, RPD, dan Kuitansi tetap menggunakan format khusus masing-masing yang sudah resmi.)
+ */
+function KopSuratInstansiResmi({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      className={`border-b-[2px] border-black pb-1.5 font-spd text-black ${
+        compact ? 'mb-3' : 'mb-4'
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo/kpu-logo.jpg"
+          alt="Logo Komisi Pemilihan Umum"
+          className={`${compact ? 'w-[58px] h-[65px]' : 'w-[66px] h-[74px]'} object-contain shrink-0`}
+        />
+        <div className="flex-1 text-center leading-[1.28] pr-6">
+          <div
+            className={`${
+              compact ? 'text-[11.5pt]' : 'text-[12.5pt]'
+            } font-normal uppercase tracking-[0.01em]`}
+          >
+            KOMISI PEMILIHAN UMUM
+          </div>
+          <div
+            className={`${
+              compact ? 'text-[11.5pt]' : 'text-[12.5pt]'
+            } font-normal uppercase tracking-[0.01em]`}
+          >
+            KABUPATEN SUKABUMI
+          </div>
+          <div className={`${compact ? 'text-[8.8pt]' : 'text-[9.3pt]'} mt-0.5`}>
+            Jl. Letkol Eddie Soekardi, Babakan, Kec. Cisaat, Kabupaten
+          </div>
+          <div className={`${compact ? 'text-[8.8pt]' : 'text-[9.3pt]'}`}>
+            Sukabumi, Jawa Barat 43152
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between text-[8.5pt] mt-1 pl-[72px] pr-1">
+        <span>Telp:0858-6363-7373</span>
+        <span>E-mail:kab_sukabumi@kpu.go.id</span>
+      </div>
+    </div>
+  );
+}
+
 export default function PrintDocumentsModal({
   request,
   satker,
@@ -70,6 +123,7 @@ export default function PrintDocumentsModal({
   allPembayaran = [],
   onClose,
 }: Props) {
+  const [previewZoom, setPreviewZoom] = useState<number>(100);
   if (!request) return null;
 
   const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
@@ -96,6 +150,14 @@ export default function PrintDocumentsModal({
         return {
           key: 'f4-landscape',
           label: 'F4 Landscape — Rekap SPIP (330 × 215 mm)',
+          sizeCss: '330mm 215mm',
+          marginCss: '9mm 10mm 10mm 10mm',
+          isLandscape: true,
+        };
+      case 'bpk':
+        return {
+          key: 'f4-landscape',
+          label: 'F4 Landscape — Rekap BPK (330 × 215 mm)',
           sizeCss: '330mm 215mm',
           marginCss: '9mm 10mm 10mm 10mm',
           isLandscape: true,
@@ -326,7 +388,7 @@ export default function PrintDocumentsModal({
                   <tr>
                     <td className="py-0.5 align-top">Ditetapkan di</td>
                     <td className="py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top whitespace-nowrap">Cisaat, Sukabumi</td>
+                    <td className="py-0.5 align-top whitespace-nowrap">Cisaat</td>
                   </tr>
                   <tr>
                     <td className="py-0.5 align-top">Pada Tanggal</td>
@@ -674,7 +736,7 @@ export default function PrintDocumentsModal({
                           <tr>
                             <td className="py-0.5">Dikeluarkan di</td>
                             <td className="py-0.5">:</td>
-                            <td className="py-0.5 font-bold whitespace-nowrap">S u k a b u m i</td>
+                            <td className="py-0.5 font-bold whitespace-nowrap">C i s a a t</td>
                           </tr>
                           <tr>
                             <td className="py-0.5">Tanggal</td>
@@ -927,7 +989,7 @@ export default function PrintDocumentsModal({
                                 <td className="align-top py-0.5">VI</td>
                                 <td className="align-top py-0.5">Tiba di</td>
                                 <td className="align-top py-0.5">:</td>
-                                <td className="align-top py-0.5">Cisaat, Sukabumi</td>
+                                <td className="align-top py-0.5">Cisaat</td>
                               </tr>
                               <tr>
                                 <td />
@@ -1018,7 +1080,7 @@ export default function PrintDocumentsModal({
 
       return (
         <div className="f4-sheet f4-sheet-st print-f4-portrait font-surat-tugas text-[10.5pt] leading-[1.5] text-black">
-          <KopSuratResmiST />
+          <KopSuratInstansiResmi />
           <div className="text-center mb-5">
             <h1 className="text-[11.5pt] font-bold tracking-[0.04em] uppercase">LAPORAN PERJALANAN DINAS</h1>
             <p className="text-[10pt] mt-0.5">NOMOR SURAT TUGAS : {nomorStGabungan || '-'}</p>
@@ -1292,7 +1354,7 @@ export default function PrintDocumentsModal({
 
                 {/* Tanggal & Blok Tanda Tangan Bendahara + Yang Menerima */}
                 <div className="text-right text-[9.5pt] mb-3 pr-4">
-                  Sukabumi, {tglIndo}
+                  Cisaat, {tglIndo}
                 </div>
 
                 <div className="grid grid-cols-2 gap-8 text-[9.5pt] mb-5 print-avoid-break">
@@ -1536,7 +1598,7 @@ export default function PrintDocumentsModal({
                     <div>NIP. {m.nipPpk}</div>
                   </div>
                   <div>
-                    <div>Cisaat, Sukabumi {tglSingkat}</div>
+                    <div>Cisaat, {tglSingkat}</div>
                     <div className="font-bold">Yang melakukan Perjalanan Dinas</div>
                     <div className="invisible">.</div>
                     <div className="h-[64px]" />
@@ -1604,8 +1666,9 @@ export default function PrintDocumentsModal({
       };
 
       return (
-        <div className="print-f4-landscape bg-white p-5 md:p-7 shadow-sm border border-slate-300 font-spd text-black min-w-[1040px]">
-          <div className="text-center mb-4 leading-snug">
+        <div className="f4-sheet-landscape print-f4-landscape font-spd text-black">
+          <KopSuratInstansiResmi compact />
+          <div className="text-center mb-3 leading-snug">
             <div className="text-[11pt] font-bold uppercase">REKAP PERJALANAN DINAS</div>
             <div className="text-[11pt] font-bold uppercase">
               PADA KOMISI PEMILIHAN UMUM KABUPATEN SUKABUMI
@@ -1696,9 +1759,174 @@ export default function PrintDocumentsModal({
               <div>{sekretaris.barisNip}</div>
             </div>
             <div>
-              <div>Sukabumi, {todayStr}</div>
+              <div>Cisaat, {todayStr}</div>
               <div>Pejabat Pembuat Komitmen</div>
               <div className="h-[60px]" />
+              <div className="font-bold">{satker.defaultPpkName}</div>
+              <div>NIP. {satker.defaultPpkNip}</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 7. REKAP PERJALANAN DINAS BPK — PDF F4 LANDSCAPE + KOP SURAT RESMI
+    // =========================================================================
+    if (request.type === 'bpk') {
+      const { rows, periodeLabel } = request;
+      const sekretaris = resolveSignatory('Sekretariat', pegawai);
+      const sumNum = (val: number | '') => (typeof val === 'number' ? val : 0);
+      const totSppd = rows.reduce((s, r) => s + sumNum(r.jumlahSppd), 0);
+      const totTiket = rows.reduce((s, r) => s + sumNum(r.hargaTiketBerangkat), 0);
+      const totHotel = rows.reduce((s, r) => s + sumNum(r.biayaHotel), 0);
+      const totHarian = rows.reduce((s, r) => s + sumNum(r.uangHarian), 0);
+      const totRep = rows.reduce((s, r) => s + sumNum(r.representasi), 0);
+      const totLokal = rows.reduce((s, r) => s + sumNum(r.biayaLokal), 0);
+
+      return (
+        <div className="f4-sheet-landscape print-f4-landscape font-spd text-black">
+          <KopSuratInstansiResmi compact />
+          <div className="text-center mb-3 leading-snug">
+            <div className="text-[11pt] font-bold uppercase">
+              REKAPITULASI PERJALANAN DINAS (FORMAT PEMERIKSAAN BPK)
+            </div>
+            <div className="text-[10pt] font-bold uppercase">{periodeLabel}</div>
+          </div>
+
+          <table className="w-full table-fixed border-collapse border border-black text-[7.6pt]">
+            <colgroup>
+              <col style={{ width: '24px' }} />
+              <col style={{ width: '108px' }} />
+              <col style={{ width: '170px' }} />
+              <col style={{ width: '122px' }} />
+              <col style={{ width: '74px' }} />
+              <col style={{ width: '74px' }} />
+              <col style={{ width: '74px' }} />
+              <col style={{ width: '28px' }} />
+              <col style={{ width: '64px' }} />
+              <col style={{ width: '60px' }} />
+              <col style={{ width: '64px' }} />
+              <col style={{ width: '58px' }} />
+              <col style={{ width: '68px' }} />
+              <col style={{ width: '52px' }} />
+            </colgroup>
+            <thead className="table-header-group">
+              <tr style={{ backgroundColor: '#d9d9d9' }} className="font-bold text-center">
+                <th className="border border-black py-1.5 px-1">NO</th>
+                <th className="border border-black py-1.5 px-1">NO SURAT TUGAS</th>
+                <th className="border border-black py-1.5 px-1">NAMA KEGIATAN</th>
+                <th className="border border-black py-1.5 px-1">NAMA (TANPA GELAR)</th>
+                <th className="border border-black py-1.5 px-1">TUJUAN</th>
+                <th className="border border-black py-1.5 px-1">BERANGKAT</th>
+                <th className="border border-black py-1.5 px-1">PULANG</th>
+                <th className="border border-black py-1.5 px-0.5">HARI</th>
+                <th className="border border-black py-1.5 px-1">UANG HARIAN</th>
+                <th className="border border-black py-1.5 px-1">TIKET</th>
+                <th className="border border-black py-1.5 px-1">HOTEL</th>
+                <th className="border border-black py-1.5 px-1">LOKAL / REP</th>
+                <th className="border border-black py-1.5 px-1">JUMLAH SPPD</th>
+                <th className="border border-black py-1.5 px-1">STATUS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={14} className="border border-black py-6 text-center text-[9pt]">
+                    Tidak ada data perjalanan dinas pada periode terpilih.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((r, i) => (
+                  <tr key={i} className="print-avoid-break">
+                    <td className="border border-black py-1 px-1 text-center align-top">
+                      {r.isFirstInGroup ? r.groupNo : ''}
+                    </td>
+                    <td className="border border-black py-1 px-1 align-top doc-wrap-text">
+                      {r.isFirstInGroup ? r.nomorSt : ''}
+                    </td>
+                    <td className="border border-black py-1 px-1 align-top text-justify doc-wrap-text">
+                      {r.isFirstInGroup ? r.namaKegiatan : ''}
+                    </td>
+                    <td className="border border-black py-1 px-1 align-top font-semibold doc-wrap-text">
+                      {r.namaTanpaGelar}
+                    </td>
+                    <td className="border border-black py-1 px-1 align-top doc-wrap-text">
+                      {r.daerahTujuan}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-center align-top">
+                      {r.tglBerangkat}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-center align-top">
+                      {r.tglPulang}
+                    </td>
+                    <td className="border border-black py-1 px-0.5 text-center align-top">
+                      {r.jumlahSpd}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-right align-top tabular-nums">
+                      {typeof r.uangHarian === 'number' ? formatRupiah(r.uangHarian) : '-'}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-right align-top tabular-nums">
+                      {typeof r.hargaTiketBerangkat === 'number' ? formatRupiah(r.hargaTiketBerangkat) : '-'}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-right align-top tabular-nums">
+                      {typeof r.biayaHotel === 'number' ? formatRupiah(r.biayaHotel) : '-'}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-right align-top tabular-nums">
+                      {sumNum(r.biayaLokal) + sumNum(r.representasi) > 0
+                        ? formatRupiah(sumNum(r.biayaLokal) + sumNum(r.representasi))
+                        : '-'}
+                    </td>
+                    <td className="border border-black py-1 px-1 text-right align-top font-bold tabular-nums">
+                      {typeof r.jumlahSppd === 'number' ? formatRupiah(r.jumlahSppd) : '-'}
+                    </td>
+                    <td
+                      className="border border-black py-1 px-1 text-center align-top font-bold"
+                      style={{
+                        backgroundColor: r.statusPembayaran === 'DIBAYAR' ? '#bbf7d0' : '#fecaca',
+                      }}
+                    >
+                      {r.statusPembayaran}
+                    </td>
+                  </tr>
+                ))
+              )}
+              <tr style={{ backgroundColor: '#fef3c7' }} className="font-bold">
+                <td colSpan={8} className="border border-black py-1.5 px-2 text-right">
+                  TOTAL KESELURUHAN
+                </td>
+                <td className="border border-black py-1.5 px-1 text-right tabular-nums">
+                  {formatRupiah(totHarian)}
+                </td>
+                <td className="border border-black py-1.5 px-1 text-right tabular-nums">
+                  {formatRupiah(totTiket)}
+                </td>
+                <td className="border border-black py-1.5 px-1 text-right tabular-nums">
+                  {formatRupiah(totHotel)}
+                </td>
+                <td className="border border-black py-1.5 px-1 text-right tabular-nums">
+                  {formatRupiah(totLokal + totRep)}
+                </td>
+                <td className="border border-black py-1.5 px-1 text-right tabular-nums">
+                  {formatRupiah(totSppd)}
+                </td>
+                <td className="border border-black py-1.5 px-1" />
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="grid grid-cols-2 gap-12 mt-7 px-12 text-center text-[9.5pt] leading-[1.4] print-avoid-break">
+            <div>
+              <div>Mengetahui</div>
+              <div>Sekretaris KPU Kabupaten Sukabumi</div>
+              <div className="h-[58px]" />
+              <div className="font-bold">{sekretaris.namaTtd}</div>
+              <div>{sekretaris.barisNip}</div>
+            </div>
+            <div>
+              <div>Cisaat, {todayStr}</div>
+              <div>Pejabat Pembuat Komitmen</div>
+              <div className="h-[58px]" />
               <div className="font-bold">{satker.defaultPpkName}</div>
               <div>NIP. {satker.defaultPpkNip}</div>
             </div>
@@ -1711,40 +1939,74 @@ export default function PrintDocumentsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 print-root">
+    <div className="fixed inset-0 z-[100] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 print-root">
       <style>{`@media print { @page { size: ${paperConfig.sizeCss}; margin: ${paperConfig.marginCss}; } }`}</style>
       <div
-        className={`bg-slate-200 rounded-2xl shadow-2xl w-full ${
-          paperConfig.isLandscape ? 'max-w-[1220px]' : 'max-w-5xl'
-        } max-h-[94vh] flex flex-col overflow-hidden print-root`}
+        className={`bg-slate-200 sm:rounded-2xl shadow-2xl w-full h-full sm:h-auto ${
+          paperConfig.isLandscape ? 'sm:max-w-[1280px]' : 'sm:max-w-5xl'
+        } sm:max-h-[94vh] flex flex-col overflow-hidden print-root`}
       >
-        <div className="no-print px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold">Pratinjau Dokumen</span>
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-white/10 text-slate-200">
+        <div className="no-print px-3.5 sm:px-5 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm font-semibold truncate">Pratinjau Cetak</span>
+            <span className="hidden md:inline text-xs font-medium px-2.5 py-1 rounded-full bg-white/10 text-slate-200 shrink-0">
               {paperConfig.label}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Kontrol Zoom Pratinjau (sangat membantu di HP & laptop layar kecil) */}
+            <div className="flex items-center bg-white/10 rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => setPreviewZoom((z) => Math.max(45, z - 15))}
+                className="w-7 h-7 rounded-md hover:bg-white/15 flex items-center justify-center"
+                title="Perkecil Pratinjau"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewZoom(100)}
+                className="px-1.5 text-xs font-mono font-semibold"
+                title="Reset 100%"
+              >
+                {previewZoom}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewZoom((z) => Math.min(130, z + 15))}
+                className="w-7 h-7 rounded-md hover:bg-white/15 flex items-center justify-center"
+                title="Perbesar Pratinjau"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+            </div>
             <button
               type="button"
               onClick={handlePrintNow}
-              className="px-4 py-2 rounded-lg bg-[#811317] hover:bg-[#9c1a1f] text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-3 sm:px-4 py-2 rounded-lg bg-[#811317] hover:bg-[#9c1a1f] text-white text-xs font-semibold flex items-center gap-1.5"
             >
-              <Printer className="w-4 h-4" /> Cetak / Simpan PDF
+              <Printer className="w-4 h-4" /> <span className="hidden sm:inline">Cetak / Simpan PDF</span>
+              <span className="sm:hidden">Cetak</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
+              aria-label="Tutup"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="p-3 sm:p-6 overflow-auto flex-1 bg-slate-200 print-root">
-          {renderContent()}
+        <div className="print-preview-stage p-3 sm:p-6 overflow-auto flex-1 bg-slate-200 print-root">
+          <div
+            className="print-root print-zoom-reset origin-top-left"
+            style={previewZoom !== 100 ? { zoom: previewZoom / 100 } : undefined}
+          >
+            {renderContent()}
+          </div>
         </div>
       </div>
     </div>

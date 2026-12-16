@@ -149,7 +149,7 @@ h4 {
 
 .f4-sheet {
   width: 215mm;
-  max-width: 100%;
+  min-width: 215mm;
   min-height: 330mm;
   padding: 14mm 18mm 16mm 18mm;
   margin: 0 auto 20px auto;
@@ -172,7 +172,7 @@ h4 {
 
 .a4-sheet-portrait {
   width: 210mm;
-  max-width: 100%;
+  min-width: 210mm;
   min-height: 297mm;
   padding: 12mm 16mm 14mm 16mm;
   margin: 0 auto 20px auto;
@@ -187,9 +187,24 @@ h4 {
 
 .a4-sheet-landscape {
   width: 297mm;
-  max-width: 100%;
+  min-width: 297mm;
   min-height: 210mm;
   padding: 14mm 18mm 14mm 18mm;
+  margin: 0 auto 20px auto;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+  border: 1px solid #cbd5e1;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.f4-sheet-landscape {
+  width: 330mm;
+  min-width: 330mm;
+  min-height: 215mm;
+  padding: 10mm 12mm;
   margin: 0 auto 20px auto;
   background: #ffffff;
   color: #000000;
@@ -222,14 +237,8 @@ h4 {
 }
 
 @media screen and (max-width: 900px) {
-  .f4-sheet,
-  .f4-sheet-st,
-  .f4-sheet-spd,
-  .a4-sheet-portrait,
-  .a4-sheet-landscape {
-    width: 100%;
-    min-height: auto;
-    padding: 18px 20px;
+  .print-preview-stage {
+    -webkit-overflow-scrolling: touch;
   }
 }
 
@@ -274,15 +283,20 @@ h4 {
   .f4-sheet,
   .f4-sheet-st,
   .f4-sheet-spd,
+  .f4-sheet-landscape,
   .a4-sheet-portrait,
   .a4-sheet-landscape {
     width: 100% !important;
+    min-width: 0 !important;
     max-width: 100% !important;
     min-height: auto !important;
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;
+  }
+  .print-zoom-reset {
+    zoom: 1 !important;
   }
   .print-page-break {
     page-break-after: always !important;

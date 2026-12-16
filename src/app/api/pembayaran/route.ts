@@ -37,6 +37,40 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // Sinkronisasi realisasi otomatis ke SIMKAS jika SIMKAS_API_URL & SIMKAS_INTEGRATION_KEY aktif
+      if (statusBaru === 'Disetujui') {
+        const simkasUrl = process.env.SIMKAS_API_URL?.trim();
+        const simkasKey = process.env.SIMKAS_INTEGRATION_KEY?.trim();
+        if (simkasUrl && simkasKey) {
+          try {
+            const pjn = await prisma.pengajuan.findUnique({
+              where: { kodePengajuan: existing.kodePengajuan },
+            });
+            await fetch(`${simkasUrl.replace(/\/$/, '')}/api/integration/perjadin`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-integration-key': simkasKey,
+              },
+              body: JSON.stringify({
+                kodePembayaran: existing.kodePembayaran,
+                kodePengajuan: existing.kodePengajuan,
+                nomorSt: pjn?.nomorSt || '',
+                judul: pjn?.judul || existing.kodePengajuan,
+                tujuan: pjn?.tujuan || '',
+                tanggal: pjn?.tglBerangkat || new Date().toISOString().slice(0, 10),
+                accountCode: existing.akunBelanja,
+                sumberDana: existing.sumberDana,
+                amount: existing.totalKeseluruhan,
+                approvedBy: session.namaLengkap,
+              }),
+            });
+          } catch {
+            // Non-blocking: approval PERDANA tetap berhasil meski koneksi SIMKAS sedang gangguan
+          }
+        }
+      }
+
       await appendAuditLog(
         session.kodeUser,
         session.nama,

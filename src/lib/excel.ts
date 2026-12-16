@@ -2,12 +2,14 @@ import * as XLSX from 'xlsx';
 import {
   cariUserDiList,
   formatTanggalSingkat,
+  hitungBobotHierarkiPegawai,
   hitungLamaHari,
   parseDaftarPeserta,
+  resolveSignatory,
   sortPesertaByHierarki,
   stripGelarNama,
 } from './perdana';
-import type { PegawaiItem, PembayaranItem, PengajuanItem } from './types';
+import type { PegawaiItem, PembayaranItem, PengajuanItem, SatkerConfig } from './types';
 
 export interface BpkRow {
   groupNo: number;
@@ -437,4 +439,140 @@ export function exportRekapBpkExcel(rows: BpkRow[], periodeLabel: string, fileSu
   const sheetName = fileSuffix.replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 31) || 'REKAP BPK';
   XLSX.utils.book_append_sheet(wb, ws, sheetName.toUpperCase());
   XLSX.writeFile(wb, `REKAP_BPK_PERDANA_${fileSuffix.replace(/\s+/g, '_')}.xlsx`);
+}
+
+/**
+ * Ekspor Rekap SPIP (Matriks Kalender 1-31) ke Excel (.xlsx) persis format PDF SPIP
+ * dengan penggabungan sel horizontal per tujuan perjalanan berurutan.
+ */
+export function exportRekapSpipExcel(
+  data: SpipPrintRequestData,
+  pegawaiList: PegawaiItem[],
+  satker: SatkerConfig,
+  fileSuffix: string
+) {
+  const wb = XLSX.utils.book_new();
+  const totalCols = 3 + data.days.length + 1; // No, Nama, Jabatan, Days..., Ket
+  const lastColIdx = totalCols - 1;
+
+  const sortedPegawai = [...pegawaiList].sort((a, b) => {
+    const wa = hitungBobotHierarkiPegawai(a);
+    const wbVal = hitungBobotHierarkiPegawai(b);
+    if (wa !== wbVal) return wa - wbVal;
+    return a.namaLengkap.localeCompare(b.namaLengkap);
+  });
+
+  const approvedTrips = data.pengajuan.filter((p) => p.status === 'Disetujui');
+  const sekretaris = resolveSignatory('Sekretariat', pegawaiList);
+  const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
+
+  const aoa: (string | number)[][] = [];
+  const merges: XLSX.Range[] = [];
+
+  // Title rows (0..2)
+  aoa.push(['REKAP PERJALANAN DINAS', ...Array(lastColIdx).fill('')]);
+  aoa.push(['PADA KOMISI PEMILIHAN UMUM KABUPATEN SUKABUMI', ...Array(lastColIdx).fill('')]);
+  aoa.push([data.periodeLabel.toUpperCase(), ...Array(lastColIdx).fill('')]);
+  aoa.push(Array(totalCols).fill(''));
+  merges.push(
+    { s: { r: 0, c: 0 }, e: { r: 0, c: lastColIdx } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: lastColIdx } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: lastColIdx } }
+  );
+
+  // Header rows (4..5)
+  const h1 = ['No', 'Nama', 'Jabatan', data.headerMonthLabel.toUpperCase(), ...Array(data.days.length - 1).fill(''), 'Ket'];
+  const h2 = ['', '', '', ...data.days.map((d) => d.dayLabel), ''];
+  aoa.push(h1, h2);
+  merges.push(
+    { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } },
+    { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } },
+    { s: { r: 4, c: 2 }, e: { r: 5, c: 2 } },
+    { s: { r: 4, c: 3 }, e: { r: 4, c: 3 + data.days.length - 1 } },
+    { s: { r: 4, c: lastColIdx }, e: { r: 5, c: lastColIdx } }
+  );
+
+  // Employee rows
+  sortedPegawai.forEach((emp, idx) => {
+    const excelRowIdx = aoa.length;
+    const dayLabels = data.days.map((d) => {
+      const matched: string[] = [];
+      for (const trip of approvedTrips) {
+        const start = trip.tglBerangkat.slice(0, 10);
+        const end = trip.tglKembali.slice(0, 10);
+        if (!start || !end || d.iso < start || d.iso > end) continue;
+        const pesertaList = parseDaftarPeserta(trip.peserta, pegawaiList);
+        if (pesertaList.some((nama) => cariUserDiList(nama, [emp]) !== null)) {
+          const t = (trip.tujuan || '').trim();
+          if (t && !matched.includes(t)) matched.push(t);
+        }
+      }
+      return matched.join(' / ');
+    });
+
+    const row: (string | number)[] = [idx + 1, emp.namaLengkap.toUpperCase(), emp.jabatan];
+    let i = 0;
+    while (i < dayLabels.length) {
+      const cur = dayLabels[i];
+      if (!cur) {
+        row.push('');
+        i++;
+      } else {
+        let span = 1;
+        while (i + span < dayLabels.length && dayLabels[i + span] === cur) {
+          span++;
+        }
+        row.push(cur);
+        for (let k = 1; k < span; k++) row.push('');
+        if (span > 1) {
+          merges.push({
+            s: { r: excelRowIdx, c: 3 + i },
+            e: { r: excelRowIdx, c: 3 + i + span - 1 },
+          });
+        }
+        i += span;
+      }
+    }
+    row.push(''); // Ket
+    aoa.push(row);
+  });
+
+  // Signature block rows
+  aoa.push(Array(totalCols).fill(''));
+  const sigStart = aoa.length;
+  const rightCol = Math.max(4, lastColIdx - 7);
+  const makeSigRow = (leftText: string, rightText: string) => {
+    const r = Array(totalCols).fill('');
+    r[1] = leftText;
+    r[rightCol] = rightText;
+    return r;
+  };
+  aoa.push(makeSigRow('Mengetahui', `Cisaat, ${todayStr}`));
+  aoa.push(makeSigRow('Sekretaris KPU Kabupaten Sukabumi', 'Pejabat Pembuat Komitmen'));
+  aoa.push(Array(totalCols).fill(''));
+  aoa.push(Array(totalCols).fill(''));
+  aoa.push(makeSigRow(sekretaris.namaTtd, satker.defaultPpkName));
+  aoa.push(makeSigRow(sekretaris.barisNip, `NIP. ${satker.defaultPpkNip}`));
+
+  for (let offset = 0; offset < 6; offset++) {
+    if (offset === 2 || offset === 3) continue;
+    merges.push(
+      { s: { r: sigStart + offset, c: 1 }, e: { r: sigStart + offset, c: 5 } },
+      { s: { r: sigStart + offset, c: rightCol }, e: { r: sigStart + offset, c: lastColIdx } }
+    );
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = merges;
+  ws['!cols'] = [
+    { wch: 5 },
+    { wch: 30 },
+    { wch: 24 },
+    ...data.days.map(() => ({ wch: 6 })),
+    { wch: 10 },
+  ];
+
+  const sheetName = (`SPIP_${fileSuffix}`).replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 31) || 'REKAP SPIP';
+  XLSX.utils.book_append_sheet(wb, ws, sheetName.toUpperCase());
+  XLSX.writeFile(wb, `REKAP_SPIP_PERDANA_${fileSuffix.replace(/\s+/g, '_')}.xlsx`);
 }

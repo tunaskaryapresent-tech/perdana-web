@@ -359,8 +359,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   pengajuan={appData.pengajuan}
                   pembayaran={appData.pembayaran}
                   pegawai={appData.pegawai}
+                  satker={appData.satker}
                   onToast={showToast}
                   onPrintSpip={(data) => setPrintRequest({ type: 'spip', data })}
+                  onPrintBpk={(rows, periodeLabel) => setPrintRequest({ type: 'bpk', rows, periodeLabel })}
                 />
               )}
 

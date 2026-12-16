@@ -7,7 +7,11 @@ export const metadata: Metadata = {
     'Sistem Pengajuan & Manajemen Perjalanan Dinas (ST, SPPD, Laporan, Pembayaran PMK SBM, & Rekap BPK) — KPU Kabupaten Sukabumi',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icon.svg',
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/logo/perdana-logo-maroon.png', sizes: '512x512', type: 'image/png' },
+    ],
+    shortcut: '/icon.svg',
     apple: '/logo/perdana-logo-maroon.png',
   },
 };
@@ -27,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans text-slate-800 antialiased min-h-screen bg-[#FCF8F8] selection:bg-red-200">
+      <body className="font-sans text-slate-900 antialiased min-h-screen bg-slate-50 selection:bg-red-200">
         {children}
       </body>
     </html>

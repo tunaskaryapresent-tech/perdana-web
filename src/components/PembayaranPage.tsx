@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
+  Link2,
   Loader2,
   Printer,
   Receipt,
@@ -72,6 +73,28 @@ export default function PembayaranPage({
   const [submitting, setSubmitting] = useState(false);
   const [detailModal, setDetailModal] = useState<PembayaranItem | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [paguInfo, setPaguInfo] = useState<{
+    connected: boolean;
+    tahun: string;
+    totalPagu: number;
+    totalRealisasi: number;
+    totalSisa: number;
+    realisasiPerdanaDisetujui: number;
+    realisasiPerdanaMenunggu: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/simkas-pagu', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && json.ok) setPaguInfo(json);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pembayaran]);
 
   // Only Pengajuan whose Laporan is Selesai (Telah di-TTD) and not yet submitted to Pembayaran
   const eligiblePengajuan = useMemo(() => {
@@ -253,6 +276,62 @@ export default function PembayaranPage({
           </button>
         </div>
       </div>
+
+      {/* Ringkasan Pagu & Realisasi Perjalanan Dinas (Siap Integrasi Live SIMKAS) */}
+      {paguInfo && (
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Link2 className="w-4 h-4 text-[#811317]" />
+              <span>Anggaran Perjalanan Dinas ({paguInfo.tahun})</span>
+            </div>
+            <span
+              className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                paguInfo.connected
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}
+            >
+              {paguInfo.connected ? 'Terhubung SIMKAS (Live)' : 'Siap Integrasi SIMKAS'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p className="text-xs font-medium text-slate-500">
+                {paguInfo.connected ? 'Pagu Perjadin (SIMKAS)' : 'Realisasi Disetujui'}
+              </p>
+              <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                {formatRupiah(
+                  paguInfo.connected ? paguInfo.totalPagu : paguInfo.realisasiPerdanaDisetujui
+                )}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p className="text-xs font-medium text-slate-500">
+                {paguInfo.connected ? 'Total Realisasi' : 'Menunggu Persetujuan'}
+              </p>
+              <p className="text-lg font-bold text-[#811317] tabular-nums mt-0.5">
+                {formatRupiah(
+                  paguInfo.connected ? paguInfo.totalRealisasi : paguInfo.realisasiPerdanaMenunggu
+                )}
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p className="text-xs font-medium text-slate-500">
+                {paguInfo.connected ? 'Sisa Anggaran' : 'Total Diajukan'}
+              </p>
+              <p className="text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
+                {formatRupiah(
+                  paguInfo.connected
+                    ? paguInfo.totalSisa
+                    : paguInfo.realisasiPerdanaDisetujui + paguInfo.realisasiPerdanaMenunggu
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {tab === 'daftar' ? (
         <div className="space-y-4">
