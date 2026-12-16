@@ -183,6 +183,51 @@ export function hitungLamaHari(tglBerangkat?: string, tglKembali?: string): numb
   return Math.max(1, diffDays);
 }
 
+/**
+ * Menghitung jumlah hari kerja (Senin–Jumat) yang telah berlalu setelah tglKembali sampai hari ini.
+ * Dipakai untuk pengingat kepatuhan laporan H+3 (peringatan) dan H+5 (kritis / lewat batas SPIP/BPK).
+ */
+export function hitungHariKerjaSejak(tglKembali?: string | null, refDateIso?: string): number {
+  if (!tglKembali) return 0;
+  const startParts = String(tglKembali).slice(0, 10).split('-').map(Number);
+  if (startParts.length !== 3 || startParts.some((n) => Number.isNaN(n))) return 0;
+
+  const endStr = refDateIso || new Date().toISOString().slice(0, 10);
+  const endParts = endStr.slice(0, 10).split('-').map(Number);
+  if (endParts.length !== 3 || endParts.some((n) => Number.isNaN(n))) return 0;
+
+  const cursor = new Date(startParts[0], startParts[1] - 1, startParts[2]);
+  const end = new Date(endParts[0], endParts[1] - 1, endParts[2]);
+  if (cursor >= end) return 0;
+
+  let businessDays = 0;
+  cursor.setDate(cursor.getDate() + 1);
+  while (cursor <= end) {
+    const day = cursor.getDay();
+    if (day !== 0 && day !== 6) businessDays += 1;
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return businessDays;
+}
+
+export function getLaporanDeadlineStatus(
+  tglKembali?: string | null,
+  refDateIso?: string
+): { hariKerja: number; level: 'normal' | 'warning' | 'critical'; label: string } {
+  const hariKerja = hitungHariKerjaSejak(tglKembali, refDateIso);
+  if (hariKerja >= 5) {
+    return { hariKerja, level: 'critical', label: `Lewat Batas H+${hariKerja} Hari Kerja` };
+  }
+  if (hariKerja >= 3) {
+    return { hariKerja, level: 'warning', label: `Segera Lapor (H+${hariKerja} Hari Kerja)` };
+  }
+  return {
+    hariKerja,
+    level: 'normal',
+    label: hariKerja > 0 ? `H+${hariKerja} Hari Kerja` : 'Baru Selesai',
+  };
+}
+
 export function formatLamaHari(tglBerangkat?: string, tglKembali?: string): string {
   const days = hitungLamaHari(tglBerangkat, tglKembali);
   return `${days} (${terbilang(days)}) Hari`;

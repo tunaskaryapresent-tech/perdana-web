@@ -46,6 +46,7 @@ interface NotifEventItem {
   body: string;
   category: 'pengajuan' | 'laporan' | 'pembayaran';
   timestamp: string;
+  isReminder?: boolean;
 }
 
 declare global {
@@ -85,7 +86,8 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const [notifItems, setNotifItems] = useState<NotifEventItem[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const lastSeenNotifIdRef = useRef<number>(0);
+  const seenNotifIdsRef = useRef<Set<number>>(new Set());
+  const initializedNotifRef = useRef<boolean>(false);
   const lastActiveRef = useRef<number>(Date.now());
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -160,17 +162,39 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         setNotifItems(list);
 
         if (list.length === 0) return;
-        const newestId = list[0].id;
-        if (isInitial || lastSeenNotifIdRef.current === 0) {
-          lastSeenNotifIdRef.current = newestId;
+
+        if (isInitial || !initializedNotifRef.current) {
+          initializedNotifRef.current = true;
+          const seen = new Set<number>(list.map((x) => x.id));
+          seenNotifIdsRef.current = seen;
+
+          // Pengingat batas waktu laporan H+3 / H+5 langsung memicu notifikasi HP 1x per sesi
+          const reminders = list.filter((x) => x.isReminder);
+          if (reminders.length > 0) {
+            try {
+              const key = 'perdana_notified_deadlines';
+              const alreadyStr = sessionStorage.getItem(key) || '[]';
+              const already = new Set<number>(JSON.parse(alreadyStr));
+              const freshReminders = reminders.filter((r) => !already.has(r.id));
+              if (freshReminders.length > 0) {
+                setUnreadCount((c) => c + freshReminders.length);
+                freshReminders.slice(0, 2).forEach(triggerDeviceNotification);
+                freshReminders.forEach((r) => already.add(r.id));
+                sessionStorage.setItem(key, JSON.stringify([...already]));
+              }
+            } catch {
+              // ignore
+            }
+          }
           return;
         }
-        if (newestId > lastSeenNotifIdRef.current) {
-          const fresh = list.filter((x) => x.id > lastSeenNotifIdRef.current);
-          lastSeenNotifIdRef.current = newestId;
-          if (fresh.length > 0) {
-            setUnreadCount((c) => c + fresh.length);
-            fresh.slice(0, 3).forEach(triggerDeviceNotification);
+
+        const fresh = list.filter((x) => !seenNotifIdsRef.current.has(x.id));
+        if (fresh.length > 0) {
+          fresh.forEach((x) => seenNotifIdsRef.current.add(x.id));
+          setUnreadCount((c) => c + fresh.length);
+          fresh.slice(0, 3).forEach(triggerDeviceNotification);
+          if (fresh.some((x) => !x.isReminder)) {
             fetchAppData();
           }
         }

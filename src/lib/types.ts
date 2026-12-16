@@ -61,6 +61,7 @@ export interface PengajuanItem {
   createdBy: string;
   approvedBy: string;
   approvedAt: string | null;
+  catatanPenolakan?: string;
   createdAt: string;
 }
 
@@ -120,6 +121,7 @@ export interface PembayaranItem {
   createdBy: string;
   approvedBy: string;
   approvedAt: string | null;
+  catatanPenolakan?: string;
   createdAt: string;
 }
 

@@ -20,11 +20,12 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
-  cariUserDiList,
   formatRupiah,
   formatTanggalSingkat,
+  getLaporanDeadlineStatus,
   hitungLamaHari,
-  parseDaftarPeserta,
+  isPejabatNotifReceiver,
+  isUserParticipantInTrip,
 } from '@/lib/perdana';
 import type { DashboardStats, LaporanItem, MenuId, PegawaiItem, PengajuanItem } from '@/lib/types';
 import ScheduleCalendar from './ScheduleCalendar';
@@ -228,20 +229,31 @@ export default function DashboardPage({
         .forEach((c) => completedReportCodes.add(c));
     }
   }
-  const overdueReports = pengajuan.filter(
-    (p) =>
-      p.status === 'Disetujui' &&
-      p.tglKembali &&
-      p.tglKembali.slice(0, 10) < todayIso &&
-      !completedReportCodes.has(p.kodePengajuan)
-  );
+  const isPejabat = isPejabatNotifReceiver(currentUser);
+  const overdueReports = pengajuan
+    .filter((p) => {
+      if (p.status !== 'Disetujui' || !p.tglKembali || p.tglKembali.slice(0, 10) >= todayIso) return false;
+      if (completedReportCodes.has(p.kodePengajuan)) return false;
+      // Pegawai biasa hanya melihat pengingat untuk perjalanan yang diikuti
+      if (!isPejabat && currentUser) {
+        return isUserParticipantInTrip(currentUser, p.peserta, pegawai);
+      }
+      return true;
+    })
+    .map((trip) => ({
+      trip,
+      deadline: getLaporanDeadlineStatus(trip.tglKembali, todayIso),
+    }))
+    .sort((a, b) => b.deadline.hariKerja - a.deadline.hariKerja);
+
+  const criticalCount = overdueReports.filter((x) => x.deadline.level === 'critical').length;
+  const warningCount = overdueReports.filter((x) => x.deadline.level === 'warning').length;
 
   // Ringkasan Personal ("Agenda Dinas Saya")
   const myTrips = currentUser
     ? pengajuan.filter((p) => {
         if (p.status === 'Ditolak') return false;
-        const pesertaList = parseDaftarPeserta(p.peserta, pegawai);
-        return pesertaList.some((nama) => cariUserDiList(nama, [currentUser]) !== null);
+        return isUserParticipantInTrip(currentUser, p.peserta, pegawai);
       })
     : [];
   const curYm = todayIso.slice(0, 7);
@@ -349,49 +361,102 @@ export default function DashboardPage({
         </div>
       )}
 
-      {/* Pengingat Laporan Perjalanan Dinas Belum Diunggah */}
+      {/* Pengingat Batas Waktu Laporan Perjalanan Dinas (H+3 / H+5) */}
       {overdueReports.length > 0 && (
-        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div
+          className={`rounded-2xl p-4 sm:p-5 space-y-3 border ${
+            criticalCount > 0
+              ? 'bg-red-50/90 border-red-200'
+              : 'bg-amber-50/90 border-amber-200'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  criticalCount > 0 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                }`}
+              >
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-amber-950">
+                <h3
+                  className={`text-sm font-bold ${
+                    criticalCount > 0 ? 'text-red-950' : 'text-amber-950'
+                  }`}
+                >
                   {overdueReports.length} Perjalanan Belum Unggah Laporan TTD
                 </h3>
+                {(criticalCount > 0 || warningCount > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    {criticalCount > 0 && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">
+                        {criticalCount} Lewat H+5 Hari Kerja
+                      </span>
+                    )}
+                    {warningCount > 0 && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                        {warningCount} Mendekati Batas (H+3)
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('laporan')}
-              className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
+              className={`px-3.5 py-2 rounded-xl text-white text-xs font-semibold shrink-0 ${
+                criticalCount > 0
+                  ? 'bg-red-600 hover:bg-red-700'
+                  : 'bg-amber-600 hover:bg-amber-700'
+              }`}
             >
               Buka Menu Laporan
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {overdueReports.slice(0, 4).map((trip) => (
-              <div
-                key={trip.id}
-                className="bg-white rounded-xl border border-amber-200/80 p-3 flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">{trip.judul}</p>
-                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                    {trip.nomorSt || trip.kodePengajuan} • Selesai {formatTanggalSingkat(trip.tglKembali)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('laporan')}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0"
+            {overdueReports.slice(0, 6).map(({ trip, deadline }) => {
+              const badgeCls =
+                deadline.level === 'critical'
+                  ? 'bg-red-100 text-red-700 border-red-200'
+                  : deadline.level === 'warning'
+                    ? 'bg-amber-100 text-amber-800 border-amber-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200';
+              return (
+                <div
+                  key={trip.id}
+                  className={`bg-white rounded-xl border p-3 flex items-center justify-between gap-3 ${
+                    deadline.level === 'critical'
+                      ? 'border-red-200'
+                      : 'border-amber-200/80'
+                  }`}
                 >
-                  Buat Laporan
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}`}>
+                        {deadline.label}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-900 truncate">{trip.judul}</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {trip.nomorSt || trip.kodePengajuan} • Selesai {formatTanggalSingkat(trip.tglKembali)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('laporan')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 ${
+                      deadline.level === 'critical'
+                        ? 'bg-red-50 hover:bg-red-100 text-red-700'
+                        : 'bg-amber-50 hover:bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    Buat Laporan
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

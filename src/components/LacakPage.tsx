@@ -79,7 +79,9 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
           activeTrip.status === 'Disetujui'
             ? `Disetujui oleh ${activeTrip.approvedBy || 'Pimpinan'} • No. ST: ${activeTrip.nomorSt}`
             : activeTrip.status === 'Ditolak'
-              ? `Pengajuan ditolak oleh ${activeTrip.approvedBy || 'Pimpinan'}`
+              ? `Pengajuan ditolak oleh ${activeTrip.approvedBy || 'Pimpinan'}${
+                  activeTrip.catatanPenolakan ? ` — Alasan: ${activeTrip.catatanPenolakan}` : ''
+                }`
               : `Sedang ${activeTrip.status}`,
         status: activeTrip.status,
         state: pjnState,
@@ -97,7 +99,11 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
         desc: relPembayaran
           ? `${relPembayaran.kodePembayaran} • ${relPembayaran.sumberDana} (MAK ${relPembayaran.akunBelanja}) • Total ${formatRupiah(
               relPembayaran.totalKeseluruhan
-            )}`
+            )}${
+              relPembayaran.status === 'Ditolak' && relPembayaran.catatanPenolakan
+                ? ` — Alasan PPK: ${relPembayaran.catatanPenolakan}`
+                : ''
+            }`
           : 'Menunggu penyelesaian Laporan TTD Basah untuk pengajuan pembayaran.',
         status: relPembayaran ? relPembayaran.status : 'Menunggu Pengajuan',
         state: pmbState,

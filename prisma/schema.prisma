@@ -55,6 +55,7 @@ model Pengajuan {
   createdBy        String    @default("")
   approvedBy       String    @default("")
   approvedAt       DateTime?
+  catatanPenolakan String    @default("")
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -99,10 +100,11 @@ model Pembayaran {
   nipPpk           String    @default("19740210 200212 1 005")
   namaBendahara    String    @default("ERI SOPYAN")
   nipBendahara     String    @default("19740705 201407 1 003")
-  status           String    @default("Menunggu Admin")
+  status           String    @default("Menunggu PPK")
   createdBy        String    @default("")
   approvedBy       String    @default("")
   approvedAt       DateTime?
+  catatanPenolakan String    @default("")
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

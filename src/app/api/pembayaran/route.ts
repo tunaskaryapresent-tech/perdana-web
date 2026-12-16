@@ -38,11 +38,114 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = String(body.action || 'create');
 
+    if (action === 'resubmit') {
+      const id = Number(body.id);
+      const detailBiayaRaw: PesertaBiayaItem[] = Array.isArray(body.detailBiaya) ? body.detailBiaya : [];
+      if (!id || detailBiayaRaw.length === 0) {
+        return NextResponse.json(
+          { ok: false, message: 'ID pembayaran dan rincian biaya peserta wajib diisi.' },
+          { status: 400 }
+        );
+      }
+      const existing = await prisma.pembayaran.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ ok: false, message: 'Data pembayaran tidak ditemukan.' }, { status: 404 });
+      }
+      if (existing.status !== 'Ditolak') {
+        return NextResponse.json(
+          { ok: false, message: 'Hanya pembayaran berstatus Ditolak yang dapat diajukan ulang.' },
+          { status: 400 }
+        );
+      }
+
+      const sanitized = sanitizeBiayaList(detailBiayaRaw);
+      const totalKeseluruhan = sanitized.reduce((sum, item) => sum + item.total, 0);
+      if (totalKeseluruhan <= 0) {
+        return NextResponse.json(
+          { ok: false, message: 'Total biaya pembayaran harus lebih besar dari Rp 0.' },
+          { status: 400 }
+        );
+      }
+
+      const namaPpkVal = String(body.namaPpk || existing.namaPpk);
+      const nipPpkVal = String(body.nipPpk || existing.nipPpk);
+
+      await prisma.pembayaran.update({
+        where: { id },
+        data: {
+          detailBiayaJson: JSON.stringify(sanitized),
+          totalKeseluruhan,
+          sumberDana: String(body.sumberDana || existing.sumberDana),
+          akunBelanja: String(body.akunBelanja || existing.akunBelanja),
+          kodeKegiatan: String(body.kodeKegiatan || existing.kodeKegiatan),
+          namaPpk: namaPpkVal,
+          nipPpk: nipPpkVal,
+          namaBendahara: String(body.namaBendahara || existing.namaBendahara),
+          nipBendahara: String(body.nipBendahara || existing.nipBendahara),
+          status: 'Menunggu PPK',
+          catatanPenolakan: '',
+          approvedBy: '',
+          approvedAt: null,
+        },
+      });
+
+      // Kirim notifikasi email non-blocking ke PPK
+      try {
+        const [trip, allUsers] = await Promise.all([
+          prisma.pengajuan.findUnique({ where: { kodePengajuan: existing.kodePengajuan } }),
+          prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } }),
+        ]);
+        const ppkEmails = allUsers
+          .filter((u) => isPpkUser(u, { namaPpk: namaPpkVal, nipPpk: nipPpkVal }) && u.email && u.email.includes('@'))
+          .map((u) => u.email);
+        if (ppkEmails.length > 0) {
+          await sendPerdanaNotificationEmail({
+            to: ppkEmails,
+            badge: 'Revisi — Menunggu PPK',
+            badgeColor: '#D97706',
+            title: `Pengajuan Ulang Nominal Pembayaran: ${trip?.judul || existing.kodePengajuan}`,
+            subject: `[PERDANA] Revisi Pembayaran — ${existing.kodePembayaran} (${formatRupiah(totalKeseluruhan)})`,
+            rows: [
+              ['Kode Pembayaran', existing.kodePembayaran],
+              ['Nomor ST', trip?.nomorSt || existing.kodePengajuan],
+              ['Nominal Revisi', formatRupiah(totalKeseluruhan)],
+              ['Diajukan Ulang Oleh', session.namaLengkap],
+            ],
+            actionUrl: 'https://perdana-web.vercel.app/',
+            actionLabel: 'Verifikasi Nominal (PPK)',
+            footerNote: 'Silakan periksa kembali nominal hasil revisi melalui akun PPK di PERDANA.',
+          });
+        }
+      } catch {
+        // Non-blocking
+      }
+
+      await appendAuditLog(
+        session.kodeUser,
+        session.nama,
+        'Ajukan Ulang Pembayaran',
+        existing.kodePembayaran,
+        `Revisi pembayaran diajukan ulang ke PPK: Rp ${totalKeseluruhan.toLocaleString('id-ID')}`
+      );
+
+      return NextResponse.json({
+        ok: true,
+        message: `Revisi pembayaran ${existing.kodePembayaran} berhasil diajukan ulang ke PPK.`,
+      });
+    }
+
     if (action === 'updateStatus') {
       const id = Number(body.id);
       const statusBaru = String(body.status || '');
+      const catatanPenolakan = String(body.catatanPenolakan || '').trim();
       if (!id || !['Disetujui', 'Ditolak'].includes(statusBaru)) {
         return NextResponse.json({ ok: false, message: 'Parameter status pembayaran tidak valid.' }, { status: 400 });
+      }
+      if (statusBaru === 'Ditolak' && !catatanPenolakan) {
+        return NextResponse.json(
+          { ok: false, message: 'Tuliskan alasan penolakan PPK terlebih dahulu.' },
+          { status: 400 }
+        );
       }
       const existing = await prisma.pembayaran.findUnique({ where: { id } });
       if (!existing) {
@@ -83,6 +186,7 @@ export async function POST(req: NextRequest) {
           status: statusBaru,
           detailBiayaJson: finalDetailJson,
           totalKeseluruhan: finalTotal,
+          catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
           approvedBy: session.namaLengkap,
           approvedAt: new Date(),
         },
@@ -138,7 +242,9 @@ export async function POST(req: NextRequest) {
         session.nama,
         'Update Pembayaran',
         existing.kodePembayaran,
-        `Status pembayaran ${statusBaru} oleh PPK (Rp ${finalTotal.toLocaleString('id-ID')})`
+        statusBaru === 'Ditolak'
+          ? `Pembayaran Ditolak oleh PPK — Alasan: ${catatanPenolakan}`
+          : `Status pembayaran ${statusBaru} oleh PPK (Rp ${finalTotal.toLocaleString('id-ID')})`
       );
 
       return NextResponse.json({

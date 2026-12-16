@@ -131,9 +131,10 @@ export async function POST(req: NextRequest) {
       if (!existing) {
         return NextResponse.json({ ok: false, message: 'Pengajuan tidak ditemukan.' }, { status: 404 });
       }
-      if (!existing.status.startsWith('Menunggu')) {
+      const isResubmit = existing.status === 'Ditolak';
+      if (!existing.status.startsWith('Menunggu') && !isResubmit) {
         return NextResponse.json(
-          { ok: false, message: 'Pengajuan yang sudah Disetujui/Ditolak tidak dapat diedit.' },
+          { ok: false, message: 'Pengajuan yang sudah Disetujui tidak dapat diedit.' },
           { status: 400 }
         );
       }
@@ -250,6 +251,13 @@ export async function POST(req: NextRequest) {
           alamat,
           peserta: sortedPeserta.join('; '),
           status: statusBaru,
+          ...(isResubmit
+            ? {
+                catatanPenolakan: '',
+                approvedBy: '',
+                approvedAt: null,
+              }
+            : {}),
           ...(body.undanganDocId
             ? {
                 undanganDocId: Number(body.undanganDocId),
@@ -262,22 +270,33 @@ export async function POST(req: NextRequest) {
       await appendAuditLog(
         session.kodeUser,
         session.nama,
-        'Edit Pengajuan',
+        isResubmit ? 'Ajukan Ulang Pengajuan' : 'Edit Pengajuan',
         existing.kodePengajuan,
-        `Memperbarui usulan "${judul}" (${sortedPeserta.length} peserta)`
+        isResubmit
+          ? `Mengajukan ulang "${judul}" (${sortedPeserta.length} peserta) -> ${statusBaru}`
+          : `Memperbarui usulan "${judul}" (${sortedPeserta.length} peserta)`
       );
 
       return NextResponse.json({
         ok: true,
-        message: `Pengajuan ${existing.kodePengajuan} berhasil diperbarui.`,
+        message: isResubmit
+          ? `Pengajuan ${existing.kodePengajuan} berhasil diajukan ulang (${statusBaru}).`
+          : `Pengajuan ${existing.kodePengajuan} berhasil diperbarui.`,
       });
     }
 
     if (action === 'updateStatus') {
       const id = Number(body.id);
       const statusBaru = String(body.status || '');
+      const catatanPenolakan = String(body.catatanPenolakan || '').trim();
       if (!id || !['Disetujui', 'Ditolak'].includes(statusBaru)) {
         return NextResponse.json({ ok: false, message: 'Parameter status pengajuan tidak valid.' }, { status: 400 });
+      }
+      if (statusBaru === 'Ditolak' && !catatanPenolakan) {
+        return NextResponse.json(
+          { ok: false, message: 'Tuliskan alasan penolakan pengajuan terlebih dahulu.' },
+          { status: 400 }
+        );
       }
 
       const existing = await prisma.pengajuan.findUnique({ where: { id } });
@@ -363,6 +382,7 @@ export async function POST(req: NextRequest) {
           status: statusBaru,
           nomorSt,
           nomorSppd,
+          catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
           approvedBy: session.namaLengkap,
           approvedAt: new Date(),
         },
@@ -411,7 +431,9 @@ export async function POST(req: NextRequest) {
         session.nama,
         `Update Status Pengajuan`,
         existing.kodePengajuan,
-        `Status menjadi ${statusBaru}${nomorSt ? ` (No. ST: ${nomorSt})` : ''}`
+        statusBaru === 'Ditolak'
+          ? `Pengajuan Ditolak — Alasan: ${catatanPenolakan}`
+          : `Status menjadi ${statusBaru}${nomorSt ? ` (No. ST: ${nomorSt})` : ''}`
       );
 
       return NextResponse.json({

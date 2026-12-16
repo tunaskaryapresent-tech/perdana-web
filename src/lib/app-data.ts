@@ -217,6 +217,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     createdBy: p.createdBy,
     approvedBy: p.approvedBy,
     approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+    catatanPenolakan: p.catatanPenolakan || '',
     createdAt: p.createdAt.toISOString(),
   }));
 
@@ -274,6 +275,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
       createdBy: m.createdBy,
       approvedBy: m.approvedBy,
       approvedAt: m.approvedAt ? m.approvedAt.toISOString() : null,
+      catatanPenolakan: m.catatanPenolakan || '',
       createdAt: m.createdAt.toISOString(),
     };
   });

@@ -10,6 +10,7 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   ShieldCheck,
@@ -83,6 +84,11 @@ export default function PembayaranPage({
   const [detailModal, setDetailModal] = useState<PembayaranItem | null>(null);
   const [ppkReviewModal, setPpkReviewModal] = useState<PembayaranItem | null>(null);
   const [ppkDraftBiaya, setPpkDraftBiaya] = useState<PesertaBiayaItem[]>([]);
+  const [rejectPayModal, setRejectPayModal] = useState<PembayaranItem | null>(null);
+  const [rejectPayReason, setRejectPayReason] = useState('');
+  const [resubmitPayId, setResubmitPayId] = useState<number | null>(null);
+  const [resubmitPayCode, setResubmitPayCode] = useState('');
+  const [resubmitPayNote, setResubmitPayNote] = useState('');
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [paguInfo, setPaguInfo] = useState<{
     connected: boolean;
@@ -171,9 +177,36 @@ export default function PembayaranPage({
   }, [pembayaran, searchPay, filterMonthPay, filterStatusPay]);
 
   const selectedTrip = useMemo(
-    () => eligiblePengajuan.find((p) => p.kodePengajuan === selectedKodePengajuan) || null,
-    [eligiblePengajuan, selectedKodePengajuan]
+    () =>
+      eligiblePengajuan.find((p) => p.kodePengajuan === selectedKodePengajuan) ||
+      pengajuan.find((p) => p.kodePengajuan === selectedKodePengajuan) ||
+      null,
+    [eligiblePengajuan, pengajuan, selectedKodePengajuan]
   );
+
+  function openResubmitPayment(item: PembayaranItem) {
+    setResubmitPayId(item.id);
+    setResubmitPayCode(item.kodePembayaran);
+    setResubmitPayNote(item.catatanPenolakan || '');
+    setSelectedKodePengajuan(item.kodePengajuan);
+    setSumberDana(item.sumberDana || SUMBER_DANA_LIST[0].value);
+    setAkunBelanja(item.akunBelanja || '524111');
+    setKodeKegiatan(item.kodeKegiatan || '');
+    setNamaPpk(item.namaPpk || satker.defaultPpkName);
+    setNipPpk(item.nipPpk || satker.defaultPpkNip);
+    setNamaBendahara(item.namaBendahara || satker.defaultBendaharaName);
+    setNipBendahara(item.nipBendahara || satker.defaultBendaharaNip);
+    setBiayaList(item.detailBiaya.map((d) => ({ ...d })));
+    setTab('buat');
+  }
+
+  function resetPaymentForm() {
+    setResubmitPayId(null);
+    setResubmitPayCode('');
+    setResubmitPayNote('');
+    setSelectedKodePengajuan('');
+    setBiayaList([]);
+  }
 
   function handleSelectTrip(kode: string) {
     setSelectedKodePengajuan(kode);
@@ -251,7 +284,8 @@ export default function PembayaranPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'create',
+          action: resubmitPayId ? 'resubmit' : 'create',
+          ...(resubmitPayId ? { id: resubmitPayId } : {}),
           kodePengajuan: selectedKodePengajuan,
           detailBiaya: biayaList,
           totalKeseluruhan: grandTotal,
@@ -270,8 +304,7 @@ export default function PembayaranPage({
         return;
       }
       onToast(json.message);
-      setSelectedKodePengajuan('');
-      setBiayaList([]);
+      resetPaymentForm();
       await onRefresh();
       setTab('daftar');
     } catch {
@@ -310,8 +343,13 @@ export default function PembayaranPage({
   async function handleUpdateStatus(
     item: PembayaranItem,
     statusBaru: 'Disetujui' | 'Ditolak',
-    customDetailBiaya?: PesertaBiayaItem[]
+    customDetailBiaya?: PesertaBiayaItem[],
+    catatanPenolakan = ''
   ) {
+    if (statusBaru === 'Ditolak' && !catatanPenolakan.trim()) {
+      onToast('Tuliskan alasan penolakan PPK terlebih dahulu.', 'error');
+      return;
+    }
     setUpdatingId(item.id);
     try {
       const res = await fetch('/api/pembayaran', {
@@ -322,6 +360,7 @@ export default function PembayaranPage({
           id: item.id,
           status: statusBaru,
           ...(customDetailBiaya ? { detailBiaya: customDetailBiaya } : {}),
+          ...(statusBaru === 'Ditolak' ? { catatanPenolakan: catatanPenolakan.trim() } : {}),
         }),
       });
       const json = await res.json();
@@ -331,6 +370,8 @@ export default function PembayaranPage({
       }
       onToast(json.message);
       setPpkReviewModal(null);
+      setRejectPayModal(null);
+      setRejectPayReason('');
       await onRefresh();
     } catch {
       onToast('Gagal menghubungi server.', 'error');
@@ -357,12 +398,15 @@ export default function PembayaranPage({
           </button>
           <button
             type="button"
-            onClick={() => setTab('buat')}
+            onClick={() => {
+              resetPaymentForm();
+              setTab('buat');
+            }}
             className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-sm transition-all ${
               tab === 'buat' ? 'font-semibold bg-[#811317] text-white shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'
             }`}
           >
-            Ajukan Pembayaran
+            {resubmitPayId ? `Revisi ${resubmitPayCode}` : 'Ajukan Pembayaran'}
           </button>
         </div>
       </div>
@@ -573,9 +617,23 @@ export default function PembayaranPage({
                         {formatRupiah(item.totalKeseluruhan)}
                       </span>
                     </div>
+                    {item.status === 'Ditolak' && item.catatanPenolakan && (
+                      <div className="mt-2 px-3 py-2 rounded-xl bg-red-50 border border-red-200/80 text-xs text-red-800">
+                        <span className="font-bold">Catatan PPK:</span> {item.catatanPenolakan}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
+                    {item.status === 'Ditolak' && (
+                      <button
+                        type="button"
+                        onClick={() => openResubmitPayment(item)}
+                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Ajukan Ulang
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setDetailModal(item)}
@@ -602,7 +660,10 @@ export default function PembayaranPage({
                         <button
                           type="button"
                           disabled={updatingId === item.id}
-                          onClick={() => handleUpdateStatus(item, 'Ditolak')}
+                          onClick={() => {
+                            setRejectPayReason('');
+                            setRejectPayModal(item);
+                          }}
                           className="px-3 py-2.5 md:py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1"
                         >
                           <XCircle className="w-3.5 h-3.5" /> Tolak
@@ -644,6 +705,16 @@ export default function PembayaranPage({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="max-w-4xl mx-auto space-y-6">
+          {resubmitPayId && (
+            <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2.5">
+              <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-red-800">Revisi Pembayaran {resubmitPayCode} — Catatan PPK:</p>
+                <p className="mt-0.5 leading-relaxed">{resubmitPayNote || 'Periksa kembali rincian nominal biaya.'}</p>
+              </div>
+            </div>
+          )}
+
           {/* Seksi 1 */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -658,15 +729,21 @@ export default function PembayaranPage({
               </label>
               <select
                 required
+                disabled={Boolean(resubmitPayId)}
                 value={selectedKodePengajuan}
                 onChange={(e) => handleSelectTrip(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-100 focus:outline-none focus:border-[#881C1F]"
               >
                 <option value="" disabled>
                   {eligiblePengajuan.length === 0
                     ? 'Belum ada perjalanan dengan Laporan TTD Basah Selesai'
                     : '-- Pilih Perjalanan Dinas --'}
                 </option>
+                {resubmitPayId && selectedTrip && !eligiblePengajuan.some((e) => e.kodePengajuan === selectedTrip.kodePengajuan) && (
+                  <option value={selectedTrip.kodePengajuan}>
+                    {selectedTrip.kodePengajuan} — {selectedTrip.judul} ({selectedTrip.tglBerangkat})
+                  </option>
+                )}
                 {eligiblePengajuan.map((p) => (
                   <option key={p.kodePengajuan} value={p.kodePengajuan}>
                     {p.kodePengajuan} — {p.judul} ({p.tglBerangkat})
@@ -888,11 +965,20 @@ export default function PembayaranPage({
               className="flex-1 bg-[#811317] hover:bg-[#681014] text-white py-3.5 rounded-xl text-sm font-bold shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{submitting ? 'Menyimpan...' : 'Submit Pengajuan Pembayaran'}</span>
+              <span>
+                {submitting
+                  ? 'Menyimpan...'
+                  : resubmitPayId
+                    ? 'Ajukan Ulang ke PPK'
+                    : 'Submit Pengajuan Pembayaran'}
+              </span>
             </button>
             <button
               type="button"
-              onClick={() => setTab('daftar')}
+              onClick={() => {
+                resetPaymentForm();
+                setTab('daftar');
+              }}
               className="px-6 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 py-3.5 rounded-xl text-sm font-semibold"
             >
               Batal
@@ -995,7 +1081,12 @@ export default function PembayaranPage({
               <button
                 type="button"
                 disabled={updatingId === ppkReviewModal.id}
-                onClick={() => handleUpdateStatus(ppkReviewModal, 'Ditolak')}
+                onClick={() => {
+                  const target = ppkReviewModal;
+                  setPpkReviewModal(null);
+                  setRejectPayReason('');
+                  setRejectPayModal(target);
+                }}
                 className="px-4 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
                 <XCircle className="w-4 h-4" /> Tolak
@@ -1012,6 +1103,77 @@ export default function PembayaranPage({
                   <CheckCircle2 className="w-4 h-4" />
                 )}
                 Setujui Nominal (PPK)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Alasan Penolakan PPK */}
+      {rejectPayModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setRejectPayModal(null)}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="p-5 border-b border-slate-100 bg-red-50/70 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-red-900 flex items-center gap-2">
+                  <XCircle className="w-4 h-4 text-red-600" /> Alasan Penolakan PPK
+                </h3>
+                <p className="text-[11px] text-red-700 mt-0.5">{rejectPayModal.kodePembayaran}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectPayModal(null)}
+                className="w-7 h-7 rounded-full hover:bg-red-100 text-red-700 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Nominal hotel melebihi batas SBM',
+                  'Uang harian belum sesuai lama hari',
+                  'Rincian transport/BBM perlu diperbaiki',
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setRejectPayReason(preset)}
+                    className="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-red-50 hover:text-[#811317] text-slate-700 font-medium transition-colors"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={3}
+                required
+                value={rejectPayReason}
+                onChange={(e) => setRejectPayReason(e.target.value)}
+                placeholder="Tuliskan alasan penolakan agar Bendahara/Operator dapat merevisi nominal..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#811317]"
+              />
+            </div>
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRejectPayModal(null)}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === rejectPayModal.id || !rejectPayReason.trim()}
+                onClick={() => handleUpdateStatus(rejectPayModal, 'Ditolak', undefined, rejectPayReason)}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {updatingId === rejectPayModal.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Konfirmasi Tolak
               </button>
             </div>
           </div>
