@@ -68,12 +68,22 @@ body {
 
 @page {
   size: 215mm 330mm;
-  margin: 12mm 14mm;
+  margin: 12mm 16mm;
+}
+
+@page f4-st {
+  size: 215mm 330mm;
+  margin: 15mm 20mm 16mm 22mm;
+}
+
+@page f4-spd {
+  size: 215mm 330mm;
+  margin: 10mm 14mm 12mm 14mm;
 }
 
 @page f4-portrait {
   size: 215mm 330mm;
-  margin: 10mm 14mm 12mm 14mm;
+  margin: 14mm 18mm 16mm 18mm;
 }
 
 @page f4-landscape {
@@ -89,6 +99,14 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.print-f4-st {
+  page: f4-st;
+}
+
+.print-f4-spd {
+  page: f4-spd;
+}
+
 .print-f4-portrait {
   page: f4-portrait;
 }
@@ -99,21 +117,55 @@ body {
 
 .f4-sheet {
   width: 215mm;
+  max-width: 100%;
   min-height: 330mm;
-  padding: 12mm 15mm 14mm 15mm;
+  padding: 14mm 18mm 16mm 18mm;
   margin: 0 auto 20px auto;
   background: #ffffff;
   color: #000000;
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
-  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.14);
+  border: 1px solid #cbd5e1;
   box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.f4-sheet-st {
+  padding: 15mm 20mm 16mm 22mm;
+}
+
+.f4-sheet-spd {
+  padding: 10mm 14mm 12mm 14mm;
+}
+
+.doc-wrap-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+.spd-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 1px solid #000000;
+}
+
+.spd-table tr.spd-row-dotted > td {
+  border-bottom: 1px dotted #000000;
+}
+
+.spd-table tr.spd-row-solid > td {
+  border-bottom: 1px solid #000000;
 }
 
 @media screen and (max-width: 900px) {
-  .f4-sheet {
+  .f4-sheet,
+  .f4-sheet-st,
+  .f4-sheet-spd {
     width: 100%;
     min-height: auto;
-    padding: 16px;
+    padding: 18px 20px;
   }
 }
 
@@ -146,8 +198,11 @@ body {
     background: #ffffff !important;
     display: block !important;
   }
-  .f4-sheet {
+  .f4-sheet,
+  .f4-sheet-st,
+  .f4-sheet-spd {
     width: 100% !important;
+    max-width: 100% !important;
     min-height: auto !important;
     padding: 0 !important;
     margin: 0 !important;

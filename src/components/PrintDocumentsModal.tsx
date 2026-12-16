@@ -116,30 +116,39 @@ export default function PrintDocumentsModal({
       const tglPenetapan = formatTanggalIndo(p.tglBerangkat || new Date().toISOString().slice(0, 10));
 
       return (
-        <div className="f4-sheet print-f4-portrait font-surat-tugas text-[10.5pt] leading-[1.45] text-black">
+        <div className="f4-sheet f4-sheet-st print-f4-st font-surat-tugas text-[10pt] leading-[1.45] text-black">
           <KopSuratResmiST />
 
           <div className="text-center mb-5">
             <h1 className="text-[11.5pt] font-bold tracking-[0.04em] uppercase">SURAT TUGAS</h1>
-            <p className="text-[10.5pt] mt-0.5">NOMOR : {p.nomorSt || '-'}</p>
+            <p className="text-[10pt] mt-0.5">NOMOR : {p.nomorSt || '-'}</p>
           </div>
 
           {/* MENIMBANG & DASAR */}
-          <table className="w-full border-collapse text-[10pt] leading-[1.45] mb-3">
+          <table className="w-full table-fixed border-collapse text-[9.8pt] leading-[1.48] mb-3">
+            <colgroup>
+              <col style={{ width: '88px' }} />
+              <col style={{ width: '16px' }} />
+              <col />
+            </colgroup>
             <tbody>
               <tr>
-                <td className="w-[92px] align-top py-1">Menimbang</td>
-                <td className="w-[18px] align-top py-1 text-center">:</td>
+                <td className="align-top py-1">Menimbang</td>
+                <td className="align-top py-1 text-center">:</td>
                 <td className="align-top py-1">
-                  <table className="w-full border-collapse">
+                  <table className="w-full table-fixed border-collapse">
+                    <colgroup>
+                      <col style={{ width: '22px' }} />
+                      <col />
+                    </colgroup>
                     <tbody>
                       <tr>
-                        <td className="w-[22px] align-top pb-1.5">1.</td>
-                        <td className="align-top pb-1.5 text-justify">{maksudBahwa}</td>
+                        <td className="align-top pb-1.5">1.</td>
+                        <td className="align-top pb-1.5 text-justify doc-wrap-text">{maksudBahwa}</td>
                       </tr>
                       <tr>
-                        <td className="w-[22px] align-top pb-2">2.</td>
-                        <td className="align-top pb-2 text-justify">
+                        <td className="align-top pb-2">2.</td>
+                        <td className="align-top pb-2 text-justify doc-wrap-text">
                           Bahwa sehubungan dengan hal tersebut diatas angka 1 perlu ditetapkan Surat
                           Tugas {ttd.jabatanTtd} Komisi Pemilihan Umum Kabupaten Sukabumi
                         </td>
@@ -150,41 +159,45 @@ export default function PrintDocumentsModal({
               </tr>
 
               <tr>
-                <td className="w-[92px] align-top pt-2">Dasar</td>
-                <td className="w-[18px] align-top pt-2 text-center">:</td>
+                <td className="align-top pt-2">Dasar</td>
+                <td className="align-top pt-2 text-center">:</td>
                 <td className="align-top pt-2">
-                  <table className="w-full border-collapse">
+                  <table className="w-full table-fixed border-collapse">
+                    <colgroup>
+                      <col style={{ width: '22px' }} />
+                      <col />
+                    </colgroup>
                     <tbody>
                       <tr>
-                        <td className="w-[22px] align-top pb-1">1.</td>
-                        <td className="align-top pb-1 text-justify">
+                        <td className="align-top pb-1">1.</td>
+                        <td className="align-top pb-1 text-justify doc-wrap-text">
                           Undang-undang Nomor 1 Tahun 2004 tentang Perbendaharaan Negara;
                         </td>
                       </tr>
                       <tr>
-                        <td className="w-[22px] align-top pb-1">2.</td>
-                        <td className="align-top pb-1 text-justify">
+                        <td className="align-top pb-1">2.</td>
+                        <td className="align-top pb-1 text-justify doc-wrap-text">
                           Peraturan Menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
                           Dalam Negeri Bagi Pejabat Negara, Pegawai Negeri dan Pegawai Tidak Tetap;
                         </td>
                       </tr>
                       <tr>
-                        <td className="w-[22px] align-top pb-1">3.</td>
-                        <td className="align-top pb-1 text-justify">
+                        <td className="align-top pb-1">3.</td>
+                        <td className="align-top pb-1 text-justify doc-wrap-text">
                           Peraturan Dirjen Perbendaharaan Nomor 22 Tahun 2013 tentang Ketentuan lebih
                           Lanjut Pelaksanaan Perjalanan Dinas;
                         </td>
                       </tr>
                       <tr>
-                        <td className="w-[22px] align-top pb-1">4.</td>
-                        <td className="align-top pb-1 text-justify">
+                        <td className="align-top pb-1">4.</td>
+                        <td className="align-top pb-1 text-justify doc-wrap-text">
                           Peraturan Pemerintah Nomor 60 Tahun 2008 tentang Sistem Pengendalian Intern
                           Pemerintah;
                         </td>
                       </tr>
                       <tr>
-                        <td className="w-[22px] align-top pb-1">5.</td>
-                        <td className="align-top pb-1 text-justify">
+                        <td className="align-top pb-1">5.</td>
+                        <td className="align-top pb-1 text-justify doc-wrap-text">
                           Peraturan KPU Nomor 14 Tahun 2020 tentang Tugas, Fungsi, Susunan Organisasi
                           dan Tata Kerja Sekretariat Jenderal KPU, KPU Provinsi dan Sekretariat KPU
                           Kabupaten/Kota;
@@ -201,26 +214,39 @@ export default function PrintDocumentsModal({
           <div className="text-center font-bold text-[10.5pt] my-4">Memberi Tugas</div>
 
           {/* KEPADA & UNTUK */}
-          <table className="w-full border-collapse text-[10pt] leading-[1.45] mb-8">
+          <table className="w-full table-fixed border-collapse text-[9.8pt] leading-[1.48] mb-8">
+            <colgroup>
+              <col style={{ width: '88px' }} />
+              <col style={{ width: '16px' }} />
+              <col />
+            </colgroup>
             <tbody>
               <tr>
-                <td className="w-[92px] align-top pb-4">Kepada</td>
-                <td className="w-[18px] align-top pb-4 text-center">:</td>
+                <td className="align-top pb-4">Kepada</td>
+                <td className="align-top pb-4 text-center">:</td>
                 <td className="align-top pb-4">
-                  <table className="w-full border-collapse">
+                  <table className="w-full table-fixed border-collapse">
+                    <colgroup>
+                      <col style={{ width: '22px' }} />
+                      <col style={{ width: '40%' }} />
+                      <col style={{ width: '32%' }} />
+                      <col />
+                    </colgroup>
                     <tbody>
                       {pesertaList.map((nama, idx) => {
                         const u = cariUserDiList(nama, pegawai);
                         return (
                           <tr key={idx}>
-                            <td className="w-[24px] align-top py-0.5">{idx + 1}</td>
-                            <td className="w-[42%] align-top py-0.5 pr-2">
+                            <td className="align-top py-0.5">{idx + 1}</td>
+                            <td className="align-top py-0.5 pr-2 doc-wrap-text">
                               {u?.namaLengkap || nama}
                             </td>
-                            <td className="w-[28%] align-top py-0.5 pr-2">
+                            <td className="align-top py-0.5 pr-2 doc-wrap-text">
                               / {u?.golongan || '-'}
                             </td>
-                            <td className="align-top py-0.5">/ {u?.jabatan || '-'}</td>
+                            <td className="align-top py-0.5 doc-wrap-text">
+                              / {u?.jabatan || '-'}
+                            </td>
                           </tr>
                         );
                       })}
@@ -230,27 +256,32 @@ export default function PrintDocumentsModal({
               </tr>
 
               <tr>
-                <td className="w-[92px] align-top pt-1">Untuk</td>
-                <td className="w-[18px] align-top pt-1 text-center">:</td>
-                <td className="align-top pt-1 text-justify">{maksudUntuk}</td>
+                <td className="align-top pt-1">Untuk</td>
+                <td className="align-top pt-1 text-center">:</td>
+                <td className="align-top pt-1 text-justify doc-wrap-text">{maksudUntuk}</td>
               </tr>
             </tbody>
           </table>
 
           {/* BLOK PENETAPAN & TANDA TANGAN */}
           <div className="flex justify-end mt-6 print-avoid-break">
-            <div className="w-[295px] text-[10pt] leading-[1.4]">
-              <table className="w-full border-collapse mb-3">
+            <div className="w-[285px] text-[9.8pt] leading-[1.4]">
+              <table className="w-full table-fixed border-collapse mb-3">
+                <colgroup>
+                  <col style={{ width: '104px' }} />
+                  <col style={{ width: '14px' }} />
+                  <col />
+                </colgroup>
                 <tbody>
                   <tr>
-                    <td className="w-[112px] py-0.5">Ditetapkan di</td>
-                    <td className="w-[14px] py-0.5">:</td>
-                    <td className="py-0.5">Cisaat, Sukabumi</td>
+                    <td className="py-0.5 align-top">Ditetapkan di</td>
+                    <td className="py-0.5 align-top">:</td>
+                    <td className="py-0.5 align-top">Cisaat, Sukabumi</td>
                   </tr>
                   <tr>
-                    <td className="py-0.5">Pada Tanggal</td>
-                    <td className="py-0.5">:</td>
-                    <td className="py-0.5">{tglPenetapan}</td>
+                    <td className="py-0.5 align-top">Pada Tanggal</td>
+                    <td className="py-0.5 align-top">:</td>
+                    <td className="py-0.5 align-top">{tglPenetapan}</td>
                   </tr>
                 </tbody>
               </table>
@@ -303,14 +334,19 @@ export default function PrintDocumentsModal({
                 {/* --------------------------------------------------------- */}
                 {/* HALAMAN 1 (DEPAN) SPD — F4                                */}
                 {/* --------------------------------------------------------- */}
-                <div className="f4-sheet print-f4-portrait font-spd text-[9.5pt] leading-[1.32] text-black print-page-break">
+                <div className="f4-sheet f4-sheet-spd print-f4-spd font-spd text-[9.5pt] leading-[1.35] text-black print-page-break">
                   {/* Header Atas: Metadata kanan + Nama & Alamat Satker kiri */}
                   <div className="flex justify-end mb-2">
-                    <table className="w-[48%] border-collapse text-[9pt]">
+                    <table className="w-[48%] table-fixed border-collapse text-[9pt]">
+                      <colgroup>
+                        <col style={{ width: '90px' }} />
+                        <col style={{ width: '14px' }} />
+                        <col />
+                      </colgroup>
                       <tbody>
                         <tr>
-                          <td className="w-[95px] py-0.5">Lembar Ke</td>
-                          <td className="w-[14px] py-0.5">:</td>
+                          <td className="py-0.5">Lembar Ke</td>
+                          <td className="py-0.5">:</td>
                           <td className="py-0.5" />
                         </tr>
                         <tr>
@@ -321,7 +357,7 @@ export default function PrintDocumentsModal({
                         <tr>
                           <td className="pt-2.5 pb-0.5">Nomor</td>
                           <td className="pt-2.5 pb-0.5">:</td>
-                          <td className="pt-2.5 pb-0.5">{nomorDokumen}</td>
+                          <td className="pt-2.5 pb-0.5 doc-wrap-text">{nomorDokumen}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -346,160 +382,175 @@ export default function PrintDocumentsModal({
                     </h1>
                   </div>
 
-                  {/* Tabel Utama 10 Baris */}
-                  <table className="w-full border-collapse border border-black text-[9.5pt]">
+                  {/* Tabel Utama 10 Baris (4 Kolom Presisi: No | Label | : | Nilai) */}
+                  <table className="spd-table text-[9.2pt]">
                     <colgroup>
-                      <col className="w-[28px]" />
-                      <col className="w-[42%]" />
+                      <col style={{ width: '26px' }} />
+                      <col style={{ width: '43%' }} />
+                      <col style={{ width: '14px' }} />
                       <col />
                     </colgroup>
                     <tbody>
                       {/* 1 */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">1</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5 text-center align-top">1</td>
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           Pejabat Pembuat Komitmen
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;{ppkName}</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">{ppkName}</td>
                       </tr>
 
                       {/* 2 */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">2</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5 text-center align-top">2</td>
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           Nama/NIP Pegawai yang diperintahkan
                         </td>
-                        <td className="px-2 py-1.5 align-top">
-                          : &nbsp;{u?.namaLengkap || nama} / {u?.gigit || '-'}
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          {u?.namaLengkap || nama} / {u?.gigit || '-'}
                         </td>
                       </tr>
 
                       {/* 3a */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">3</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5 text-center align-top">3</td>
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           a. &nbsp;Pangkat dan Golongan Ruang
                         </td>
-                        <td className="px-2 py-1.5 align-top">
-                          : &nbsp;a. &nbsp;/ {u?.golongan || '-'}
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          a. &nbsp;/ {u?.golongan || '-'}
                         </td>
                       </tr>
 
                       {/* Spacer dotted row matching SPD_93 */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black py-1.5" />
-                        <td className="border-r border-black py-1.5" />
-                        <td className="py-1.5" />
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black h-[18px]" />
+                        <td className="border-r border-black h-[18px]" />
+                        <td colSpan={2} className="h-[18px]" />
                       </tr>
 
                       {/* 3b */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5" />
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5" />
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           b. &nbsp;Jabatan
                         </td>
-                        <td className="px-2 py-1.5 align-top">
-                          : &nbsp;b. &nbsp;/ {u?.jabatan || '-'}
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          b. &nbsp;/ {u?.jabatan || '-'}
                         </td>
                       </tr>
 
                       {/* Instansi */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5" />
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5" />
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           <span className="pl-5">Instansi</span>
                         </td>
-                        <td className="px-2 py-1.5 align-top">
-                          : &nbsp;Komisi Pemilihan Umum Kabupaten Sukabumi
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          Komisi Pemilihan Umum Kabupaten Sukabumi
                         </td>
                       </tr>
 
                       {/* 3c */}
-                      <tr className="border-b border-black">
-                        <td className="border-r border-black px-1.5 py-1.5" />
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-1.5" />
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           c. &nbsp;Tingkat Biaya Perjalanan Dinas
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;c. &nbsp;{tingkatBiaya}</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          c. &nbsp;{tingkatBiaya}
+                        </td>
                       </tr>
 
                       {/* 4 */}
-                      <tr className="border-b border-black">
-                        <td className="border-r border-black px-1.5 py-3 text-center align-middle">4</td>
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-3 text-center align-middle">4</td>
                         <td className="border-r border-black px-2 py-3 align-middle">
                           Maksud Perjalanan Dinas
                         </td>
-                        <td className="px-2 py-3 align-middle">
-                          <div className="flex gap-1.5">
-                            <span>:</span>
-                            <span className="italic text-justify leading-[1.38]">{maksudBahwa}</span>
-                          </div>
+                        <td className="pl-1.5 py-3 align-middle">:</td>
+                        <td className="pr-2.5 py-3 align-middle italic text-justify doc-wrap-text leading-[1.4]">
+                          {maksudBahwa}
                         </td>
                       </tr>
 
                       {/* 5 */}
-                      <tr className="border-b border-black">
-                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">5</td>
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-1.5 text-center align-top">5</td>
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           Alat angkutan yang dipergunakan
                         </td>
-                        <td className="px-2 py-1.5 align-top">
-                          : &nbsp;{p.transportasi || 'Transportasi Darat'}
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          {p.transportasi || 'Transportasi Darat'}
                         </td>
                       </tr>
 
                       {/* 6a */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">6</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5 text-center align-top">6</td>
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           a. &nbsp;Tempat Berangkat
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;a. &nbsp;Cisaat</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top">a. &nbsp;Cisaat</td>
                       </tr>
 
                       {/* 6b */}
-                      <tr className="border-b border-black">
-                        <td className="border-r border-black px-1.5 py-1.5" />
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-1.5" />
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           b. &nbsp;Tempat Tujuan
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;b. &nbsp;{p.tujuan}</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top doc-wrap-text">
+                          b. &nbsp;{p.tujuan}
+                        </td>
                       </tr>
 
                       {/* 7a */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">7</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5 text-center align-top">7</td>
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           a. &nbsp;Lamanya Perjalanan Dinas
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;a. &nbsp;{lamaHari} Hari</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top">a. &nbsp;{lamaHari} Hari</td>
                       </tr>
 
                       {/* 7b */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1.5" />
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1.5" />
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           b. &nbsp;Tanggal berangkat
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;b. &nbsp;{tglBerangkatIndo}</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top">b. &nbsp;{tglBerangkatIndo}</td>
                       </tr>
 
                       {/* 7c */}
-                      <tr className="border-b border-black">
-                        <td className="border-r border-black px-1.5 py-1.5" />
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-1.5" />
                         <td className="border-r border-black px-2 py-1.5 align-top">
                           c. &nbsp;Tanggal harus kembali/tiba di tempat baru
                         </td>
-                        <td className="px-2 py-1.5 align-top">: &nbsp;c. &nbsp;{tglKembaliIndo}</td>
+                        <td className="pl-1.5 py-1.5 align-top">:</td>
+                        <td className="pr-2 py-1.5 align-top">c. &nbsp;{tglKembaliIndo}</td>
                       </tr>
 
                       {/* 8 Pengikut */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1 text-center align-middle">8</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1 text-center align-middle">8</td>
                         <td className="border-r border-black px-2 py-1 text-center">
                           Pengikut : &nbsp;N a m a
                         </td>
-                        <td className="px-2 py-1">
+                        <td colSpan={2} className="px-2 py-1">
                           <div className="grid grid-cols-2 text-center">
                             <span>Tanggal Lahir</span>
                             <span>Keterangan</span>
@@ -509,56 +560,52 @@ export default function PrintDocumentsModal({
                       {[1, 2, 3, 4, 5].map((num) => (
                         <tr
                           key={num}
-                          className={
-                            num === 5
-                              ? 'border-b border-black'
-                              : 'border-b border-dotted border-black'
-                          }
+                          className={num === 5 ? 'spd-row-solid' : 'spd-row-dotted'}
                         >
-                          <td className="border-r border-black px-1.5 py-0.5" />
-                          <td className="border-r border-black px-2 py-0.5 text-[9pt]">{num}</td>
-                          <td className="px-2 py-0.5" />
+                          <td className="border-r border-black px-1 py-0.5 h-[19px]" />
+                          <td className="border-r border-black px-2 py-0.5 text-[9pt] h-[19px]">
+                            {num}
+                          </td>
+                          <td colSpan={2} className="px-2 py-0.5 h-[19px]" />
                         </tr>
                       ))}
 
                       {/* 9 Pembebanan Anggaran */}
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1 text-center align-top">9</td>
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1 text-center align-top">9</td>
                         <td className="border-r border-black px-2 py-1 align-top">
                           Pembebanan Anggaran
                         </td>
-                        <td className="px-2 py-1" />
+                        <td colSpan={2} className="px-2 py-1" />
                       </tr>
-                      <tr className="border-b border-dotted border-black">
-                        <td className="border-r border-black px-1.5 py-1" />
+                      <tr className="spd-row-dotted">
+                        <td className="border-r border-black px-1 py-1" />
                         <td className="border-r border-black px-2 py-1 align-top">
                           a. &nbsp;Instansi
                         </td>
-                        <td className="px-2 py-1 align-top">
-                          : &nbsp;a. &nbsp;Komisi Pemilihan Umum
-                        </td>
+                        <td className="pl-1.5 py-1 align-top">:</td>
+                        <td className="pr-2 py-1 align-top">a. &nbsp;Komisi Pemilihan Umum</td>
                       </tr>
-                      <tr className="border-b border-black">
-                        <td className="border-r border-black px-1.5 py-1" />
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-1" />
                         <td className="border-r border-black px-2 py-1 align-top">b. &nbsp;Akun</td>
-                        <td className="px-2 py-1 align-top">
-                          : &nbsp;b. &nbsp;{akunBelanja}
+                        <td className="pl-1.5 py-1 align-top">:</td>
+                        <td className="pr-2 py-1 align-top doc-wrap-text">
+                          b. &nbsp;{akunBelanja}
                         </td>
                       </tr>
 
                       {/* 10 Keterangan lain-lain */}
-                      <tr>
-                        <td className="border-r border-black px-1.5 py-3 text-center align-middle">
+                      <tr className="spd-row-solid">
+                        <td className="border-r border-black px-1 py-3 text-center align-middle">
                           10
                         </td>
                         <td className="border-r border-black px-2 py-3 align-middle">
                           Keterangan lain-lain
                         </td>
-                        <td className="px-2 py-3 align-middle">
-                          <div className="flex gap-1.5">
-                            <span>:</span>
-                            <span className="text-justify leading-[1.38]">{maksudBahwa}</span>
-                          </div>
+                        <td className="pl-1.5 py-3 align-middle">:</td>
+                        <td className="pr-2.5 py-3 align-middle text-justify doc-wrap-text leading-[1.4]">
+                          {maksudBahwa}
                         </td>
                       </tr>
                     </tbody>
@@ -566,12 +613,17 @@ export default function PrintDocumentsModal({
 
                   {/* Blok Tanda Tangan PPK (Kanan Bawah) */}
                   <div className="flex justify-end mt-4 print-avoid-break">
-                    <div className="w-[300px] text-[9.5pt] leading-[1.35]">
-                      <table className="w-full border-collapse mb-3">
+                    <div className="w-[295px] text-[9.2pt] leading-[1.35]">
+                      <table className="w-full table-fixed border-collapse mb-3">
+                        <colgroup>
+                          <col style={{ width: '100px' }} />
+                          <col style={{ width: '12px' }} />
+                          <col />
+                        </colgroup>
                         <tbody>
                           <tr>
-                            <td className="w-[105px] py-0.5">Dikeluarkan di</td>
-                            <td className="w-[12px] py-0.5">:</td>
+                            <td className="py-0.5">Dikeluarkan di</td>
+                            <td className="py-0.5">:</td>
                             <td className="py-0.5 font-bold">S u k a b u m i</td>
                           </tr>
                           <tr>
@@ -586,7 +638,7 @@ export default function PrintDocumentsModal({
                         <div>KOMISI PEMILIHAN UMUM</div>
                         <div>KABUPATEN SUKABUMI</div>
                         <div>Pejabat Pembuat Komitmen,</div>
-                        <div className="h-[60px]" />
+                        <div className="h-[58px]" />
                         <div className="font-bold underline">{ppkName}</div>
                         <div>NIP. {ppkNip}</div>
                       </div>
@@ -598,12 +650,12 @@ export default function PrintDocumentsModal({
                 {/* HALAMAN 2 (BELAKANG — LAMPIRAN SPD I-VII) — F4            */}
                 {/* --------------------------------------------------------- */}
                 <div
-                  className={`f4-sheet print-f4-portrait font-spd text-[9pt] leading-[1.32] text-black ${
+                  className={`f4-sheet f4-sheet-spd print-f4-spd font-spd text-[9pt] leading-[1.32] text-black ${
                     !isLast ? 'print-page-break' : ''
                   }`}
                 >
                   {/* Header Atas Lampiran SPD */}
-                  <div className="flex items-center justify-between text-[9pt] mb-1 px-0.5">
+                  <div className="flex items-center justify-between text-[8.8pt] mb-1 px-0.5">
                     <div>
                       Lampiran SPD Tanggal : &nbsp;&nbsp;{tglBerangkatIndo}
                     </div>
@@ -613,7 +665,7 @@ export default function PrintDocumentsModal({
                   </div>
 
                   {/* Tabel 2 Kolom I s.d. VII */}
-                  <table className="w-full border-collapse border border-black text-[9pt] table-fixed">
+                  <table className="w-full table-fixed border-collapse border border-black text-[8.8pt]">
                     <colgroup>
                       <col className="w-1/2" />
                       <col className="w-1/2" />
@@ -624,29 +676,34 @@ export default function PrintDocumentsModal({
                         <td className="border border-black align-top" />
                         <td className="border border-black p-0 align-top">
                           <div className="px-2.5 py-2 border-b border-black">
-                            <table className="w-full border-collapse text-[8.8pt]">
+                            <table className="w-full table-fixed border-collapse text-[8.7pt]">
+                              <colgroup>
+                                <col style={{ width: '92px' }} />
+                                <col style={{ width: '12px' }} />
+                                <col />
+                              </colgroup>
                               <tbody>
                                 <tr>
-                                  <td className="w-[96px] py-0.5">Berangkat dari</td>
-                                  <td className="w-[12px] py-0.5">:</td>
-                                  <td className="py-0.5">Cisaat</td>
+                                  <td className="py-0.5 align-top">Berangkat dari</td>
+                                  <td className="py-0.5 align-top">:</td>
+                                  <td className="py-0.5 align-top">Cisaat</td>
                                 </tr>
                                 <tr>
-                                  <td className="py-0.5">Ke</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5">{p.tujuan}</td>
+                                  <td className="py-0.5 align-top">Ke</td>
+                                  <td className="py-0.5 align-top">:</td>
+                                  <td className="py-0.5 align-top doc-wrap-text">{p.tujuan}</td>
                                 </tr>
                                 <tr>
-                                  <td className="py-0.5">Pada Tanggal</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5">{tglBerangkatIndo}</td>
+                                  <td className="py-0.5 align-top">Pada Tanggal</td>
+                                  <td className="py-0.5 align-top">:</td>
+                                  <td className="py-0.5 align-top">{tglBerangkatIndo}</td>
                                 </tr>
                               </tbody>
                             </table>
                           </div>
                           <div className="px-2.5 py-2 text-center">
                             <div className="font-bold">Sekretaris</div>
-                            <div className="h-[48px]" />
+                            <div className="h-[46px]" />
                             <div className="font-bold underline">{sekretaris.namaTtd}</div>
                             <div>{sekretaris.barisNip}</div>
                           </div>
@@ -656,61 +713,72 @@ export default function PrintDocumentsModal({
                       {/* ROW II */}
                       <tr>
                         <td className="border border-black px-2 py-2 align-top">
-                          <table className="w-full border-collapse text-[8.8pt]">
+                          <table className="w-full table-fixed border-collapse text-[8.7pt]">
+                            <colgroup>
+                              <col style={{ width: '20px' }} />
+                              <col style={{ width: '78px' }} />
+                              <col style={{ width: '12px' }} />
+                              <col />
+                            </colgroup>
                             <tbody>
                               <tr>
-                                <td className="w-[20px] align-top">II</td>
-                                <td className="w-[82px] py-0.5">Tiba di</td>
-                                <td className="w-[12px] py-0.5">:</td>
-                                <td className="py-0.5">{p.tujuan}</td>
+                                <td className="align-top py-0.5">II</td>
+                                <td className="align-top py-0.5">Tiba di</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5 doc-wrap-text">{p.tujuan}</td>
                               </tr>
                               <tr>
                                 <td />
-                                <td className="py-0.5">Pada tanggal</td>
-                                <td className="py-0.5">:</td>
-                                <td className="py-0.5">{tglBerangkatIndo}</td>
+                                <td className="align-top py-0.5">Pada tanggal</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5">{tglBerangkatIndo}</td>
                               </tr>
                               <tr>
                                 <td />
-                                <td className="py-0.5">Kepala</td>
-                                <td className="py-0.5">:</td>
-                                <td className="py-0.5" />
+                                <td className="align-top py-0.5">Kepala</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5" />
                               </tr>
                             </tbody>
                           </table>
-                          <div className="h-[46px]" />
-                          <div className="text-center text-[8.5pt]">
+                          <div className="h-[44px]" />
+                          <div className="text-center text-[8.4pt]">
                             <div>(______________________)</div>
                             <div>NIP. …………………………</div>
                           </div>
                         </td>
                         <td className="border border-black px-2.5 py-2 align-top">
-                          <table className="w-full border-collapse text-[8.8pt]">
+                          <table className="w-full table-fixed border-collapse text-[8.7pt]">
+                            <colgroup>
+                              <col style={{ width: '92px' }} />
+                              <col style={{ width: '12px' }} />
+                              <col />
+                            </colgroup>
                             <tbody>
                               <tr>
-                                <td className="w-[96px] py-0.5">Berangkat dari</td>
-                                <td className="w-[12px] py-0.5">:</td>
-                                <td className="py-0.5">{p.tujuan}</td>
+                                <td className="align-top py-0.5">Berangkat dari</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5 doc-wrap-text">{p.tujuan}</td>
                               </tr>
                               <tr>
-                                <td className="py-0.5">Ke</td>
-                                <td className="py-0.5">:</td>
-                                <td className="py-0.5">Cisaat</td>
+                                <td className="align-top py-0.5">Ke</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5">Cisaat</td>
                               </tr>
                               <tr>
-                                <td className="py-0.5">Pada Tanggal</td>
-                                <td className="py-0.5">:</td>
-                                <td className="py-0.5">{tglKembaliIndo}</td>
+                                <td className="align-top py-0.5">Pada Tanggal</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5">{tglKembaliIndo}</td>
                               </tr>
                               <tr>
-                                <td className="py-0.5">Kepala</td>
-                                <td className="py-0.5">:</td>
-                                <td className="py-0.5" />
+                                <td className="align-top py-0.5">Kepala</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5" />
                               </tr>
                             </tbody>
                           </table>
-                          <div className="h-[30px]" />
-                          <div className="text-center text-[8.5pt]">
+                          <div className="h-[28px]" />
+                          <div className="text-center text-[8.4pt]">
                             <div>(______________________)</div>
                             <div>NIP. …………………………</div>
                           </div>
@@ -721,61 +789,72 @@ export default function PrintDocumentsModal({
                       {(['III', 'IV', 'V'] as const).map((romawi) => (
                         <tr key={romawi}>
                           <td className="border border-black px-2 py-2 align-top">
-                            <table className="w-full border-collapse text-[8.8pt]">
+                            <table className="w-full table-fixed border-collapse text-[8.7pt]">
+                              <colgroup>
+                                <col style={{ width: '20px' }} />
+                                <col style={{ width: '78px' }} />
+                                <col style={{ width: '12px' }} />
+                                <col />
+                              </colgroup>
                               <tbody>
                                 <tr>
-                                  <td className="w-[20px] align-top">{romawi}</td>
-                                  <td className="w-[82px] py-0.5">Tiba di</td>
-                                  <td className="w-[12px] py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">{romawi}</td>
+                                  <td className="align-top py-0.5">Tiba di</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                                 <tr>
                                   <td />
-                                  <td className="py-0.5">Pada tanggal</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">Pada tanggal</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                                 <tr>
                                   <td />
-                                  <td className="py-0.5">Kepala</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">Kepala</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                               </tbody>
                             </table>
-                            <div className="h-[44px]" />
-                            <div className="text-center text-[8.5pt]">
+                            <div className="h-[42px]" />
+                            <div className="text-center text-[8.4pt]">
                               <div>(______________________)</div>
                               <div>NIP. …………………………</div>
                             </div>
                           </td>
                           <td className="border border-black px-2.5 py-2 align-top">
-                            <table className="w-full border-collapse text-[8.8pt]">
+                            <table className="w-full table-fixed border-collapse text-[8.7pt]">
+                              <colgroup>
+                                <col style={{ width: '92px' }} />
+                                <col style={{ width: '12px' }} />
+                                <col />
+                              </colgroup>
                               <tbody>
                                 <tr>
-                                  <td className="w-[96px] py-0.5">Berangkat dari</td>
-                                  <td className="w-[12px] py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">Berangkat dari</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                                 <tr>
-                                  <td className="py-0.5">Ke</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">Ke</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                                 <tr>
-                                  <td className="py-0.5">Pada Tanggal</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">Pada Tanggal</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                                 <tr>
-                                  <td className="py-0.5">Kepala</td>
-                                  <td className="py-0.5">:</td>
-                                  <td className="py-0.5" />
+                                  <td className="align-top py-0.5">Kepala</td>
+                                  <td className="align-top py-0.5">:</td>
+                                  <td className="align-top py-0.5" />
                                 </tr>
                               </tbody>
                             </table>
-                            <div className="h-[28px]" />
-                            <div className="text-center text-[8.5pt]">
+                            <div className="h-[26px]" />
+                            <div className="text-center text-[8.4pt]">
                               <div>(______________________)</div>
                               <div>NIP. …………………………</div>
                             </div>
@@ -786,23 +865,29 @@ export default function PrintDocumentsModal({
                       {/* ROW VI */}
                       <tr>
                         <td className="border border-black px-2 py-2 align-top">
-                          <table className="w-full border-collapse text-[8.8pt]">
+                          <table className="w-full table-fixed border-collapse text-[8.7pt]">
+                            <colgroup>
+                              <col style={{ width: '20px' }} />
+                              <col style={{ width: '78px' }} />
+                              <col style={{ width: '12px' }} />
+                              <col />
+                            </colgroup>
                             <tbody>
                               <tr>
-                                <td className="w-[20px] align-top">VI</td>
-                                <td className="w-[82px] py-0.5">Tiba di</td>
-                                <td className="w-[12px] py-0.5">:</td>
-                                <td className="py-0.5">Cisaat, Sukabumi</td>
+                                <td className="align-top py-0.5">VI</td>
+                                <td className="align-top py-0.5">Tiba di</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5">Cisaat, Sukabumi</td>
                               </tr>
                               <tr>
                                 <td />
-                                <td className="py-0.5">Pada tanggal</td>
-                                <td className="py-0.5">:</td>
-                                <td className="py-0.5">{tglKembaliIndo}</td>
+                                <td className="align-top py-0.5">Pada tanggal</td>
+                                <td className="align-top py-0.5">:</td>
+                                <td className="align-top py-0.5">{tglKembaliIndo}</td>
                               </tr>
                             </tbody>
                           </table>
-                          <div className="pl-5 text-[8.8pt] mt-0.5 leading-snug">
+                          <div className="pl-5 text-[8.7pt] mt-0.5 leading-snug">
                             <div>Pejabat yang berwenang</div>
                             <div>Pejabat lainnya yang ditunjuk</div>
                           </div>
@@ -814,7 +899,7 @@ export default function PrintDocumentsModal({
                           </div>
                         </td>
                         <td className="border border-black px-2.5 py-2 align-top">
-                          <p className="text-[8.8pt] leading-snug">
+                          <p className="text-[8.7pt] leading-snug text-justify">
                             Telah diperiksa dengan keterangan bahwa perjalanan tersebut atas
                             perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang
                             sesingkat-singkatnya.
@@ -830,7 +915,7 @@ export default function PrintDocumentsModal({
 
                       {/* ROW VII */}
                       <tr>
-                        <td colSpan={2} className="border border-black px-2 py-1 text-[8.8pt]">
+                        <td colSpan={2} className="border border-black px-2 py-1 text-[8.7pt]">
                           VII &nbsp;Catatan Lain-lain
                         </td>
                       </tr>
@@ -838,7 +923,7 @@ export default function PrintDocumentsModal({
                   </table>
 
                   {/* PERHATIAN */}
-                  <div className="mt-2.5 text-[8.5pt] leading-[1.35]">
+                  <div className="mt-2.5 text-[8.4pt] leading-[1.35]">
                     <div className="font-bold">VII &nbsp;PERHATIAN</div>
                     <p className="pl-6 text-justify mt-0.5">
                       PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para
