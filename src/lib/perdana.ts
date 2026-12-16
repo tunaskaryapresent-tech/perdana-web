@@ -3,9 +3,9 @@ import type { MenuId, PegawaiItem, PengajuanItem, RoleName, SatkerConfig, Schedu
 export const SATKER_CONFIG: SatkerConfig = {
   name: process.env.NEXT_PUBLIC_SATKER_NAME || 'KPU Kabupaten Sukabumi',
   code: process.env.NEXT_PUBLIC_SATKER_CODE || '657012',
-  address: 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi, Jawa Barat',
+  address: 'Jl. Letkol Eddie Soekardi, Cisaat, Kabupaten Sukabumi',
   city: 'Sukabumi',
-  defaultPpkName: 'NANANG SETIADI, S.Sos.',
+  defaultPpkName: 'NANANG SETIADI, S.Sos',
   defaultPpkNip: '19740210 200212 1 005',
   defaultBendaharaName: 'ERI SOPYAN',
   defaultBendaharaNip: '19740705 201407 1 003',

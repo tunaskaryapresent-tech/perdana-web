@@ -393,6 +393,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           satker={appData.satker}
           pegawai={appData.pegawai}
           allPengajuan={appData.pengajuan}
+          allPembayaran={appData.pembayaran}
           onClose={() => setPrintRequest(null)}
         />
       )}

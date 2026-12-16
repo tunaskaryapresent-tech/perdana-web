@@ -282,8 +282,14 @@ class MainActivity : AppCompatActivity() {
                     val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
                     val jobName = "PERDANA_KPU_Sukabumi_${System.currentTimeMillis()}"
                     val printAdapter = webView.createPrintDocumentAdapter(jobName)
+                    val f4MediaSize = PrintAttributes.MediaSize(
+                        "INDONESIA_F4",
+                        "F4 (215 x 330 mm)",
+                        8465,
+                        12992
+                    )
                     val attrs = PrintAttributes.Builder()
-                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setMediaSize(f4MediaSize)
                         .build()
                     printManager.print(jobName, printAdapter, attrs)
                 } catch (_: Exception) {

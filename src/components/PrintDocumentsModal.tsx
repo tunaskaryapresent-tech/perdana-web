@@ -3,7 +3,6 @@
 import { Printer, X } from 'lucide-react';
 import {
   cariUserDiList,
-  formatLamaHari,
   formatRupiah,
   formatTanggalIndo,
   formatTanggalSingkat,
@@ -33,20 +32,53 @@ interface Props {
   satker: SatkerConfig;
   pegawai: PegawaiItem[];
   allPengajuan: PengajuanItem[];
+  allPembayaran?: PembayaranItem[];
   onClose: () => void;
 }
 
+/**
+ * Kop Surat Resmi KPU Kabupaten Sukabumi sesuai KOP_SURAT_KPU.pdf
+ * Digunakan pada Surat Tugas (ST) ukuran F4 (215 × 330 mm).
+ */
+function KopSuratResmiST() {
+  return (
+    <div className="text-center mb-7">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo/kpu-logo.jpg"
+        alt="Logo Komisi Pemilihan Umum"
+        className="w-[66px] h-[74px] mx-auto object-contain mb-2"
+      />
+      <div className="font-spd text-[12.5pt] leading-[1.28] tracking-[0.02em] font-normal text-black uppercase">
+        <div>KOMISI PEMILIHAN UMUM</div>
+        <div>KABUPATEN SUKABUMI</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Kop Surat Institusi untuk dokumen pendukung (Laporan, RPD, BPK)
+ */
 function KopSuratKpu({ satker }: { satker: SatkerConfig }) {
   return (
-    <div className="border-b-[3px] border-double border-slate-900 pb-3 mb-5 text-center">
-      <div className="text-[11px] font-bold tracking-[0.18em] uppercase text-slate-700">
-        KOMISI PEMILIHAN UMUM REPUBLIK INDONESIA
-      </div>
-      <div className="text-base font-extrabold uppercase tracking-wide text-slate-900 mt-0.5">
-        {satker.name}
-      </div>
-      <div className="text-[11px] text-slate-600 mt-0.5">
-        {satker.address} • Kode Satker: {satker.code}
+    <div className="border-b-[3px] border-double border-slate-900 pb-3 mb-5 flex items-center justify-center gap-4">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo/kpu-logo.jpg"
+        alt="Logo KPU"
+        className="w-12 h-14 object-contain shrink-0"
+      />
+      <div className="text-center">
+        <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-slate-800">
+          KOMISI PEMILIHAN UMUM REPUBLIK INDONESIA
+        </div>
+        <div className="text-base font-extrabold uppercase tracking-wide text-slate-900 mt-0.5">
+          {satker.name}
+        </div>
+        <div className="text-[11px] text-slate-600 mt-0.5">
+          {satker.address} • Kode Satker: {satker.code}
+        </div>
       </div>
     </div>
   );
@@ -57,229 +89,763 @@ export default function PrintDocumentsModal({
   satker,
   pegawai,
   allPengajuan,
+  allPembayaran = [],
   onClose,
 }: Props) {
   if (!request) return null;
 
   const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
+  const isBpk = request.type === 'bpk';
+  const paperBadge = isBpk ? 'F4 Landscape (330 × 215 mm)' : 'F4 Portrait (215 × 330 mm)';
 
   function renderContent() {
     if (!request) return null;
 
-    // 1. SURAT TUGAS (ST)
+    // =========================================================================
+    // 1. SURAT TUGAS (ST) — FORMAT RESMI F4 + KOP SURAT KPU (ST_93 + KOP_SURAT)
+    // =========================================================================
     if (request.type === 'st') {
       const p = request.pengajuan;
       const pesertaList = sortPesertaByHierarki(parseDaftarPeserta(p.peserta, pegawai), pegawai);
       const ttd = resolveSignatory(p.kategori, pegawai);
+      const rawMaksud = (p.deskripsi || p.judul || '').trim();
+      const maksudBahwa = /^bahwa\b/i.test(rawMaksud)
+        ? rawMaksud
+        : `Bahwa ${rawMaksud || p.judul}`;
+      const maksudUntuk = rawMaksud.replace(/^bahwa\s+/i, '') || p.judul;
+      const tglPenetapan = formatTanggalIndo(p.tglBerangkat || new Date().toISOString().slice(0, 10));
 
       return (
-        <div className="text-[12px] leading-relaxed text-slate-900">
-          <KopSuratKpu satker={satker} />
+        <div className="f4-sheet print-f4-portrait font-surat-tugas text-[10.5pt] leading-[1.45] text-black">
+          <KopSuratResmiST />
+
           <div className="text-center mb-5">
-            <h1 className="text-base font-extrabold underline tracking-wider uppercase">SURAT TUGAS</h1>
-            <p className="text-xs font-semibold mt-0.5">Nomor: {p.nomorSt || '-'}</p>
+            <h1 className="text-[11.5pt] font-bold tracking-[0.04em] uppercase">SURAT TUGAS</h1>
+            <p className="text-[10.5pt] mt-0.5">NOMOR : {p.nomorSt || '-'}</p>
           </div>
 
-          <p className="mb-3 text-justify">
-            Yang bertanda tangan di bawah ini {ttd.jabatanTtd} Komisi Pemilihan Umum Kabupaten Sukabumi,
-            dengan ini menugaskan kepada:
-          </p>
-
-          <table className="w-full border-collapse border border-slate-800 text-xs mb-4">
-            <thead>
-              <tr className="bg-slate-100">
-                <th className="border border-slate-800 py-2 px-2 w-10 text-center">No</th>
-                <th className="border border-slate-800 py-2 px-3 text-left">Nama / NIP</th>
-                <th className="border border-slate-800 py-2 px-3 text-left">Pangkat / Golongan</th>
-                <th className="border border-slate-800 py-2 px-3 text-left">Jabatan</th>
-              </tr>
-            </thead>
+          {/* MENIMBANG & DASAR */}
+          <table className="w-full border-collapse text-[10pt] leading-[1.45] mb-3">
             <tbody>
-              {pesertaList.map((nama, idx) => {
-                const u = cariUserDiList(nama, pegawai);
-                return (
-                  <tr key={idx}>
-                    <td className="border border-slate-800 py-1.5 px-2 text-center align-top">{idx + 1}</td>
-                    <td className="border border-slate-800 py-1.5 px-3 align-top">
-                      <div className="font-bold">{u?.namaLengkap || nama}</div>
-                      {u?.gigit && u.gigit !== '-' && (
-                        <div className="text-[11px] text-slate-600">NIP. {u.gigit}</div>
-                      )}
-                    </td>
-                    <td className="border border-slate-800 py-1.5 px-3 align-top">{u?.golongan || '-'}</td>
-                    <td className="border border-slate-800 py-1.5 px-3 align-top">{u?.jabatan || '-'}</td>
+              <tr>
+                <td className="w-[92px] align-top py-1">Menimbang</td>
+                <td className="w-[18px] align-top py-1 text-center">:</td>
+                <td className="align-top py-1">
+                  <table className="w-full border-collapse">
+                    <tbody>
+                      <tr>
+                        <td className="w-[22px] align-top pb-1.5">1.</td>
+                        <td className="align-top pb-1.5 text-justify">{maksudBahwa}</td>
+                      </tr>
+                      <tr>
+                        <td className="w-[22px] align-top pb-2">2.</td>
+                        <td className="align-top pb-2 text-justify">
+                          Bahwa sehubungan dengan hal tersebut diatas angka 1 perlu ditetapkan Surat
+                          Tugas {ttd.jabatanTtd} Komisi Pemilihan Umum Kabupaten Sukabumi
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td className="w-[92px] align-top pt-2">Dasar</td>
+                <td className="w-[18px] align-top pt-2 text-center">:</td>
+                <td className="align-top pt-2">
+                  <table className="w-full border-collapse">
+                    <tbody>
+                      <tr>
+                        <td className="w-[22px] align-top pb-1">1.</td>
+                        <td className="align-top pb-1 text-justify">
+                          Undang-undang Nomor 1 Tahun 2004 tentang Perbendaharaan Negara;
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="w-[22px] align-top pb-1">2.</td>
+                        <td className="align-top pb-1 text-justify">
+                          Peraturan Menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
+                          Dalam Negeri Bagi Pejabat Negara, Pegawai Negeri dan Pegawai Tidak Tetap;
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="w-[22px] align-top pb-1">3.</td>
+                        <td className="align-top pb-1 text-justify">
+                          Peraturan Dirjen Perbendaharaan Nomor 22 Tahun 2013 tentang Ketentuan lebih
+                          Lanjut Pelaksanaan Perjalanan Dinas;
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="w-[22px] align-top pb-1">4.</td>
+                        <td className="align-top pb-1 text-justify">
+                          Peraturan Pemerintah Nomor 60 Tahun 2008 tentang Sistem Pengendalian Intern
+                          Pemerintah;
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="w-[22px] align-top pb-1">5.</td>
+                        <td className="align-top pb-1 text-justify">
+                          Peraturan KPU Nomor 14 Tahun 2020 tentang Tugas, Fungsi, Susunan Organisasi
+                          dan Tata Kerja Sekretariat Jenderal KPU, KPU Provinsi dan Sekretariat KPU
+                          Kabupaten/Kota;
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* MEMBERI TUGAS */}
+          <div className="text-center font-bold text-[10.5pt] my-4">Memberi Tugas</div>
+
+          {/* KEPADA & UNTUK */}
+          <table className="w-full border-collapse text-[10pt] leading-[1.45] mb-8">
+            <tbody>
+              <tr>
+                <td className="w-[92px] align-top pb-4">Kepada</td>
+                <td className="w-[18px] align-top pb-4 text-center">:</td>
+                <td className="align-top pb-4">
+                  <table className="w-full border-collapse">
+                    <tbody>
+                      {pesertaList.map((nama, idx) => {
+                        const u = cariUserDiList(nama, pegawai);
+                        return (
+                          <tr key={idx}>
+                            <td className="w-[24px] align-top py-0.5">{idx + 1}</td>
+                            <td className="w-[42%] align-top py-0.5 pr-2">
+                              {u?.namaLengkap || nama}
+                            </td>
+                            <td className="w-[28%] align-top py-0.5 pr-2">
+                              / {u?.golongan || '-'}
+                            </td>
+                            <td className="align-top py-0.5">/ {u?.jabatan || '-'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+
+              <tr>
+                <td className="w-[92px] align-top pt-1">Untuk</td>
+                <td className="w-[18px] align-top pt-1 text-center">:</td>
+                <td className="align-top pt-1 text-justify">{maksudUntuk}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* BLOK PENETAPAN & TANDA TANGAN */}
+          <div className="flex justify-end mt-6 print-avoid-break">
+            <div className="w-[295px] text-[10pt] leading-[1.4]">
+              <table className="w-full border-collapse mb-3">
+                <tbody>
+                  <tr>
+                    <td className="w-[112px] py-0.5">Ditetapkan di</td>
+                    <td className="w-[14px] py-0.5">:</td>
+                    <td className="py-0.5">Cisaat, Sukabumi</td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                  <tr>
+                    <td className="py-0.5">Pada Tanggal</td>
+                    <td className="py-0.5">:</td>
+                    <td className="py-0.5">{tglPenetapan}</td>
+                  </tr>
+                </tbody>
+              </table>
 
-          <table className="w-full text-xs mb-5">
-            <tbody>
-              <tr>
-                <td className="py-1 w-36 align-top font-semibold">Untuk</td>
-                <td className="py-1 w-4 align-top">:</td>
-                <td className="py-1 align-top text-justify">
-                  <strong>{p.judul}</strong> — {p.deskripsi}
-                </td>
-              </tr>
-              <tr>
-                <td className="py-1 align-top font-semibold">Tempat / Tujuan</td>
-                <td className="py-1 align-top">:</td>
-                <td className="py-1 align-top">
-                  {p.tujuan} ({p.alamat})
-                </td>
-              </tr>
-              <tr>
-                <td className="py-1 align-top font-semibold">Hari / Tanggal</td>
-                <td className="py-1 align-top">:</td>
-                <td className="py-1 align-top">
-                  {formatTanggalIndo(p.tglBerangkat)} s.d. {formatTanggalIndo(p.tglKembali)} (
-                  {formatLamaHari(p.tglBerangkat, p.tglKembali)})
-                </td>
-              </tr>
-              <tr>
-                <td className="py-1 align-top font-semibold">Alat Angkut</td>
-                <td className="py-1 align-top">:</td>
-                <td className="py-1 align-top">{p.transportasi}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <p className="mb-8 text-justify">
-            Demikian Surat Tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab dan melaporkan
-            hasil pelaksanaannya setelah selesai bertugas.
-          </p>
-
-          <div className="flex justify-end print-avoid-break">
-            <div className="w-64 text-center">
-              <p>
-                {satker.city}, {todayStr}
-              </p>
-              <p className="font-bold mt-0.5">{ttd.jabatanTtd},</p>
-              <div className="h-20" />
-              <p className="font-bold underline">{ttd.namaTtd}</p>
-              {ttd.barisNip && <p className="text-[11px]">{ttd.barisNip}</p>}
+              <div className="text-center">
+                <div className="font-bold uppercase">KOMISI PEMILIHAN UMUM</div>
+                <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
+                <div className="mt-0.5">{ttd.jabatanTtd}</div>
+                <div className="h-[68px]" />
+                <div className="font-bold underline">{ttd.namaTtd}</div>
+                <div className="text-[9.5pt] mt-0.5">{ttd.barisNip || '-'}</div>
+              </div>
             </div>
           </div>
         </div>
       );
     }
 
-    // 2. SPPD (Multi-page per participant)
+    // =========================================================================
+    // 2. SURAT PERJALANAN DINAS (SPD) — 2 HALAMAN F4 PER PESERTA (SPD_93.pdf)
+    // =========================================================================
     if (request.type === 'sppd') {
       const p = request.pengajuan;
       const pesertaList = sortPesertaByHierarki(parseDaftarPeserta(p.peserta, pegawai), pegawai);
-      const ttd = resolveSignatory(p.kategori, pegawai);
-      const lamaStr = formatLamaHari(p.tglBerangkat, p.tglKembali);
-      const nomorSppd = p.nomorSppd || (p.nomorSt ? p.nomorSt.replace(/-ST\b|-ST\//i, '-SPD/') : '-');
+      const sekretaris = resolveSignatory('Sekretariat', pegawai);
+      const pembayaranMatch = allPembayaran.find((m) => m.kodePengajuan === p.kodePengajuan);
+      const ppkName = pembayaranMatch?.namaPpk || satker.defaultPpkName || 'NANANG SETIADI, S.Sos';
+      const ppkNip = pembayaranMatch?.nipPpk || satker.defaultPpkNip || '19740210 200212 1 005';
+      const akunBelanja = pembayaranMatch?.akunBelanja || '';
+      const nomorDokumen = p.nomorSt || p.nomorSppd || '-';
+      const lamaHari = hitungLamaHari(p.tglBerangkat, p.tglKembali);
+      const tglBerangkatIndo = formatTanggalIndo(p.tglBerangkat);
+      const tglKembaliIndo = formatTanggalIndo(p.tglKembali);
+      const rawMaksud = (p.deskripsi || p.judul || '').trim();
+      const maksudBahwa = /^bahwa\b/i.test(rawMaksud)
+        ? rawMaksud
+        : `Bahwa ${rawMaksud || p.judul}`;
+      const tingkatBiaya = String(p.paket || '').toLowerCase().includes('biasa')
+        ? 'Biasa'
+        : p.paket || 'Biasa';
 
       return (
         <div>
           {pesertaList.map((nama, idx) => {
             const u = cariUserDiList(nama, pegawai);
             const isLast = idx === pesertaList.length - 1;
+
             return (
-              <div
-                key={idx}
-                className={`text-[11.5px] leading-relaxed text-slate-900 ${!isLast ? 'print-page-break mb-10 pb-10 border-b-2 border-dashed border-slate-300' : ''}`}
-              >
-                <KopSuratKpu satker={satker} />
-                <div className="flex justify-between text-[11px] mb-3">
-                  <div>
-                    <div>Lembar ke : 1 (Peserta {idx + 1} dari {pesertaList.length})</div>
-                    <div>Kode No. : {p.kodePengajuan}</div>
+              <div key={idx}>
+                {/* --------------------------------------------------------- */}
+                {/* HALAMAN 1 (DEPAN) SPD — F4                                */}
+                {/* --------------------------------------------------------- */}
+                <div className="f4-sheet print-f4-portrait font-spd text-[9.5pt] leading-[1.32] text-black print-page-break">
+                  {/* Header Atas: Metadata kanan + Nama & Alamat Satker kiri */}
+                  <div className="flex justify-end mb-2">
+                    <table className="w-[48%] border-collapse text-[9pt]">
+                      <tbody>
+                        <tr>
+                          <td className="w-[95px] py-0.5">Lembar Ke</td>
+                          <td className="w-[14px] py-0.5">:</td>
+                          <td className="py-0.5" />
+                        </tr>
+                        <tr>
+                          <td className="py-0.5">Kode No</td>
+                          <td className="py-0.5">:</td>
+                          <td className="py-0.5" />
+                        </tr>
+                        <tr>
+                          <td className="pt-2.5 pb-0.5">Nomor</td>
+                          <td className="pt-2.5 pb-0.5">:</td>
+                          <td className="pt-2.5 pb-0.5">{nomorDokumen}</td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="text-right">
-                    <div className="font-bold">Nomor SPD: {nomorSppd}</div>
-                    <div>Nomor ST: {p.nomorSt || '-'}</div>
+
+                  <div className="w-[52%] text-center -mt-3 mb-4">
+                    <div className="text-[11pt] font-bold uppercase leading-tight">
+                      KOMISI PEMILIHAN UMUM
+                    </div>
+                    <div className="text-[11pt] font-bold uppercase leading-tight">
+                      KABUPATEN SUKABUMI
+                    </div>
+                    <div className="text-[8.5pt] mt-0.5">
+                      {satker.address || 'Jl. Letkol Eddie Soekardi, Cisaat, Kabupaten Sukabumi'}
+                    </div>
+                  </div>
+
+                  {/* Judul SPD */}
+                  <div className="text-center mb-3">
+                    <h1 className="text-[12pt] font-bold uppercase tracking-[0.02em]">
+                      SURAT PERJALANAN DINAS (SPD)
+                    </h1>
+                  </div>
+
+                  {/* Tabel Utama 10 Baris */}
+                  <table className="w-full border-collapse border border-black text-[9.5pt]">
+                    <colgroup>
+                      <col className="w-[28px]" />
+                      <col className="w-[42%]" />
+                      <col />
+                    </colgroup>
+                    <tbody>
+                      {/* 1 */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">1</td>
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          Pejabat Pembuat Komitmen
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;{ppkName}</td>
+                      </tr>
+
+                      {/* 2 */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">2</td>
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          Nama/NIP Pegawai yang diperintahkan
+                        </td>
+                        <td className="px-2 py-1.5 align-top">
+                          : &nbsp;{u?.namaLengkap || nama} / {u?.gigit || '-'}
+                        </td>
+                      </tr>
+
+                      {/* 3a */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">3</td>
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          a. &nbsp;Pangkat dan Golongan Ruang
+                        </td>
+                        <td className="px-2 py-1.5 align-top">
+                          : &nbsp;a. &nbsp;/ {u?.golongan || '-'}
+                        </td>
+                      </tr>
+
+                      {/* Spacer dotted row matching SPD_93 */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black py-1.5" />
+                        <td className="border-r border-black py-1.5" />
+                        <td className="py-1.5" />
+                      </tr>
+
+                      {/* 3b */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5" />
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          b. &nbsp;Jabatan
+                        </td>
+                        <td className="px-2 py-1.5 align-top">
+                          : &nbsp;b. &nbsp;/ {u?.jabatan || '-'}
+                        </td>
+                      </tr>
+
+                      {/* Instansi */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5" />
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          <span className="pl-5">Instansi</span>
+                        </td>
+                        <td className="px-2 py-1.5 align-top">
+                          : &nbsp;Komisi Pemilihan Umum Kabupaten Sukabumi
+                        </td>
+                      </tr>
+
+                      {/* 3c */}
+                      <tr className="border-b border-black">
+                        <td className="border-r border-black px-1.5 py-1.5" />
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          c. &nbsp;Tingkat Biaya Perjalanan Dinas
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;c. &nbsp;{tingkatBiaya}</td>
+                      </tr>
+
+                      {/* 4 */}
+                      <tr className="border-b border-black">
+                        <td className="border-r border-black px-1.5 py-3 text-center align-middle">4</td>
+                        <td className="border-r border-black px-2 py-3 align-middle">
+                          Maksud Perjalanan Dinas
+                        </td>
+                        <td className="px-2 py-3 align-middle">
+                          <div className="flex gap-1.5">
+                            <span>:</span>
+                            <span className="italic text-justify leading-[1.38]">{maksudBahwa}</span>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* 5 */}
+                      <tr className="border-b border-black">
+                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">5</td>
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          Alat angkutan yang dipergunakan
+                        </td>
+                        <td className="px-2 py-1.5 align-top">
+                          : &nbsp;{p.transportasi || 'Transportasi Darat'}
+                        </td>
+                      </tr>
+
+                      {/* 6a */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">6</td>
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          a. &nbsp;Tempat Berangkat
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;a. &nbsp;Cisaat</td>
+                      </tr>
+
+                      {/* 6b */}
+                      <tr className="border-b border-black">
+                        <td className="border-r border-black px-1.5 py-1.5" />
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          b. &nbsp;Tempat Tujuan
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;b. &nbsp;{p.tujuan}</td>
+                      </tr>
+
+                      {/* 7a */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5 text-center align-top">7</td>
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          a. &nbsp;Lamanya Perjalanan Dinas
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;a. &nbsp;{lamaHari} Hari</td>
+                      </tr>
+
+                      {/* 7b */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1.5" />
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          b. &nbsp;Tanggal berangkat
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;b. &nbsp;{tglBerangkatIndo}</td>
+                      </tr>
+
+                      {/* 7c */}
+                      <tr className="border-b border-black">
+                        <td className="border-r border-black px-1.5 py-1.5" />
+                        <td className="border-r border-black px-2 py-1.5 align-top">
+                          c. &nbsp;Tanggal harus kembali/tiba di tempat baru
+                        </td>
+                        <td className="px-2 py-1.5 align-top">: &nbsp;c. &nbsp;{tglKembaliIndo}</td>
+                      </tr>
+
+                      {/* 8 Pengikut */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1 text-center align-middle">8</td>
+                        <td className="border-r border-black px-2 py-1 text-center">
+                          Pengikut : &nbsp;N a m a
+                        </td>
+                        <td className="px-2 py-1">
+                          <div className="grid grid-cols-2 text-center">
+                            <span>Tanggal Lahir</span>
+                            <span>Keterangan</span>
+                          </div>
+                        </td>
+                      </tr>
+                      {[1, 2, 3, 4, 5].map((num) => (
+                        <tr
+                          key={num}
+                          className={
+                            num === 5
+                              ? 'border-b border-black'
+                              : 'border-b border-dotted border-black'
+                          }
+                        >
+                          <td className="border-r border-black px-1.5 py-0.5" />
+                          <td className="border-r border-black px-2 py-0.5 text-[9pt]">{num}</td>
+                          <td className="px-2 py-0.5" />
+                        </tr>
+                      ))}
+
+                      {/* 9 Pembebanan Anggaran */}
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1 text-center align-top">9</td>
+                        <td className="border-r border-black px-2 py-1 align-top">
+                          Pembebanan Anggaran
+                        </td>
+                        <td className="px-2 py-1" />
+                      </tr>
+                      <tr className="border-b border-dotted border-black">
+                        <td className="border-r border-black px-1.5 py-1" />
+                        <td className="border-r border-black px-2 py-1 align-top">
+                          a. &nbsp;Instansi
+                        </td>
+                        <td className="px-2 py-1 align-top">
+                          : &nbsp;a. &nbsp;Komisi Pemilihan Umum
+                        </td>
+                      </tr>
+                      <tr className="border-b border-black">
+                        <td className="border-r border-black px-1.5 py-1" />
+                        <td className="border-r border-black px-2 py-1 align-top">b. &nbsp;Akun</td>
+                        <td className="px-2 py-1 align-top">
+                          : &nbsp;b. &nbsp;{akunBelanja}
+                        </td>
+                      </tr>
+
+                      {/* 10 Keterangan lain-lain */}
+                      <tr>
+                        <td className="border-r border-black px-1.5 py-3 text-center align-middle">
+                          10
+                        </td>
+                        <td className="border-r border-black px-2 py-3 align-middle">
+                          Keterangan lain-lain
+                        </td>
+                        <td className="px-2 py-3 align-middle">
+                          <div className="flex gap-1.5">
+                            <span>:</span>
+                            <span className="text-justify leading-[1.38]">{maksudBahwa}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  {/* Blok Tanda Tangan PPK (Kanan Bawah) */}
+                  <div className="flex justify-end mt-4 print-avoid-break">
+                    <div className="w-[300px] text-[9.5pt] leading-[1.35]">
+                      <table className="w-full border-collapse mb-3">
+                        <tbody>
+                          <tr>
+                            <td className="w-[105px] py-0.5">Dikeluarkan di</td>
+                            <td className="w-[12px] py-0.5">:</td>
+                            <td className="py-0.5 font-bold">S u k a b u m i</td>
+                          </tr>
+                          <tr>
+                            <td className="py-0.5">Tanggal</td>
+                            <td className="py-0.5">:</td>
+                            <td className="py-0.5">{tglBerangkatIndo}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+
+                      <div className="text-center">
+                        <div>KOMISI PEMILIHAN UMUM</div>
+                        <div>KABUPATEN SUKABUMI</div>
+                        <div>Pejabat Pembuat Komitmen,</div>
+                        <div className="h-[60px]" />
+                        <div className="font-bold underline">{ppkName}</div>
+                        <div>NIP. {ppkNip}</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="text-center mb-4">
-                  <h1 className="text-sm font-extrabold underline uppercase tracking-wider">
-                    SURAT PERJALANAN DINAS (SPD)
-                  </h1>
-                </div>
+                {/* --------------------------------------------------------- */}
+                {/* HALAMAN 2 (BELAKANG — LAMPIRAN SPD I-VII) — F4            */}
+                {/* --------------------------------------------------------- */}
+                <div
+                  className={`f4-sheet print-f4-portrait font-spd text-[9pt] leading-[1.32] text-black ${
+                    !isLast ? 'print-page-break' : ''
+                  }`}
+                >
+                  {/* Header Atas Lampiran SPD */}
+                  <div className="flex items-center justify-between text-[9pt] mb-1 px-0.5">
+                    <div>
+                      Lampiran SPD Tanggal : &nbsp;&nbsp;{tglBerangkatIndo}
+                    </div>
+                    <div>
+                      Nomor : &nbsp;&nbsp;{nomorDokumen}
+                    </div>
+                  </div>
 
-                <table className="w-full border-collapse border border-slate-800 text-[11px] mb-5">
-                  <tbody>
-                    <tr>
-                      <td className="border border-slate-800 p-2 w-8 text-center">1.</td>
-                      <td className="border border-slate-800 p-2 w-56">Pejabat Pembuat Komitmen / Pemberi Tugas</td>
-                      <td className="border border-slate-800 p-2 font-semibold">{ttd.jabatanTtd} KPU Kabupaten Sukabumi</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">2.</td>
-                      <td className="border border-slate-800 p-2">Nama / NIP Pegawai yang melaksanakan perjalanan dinas</td>
-                      <td className="border border-slate-800 p-2">
-                        <div className="font-bold">{u?.namaLengkap || nama}</div>
-                        <div>NIP. {u?.gigit || '-'}</div>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">3.</td>
-                      <td className="border border-slate-800 p-2">
-                        a. Pangkat dan Golongan<br />
-                        b. Jabatan / Instansi
-                      </td>
-                      <td className="border border-slate-800 p-2">
-                        a. {u?.golongan || '-'}<br />
-                        b. {u?.jabatan || '-'} / KPU Kabupaten Sukabumi
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">4.</td>
-                      <td className="border border-slate-800 p-2">Maksud Perjalanan Dinas</td>
-                      <td className="border border-slate-800 p-2 font-semibold">{p.judul}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">5.</td>
-                      <td className="border border-slate-800 p-2">Alat angkutan yang dipergunakan</td>
-                      <td className="border border-slate-800 p-2">{p.transportasi}</td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">6.</td>
-                      <td className="border border-slate-800 p-2">
-                        a. Tempat berangkat<br />
-                        b. Tempat tujuan
-                      </td>
-                      <td className="border border-slate-800 p-2">
-                        a. {satker.city}<br />
-                        b. {p.tujuan}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">7.</td>
-                      <td className="border border-slate-800 p-2">
-                        a. Lamanya Perjalanan Dinas<br />
-                        b. Tanggal berangkat<br />
-                        c. Tanggal harus kembali
-                      </td>
-                      <td className="border border-slate-800 p-2">
-                        a. {lamaStr}<br />
-                        b. {formatTanggalIndo(p.tglBerangkat)}<br />
-                        c. {formatTanggalIndo(p.tglKembali)}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="border border-slate-800 p-2 text-center">8.</td>
-                      <td className="border border-slate-800 p-2">Pembebanan Anggaran</td>
-                      <td className="border border-slate-800 p-2">
-                        DIPA / Dana Hibah KPU Kabupaten Sukabumi ({p.paket})
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                  {/* Tabel 2 Kolom I s.d. VII */}
+                  <table className="w-full border-collapse border border-black text-[9pt] table-fixed">
+                    <colgroup>
+                      <col className="w-1/2" />
+                      <col className="w-1/2" />
+                    </colgroup>
+                    <tbody>
+                      {/* ROW I */}
+                      <tr>
+                        <td className="border border-black align-top" />
+                        <td className="border border-black p-0 align-top">
+                          <div className="px-2.5 py-2 border-b border-black">
+                            <table className="w-full border-collapse text-[8.8pt]">
+                              <tbody>
+                                <tr>
+                                  <td className="w-[96px] py-0.5">Berangkat dari</td>
+                                  <td className="w-[12px] py-0.5">:</td>
+                                  <td className="py-0.5">Cisaat</td>
+                                </tr>
+                                <tr>
+                                  <td className="py-0.5">Ke</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5">{p.tujuan}</td>
+                                </tr>
+                                <tr>
+                                  <td className="py-0.5">Pada Tanggal</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5">{tglBerangkatIndo}</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                          <div className="px-2.5 py-2 text-center">
+                            <div className="font-bold">Sekretaris</div>
+                            <div className="h-[48px]" />
+                            <div className="font-bold underline">{sekretaris.namaTtd}</div>
+                            <div>{sekretaris.barisNip}</div>
+                          </div>
+                        </td>
+                      </tr>
 
-                <div className="flex justify-end print-avoid-break">
-                  <div className="w-64 text-center">
-                    <p>Dikeluarkan di {satker.city}</p>
-                    <p>Pada tanggal {todayStr}</p>
-                    <p className="font-bold mt-1">{ttd.jabatanTtd},</p>
-                    <div className="h-16" />
-                    <p className="font-bold underline">{ttd.namaTtd}</p>
-                    {ttd.barisNip && <p className="text-[10px]">{ttd.barisNip}</p>}
+                      {/* ROW II */}
+                      <tr>
+                        <td className="border border-black px-2 py-2 align-top">
+                          <table className="w-full border-collapse text-[8.8pt]">
+                            <tbody>
+                              <tr>
+                                <td className="w-[20px] align-top">II</td>
+                                <td className="w-[82px] py-0.5">Tiba di</td>
+                                <td className="w-[12px] py-0.5">:</td>
+                                <td className="py-0.5">{p.tujuan}</td>
+                              </tr>
+                              <tr>
+                                <td />
+                                <td className="py-0.5">Pada tanggal</td>
+                                <td className="py-0.5">:</td>
+                                <td className="py-0.5">{tglBerangkatIndo}</td>
+                              </tr>
+                              <tr>
+                                <td />
+                                <td className="py-0.5">Kepala</td>
+                                <td className="py-0.5">:</td>
+                                <td className="py-0.5" />
+                              </tr>
+                            </tbody>
+                          </table>
+                          <div className="h-[46px]" />
+                          <div className="text-center text-[8.5pt]">
+                            <div>(______________________)</div>
+                            <div>NIP. …………………………</div>
+                          </div>
+                        </td>
+                        <td className="border border-black px-2.5 py-2 align-top">
+                          <table className="w-full border-collapse text-[8.8pt]">
+                            <tbody>
+                              <tr>
+                                <td className="w-[96px] py-0.5">Berangkat dari</td>
+                                <td className="w-[12px] py-0.5">:</td>
+                                <td className="py-0.5">{p.tujuan}</td>
+                              </tr>
+                              <tr>
+                                <td className="py-0.5">Ke</td>
+                                <td className="py-0.5">:</td>
+                                <td className="py-0.5">Cisaat</td>
+                              </tr>
+                              <tr>
+                                <td className="py-0.5">Pada Tanggal</td>
+                                <td className="py-0.5">:</td>
+                                <td className="py-0.5">{tglKembaliIndo}</td>
+                              </tr>
+                              <tr>
+                                <td className="py-0.5">Kepala</td>
+                                <td className="py-0.5">:</td>
+                                <td className="py-0.5" />
+                              </tr>
+                            </tbody>
+                          </table>
+                          <div className="h-[30px]" />
+                          <div className="text-center text-[8.5pt]">
+                            <div>(______________________)</div>
+                            <div>NIP. …………………………</div>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* ROWS III, IV, V (Transit Kosong) */}
+                      {(['III', 'IV', 'V'] as const).map((romawi) => (
+                        <tr key={romawi}>
+                          <td className="border border-black px-2 py-2 align-top">
+                            <table className="w-full border-collapse text-[8.8pt]">
+                              <tbody>
+                                <tr>
+                                  <td className="w-[20px] align-top">{romawi}</td>
+                                  <td className="w-[82px] py-0.5">Tiba di</td>
+                                  <td className="w-[12px] py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                                <tr>
+                                  <td />
+                                  <td className="py-0.5">Pada tanggal</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                                <tr>
+                                  <td />
+                                  <td className="py-0.5">Kepala</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                              </tbody>
+                            </table>
+                            <div className="h-[44px]" />
+                            <div className="text-center text-[8.5pt]">
+                              <div>(______________________)</div>
+                              <div>NIP. …………………………</div>
+                            </div>
+                          </td>
+                          <td className="border border-black px-2.5 py-2 align-top">
+                            <table className="w-full border-collapse text-[8.8pt]">
+                              <tbody>
+                                <tr>
+                                  <td className="w-[96px] py-0.5">Berangkat dari</td>
+                                  <td className="w-[12px] py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                                <tr>
+                                  <td className="py-0.5">Ke</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                                <tr>
+                                  <td className="py-0.5">Pada Tanggal</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                                <tr>
+                                  <td className="py-0.5">Kepala</td>
+                                  <td className="py-0.5">:</td>
+                                  <td className="py-0.5" />
+                                </tr>
+                              </tbody>
+                            </table>
+                            <div className="h-[28px]" />
+                            <div className="text-center text-[8.5pt]">
+                              <div>(______________________)</div>
+                              <div>NIP. …………………………</div>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+
+                      {/* ROW VI */}
+                      <tr>
+                        <td className="border border-black px-2 py-2 align-top">
+                          <table className="w-full border-collapse text-[8.8pt]">
+                            <tbody>
+                              <tr>
+                                <td className="w-[20px] align-top">VI</td>
+                                <td className="w-[82px] py-0.5">Tiba di</td>
+                                <td className="w-[12px] py-0.5">:</td>
+                                <td className="py-0.5">Cisaat, Sukabumi</td>
+                              </tr>
+                              <tr>
+                                <td />
+                                <td className="py-0.5">Pada tanggal</td>
+                                <td className="py-0.5">:</td>
+                                <td className="py-0.5">{tglKembaliIndo}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <div className="pl-5 text-[8.8pt] mt-0.5 leading-snug">
+                            <div>Pejabat yang berwenang</div>
+                            <div>Pejabat lainnya yang ditunjuk</div>
+                          </div>
+                          <div className="text-center mt-2">
+                            <div className="font-bold">Pejabat Pembuat Komitmen</div>
+                            <div className="h-[44px]" />
+                            <div className="font-bold underline">{ppkName}</div>
+                            <div>NIP. {ppkNip}</div>
+                          </div>
+                        </td>
+                        <td className="border border-black px-2.5 py-2 align-top">
+                          <p className="text-[8.8pt] leading-snug">
+                            Telah diperiksa dengan keterangan bahwa perjalanan tersebut atas
+                            perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang
+                            sesingkat-singkatnya.
+                          </p>
+                          <div className="text-center mt-5">
+                            <div className="font-bold">Pejabat Pembuat Komitmen</div>
+                            <div className="h-[44px]" />
+                            <div className="font-bold underline">{ppkName}</div>
+                            <div>NIP. {ppkNip}</div>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* ROW VII */}
+                      <tr>
+                        <td colSpan={2} className="border border-black px-2 py-1 text-[8.8pt]">
+                          VII &nbsp;Catatan Lain-lain
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  {/* PERHATIAN */}
+                  <div className="mt-2.5 text-[8.5pt] leading-[1.35]">
+                    <div className="font-bold">VII &nbsp;PERHATIAN</div>
+                    <p className="pl-6 text-justify mt-0.5">
+                      PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para
+                      pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran
+                      bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara apabila
+                      negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -289,7 +855,9 @@ export default function PrintDocumentsModal({
       );
     }
 
-    // 3. LAPORAN PERJALANAN DINAS (DRAFT)
+    // =========================================================================
+    // 3. LAPORAN PERJALANAN DINAS (DRAFT) — F4
+    // =========================================================================
     if (request.type === 'laporan') {
       const l = request.laporan;
       const codes = l.pengajuanIds
@@ -314,7 +882,7 @@ export default function PrintDocumentsModal({
       const isFotoImage = Boolean(l.fotoDocId && /\.(jpg|jpeg|png|webp)$/i.test(l.fotoFileName || ''));
 
       return (
-        <div className="text-[12px] leading-relaxed text-slate-900">
+        <div className="f4-sheet print-f4-portrait text-[12px] leading-relaxed text-slate-900">
           <KopSuratKpu satker={satker} />
           <div className="text-center mb-5">
             <h1 className="text-base font-extrabold underline uppercase">LAPORAN PERJALANAN DINAS</h1>
@@ -396,7 +964,9 @@ export default function PrintDocumentsModal({
       );
     }
 
-    // 4. RPD (Per Participant)
+    // =========================================================================
+    // 4. RPD (Per Participant) — F4
+    // =========================================================================
     if (request.type === 'rpd') {
       const m = request.pembayaran;
       return (
@@ -406,7 +976,9 @@ export default function PrintDocumentsModal({
             return (
               <div
                 key={idx}
-                className={`text-[11.5px] leading-relaxed text-slate-900 ${!isLast ? 'print-page-break mb-10 pb-10 border-b-2 border-dashed border-slate-300' : ''}`}
+                className={`f4-sheet print-f4-portrait text-[11.5px] leading-relaxed text-slate-900 ${
+                  !isLast ? 'print-page-break' : ''
+                }`}
               >
                 <KopSuratKpu satker={satker} />
                 <div className="text-center mb-4">
@@ -414,8 +986,7 @@ export default function PrintDocumentsModal({
                     RINCIAN BIAYA PERJALANAN DINAS (RPD)
                   </h1>
                   <p className="text-[11px] mt-0.5">
-                    Lampiran SPD Nomor: {m.nomorSt ? m.nomorSt.replace(/-ST\b|-ST\//i, '-SPD/') : '-'} •{' '}
-                    {m.sumberDana} (MAK {m.akunBelanja})
+                    Lampiran SPD Nomor: {m.nomorSt || '-'} • {m.sumberDana} (MAK {m.akunBelanja})
                   </p>
                 </div>
 
@@ -525,7 +1096,9 @@ export default function PrintDocumentsModal({
       );
     }
 
-    // 5. KUITANSI (Per Participant)
+    // =========================================================================
+    // 5. KUITANSI (Per Participant) — F4
+    // =========================================================================
     if (request.type === 'kuitansi') {
       const m = request.pembayaran;
       return (
@@ -535,7 +1108,9 @@ export default function PrintDocumentsModal({
             return (
               <div
                 key={idx}
-                className={`text-[12px] leading-relaxed text-slate-900 ${!isLast ? 'print-page-break mb-10 pb-10 border-b-2 border-dashed border-slate-300' : ''}`}
+                className={`f4-sheet print-f4-portrait text-[12px] leading-relaxed text-slate-900 ${
+                  !isLast ? 'print-page-break' : ''
+                }`}
               >
                 <div className="border-2 border-slate-900 p-6">
                   <div className="flex justify-between text-[11px] mb-3 border-b border-slate-300 pb-2">
@@ -545,7 +1120,9 @@ export default function PrintDocumentsModal({
                     </div>
                     <div className="text-right">
                       <div>MAK: {m.akunBelanja}</div>
-                      <div>No. Bukti: {m.kodePembayaran}/{idx + 1}</div>
+                      <div>
+                        No. Bukti: {m.kodePembayaran}/{idx + 1}
+                      </div>
                     </div>
                   </div>
 
@@ -618,7 +1195,9 @@ export default function PrintDocumentsModal({
       );
     }
 
-    // 6. REKAPITULASI BPK (Landscape PDF)
+    // =========================================================================
+    // 6. REKAPITULASI BPK (F4 Landscape PDF)
+    // =========================================================================
     if (request.type === 'bpk') {
       const { rows, meta } = request;
       const totTiket = rows.reduce((s, r) => s + r.hargaTiketBerangkat, 0);
@@ -628,7 +1207,7 @@ export default function PrintDocumentsModal({
       const totLokal = rows.reduce((s, r) => s + r.biayaLokal, 0);
 
       return (
-        <div className="text-[10px] text-slate-900">
+        <div className="print-f4-landscape bg-white p-6 md:p-8 shadow-sm border border-slate-200 text-[10px] text-slate-900">
           <KopSuratKpu satker={satker} />
           <div className="text-center mb-4">
             <h1 className="text-sm font-extrabold uppercase">
@@ -714,11 +1293,16 @@ export default function PrintDocumentsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 print-root">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden print-root">
-        <div className="no-print px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
-          <div className="text-xs font-bold uppercase tracking-wider">
-            Pratinjau Cetak Dokumen Resmi PERDANA
+    <div className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 print-root">
+      <div className="bg-slate-200 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden print-root">
+        <div className="no-print px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-bold uppercase tracking-wider">
+              Pratinjau Cetak Dokumen Resmi PERDANA
+            </span>
+            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-red-900/70 text-red-100 border border-red-700/60">
+              {paperBadge}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -726,7 +1310,7 @@ export default function PrintDocumentsModal({
               onClick={() => window.print()}
               className="px-4 py-2 rounded-lg bg-[#811317] hover:bg-[#a61c21] text-white text-xs font-bold flex items-center gap-1.5"
             >
-              <Printer className="w-4 h-4" /> Cetak / Simpan PDF
+              <Printer className="w-4 h-4" /> Cetak / Simpan PDF (F4)
             </button>
             <button
               type="button"
@@ -738,7 +1322,9 @@ export default function PrintDocumentsModal({
           </div>
         </div>
 
-        <div className="p-6 md:p-10 overflow-y-auto flex-1 bg-white print-root">{renderContent()}</div>
+        <div className="p-3 sm:p-6 overflow-y-auto flex-1 bg-slate-200 print-root">
+          {renderContent()}
+        </div>
       </div>
     </div>
   );

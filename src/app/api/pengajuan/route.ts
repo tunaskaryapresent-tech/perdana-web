@@ -65,10 +65,9 @@ export async function POST(req: NextRequest) {
         });
         const noUrut = countApproved + 1;
         const now = new Date();
-        const padBulan = String(now.getMonth() + 1).padStart(2, '0');
         const tahun = now.getFullYear();
-        nomorSt = `${noUrut}/RT.02.1-ST/${padBulan}/${tahun}`;
-        nomorSppd = `${noUrut}/RT.02.1-SPD/${padBulan}/${tahun}`;
+        nomorSt = `${noUrut}/RT.02.1-ST/3202/${tahun}`;
+        nomorSppd = `${noUrut}/RT.02.1-SPD/3202/${tahun}`;
       }
 
       await prisma.pengajuan.update({

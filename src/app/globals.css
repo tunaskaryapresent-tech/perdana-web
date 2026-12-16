@@ -67,8 +67,54 @@ body {
 }
 
 @page {
-  size: A4 portrait;
-  margin: 14mm;
+  size: 215mm 330mm;
+  margin: 12mm 14mm;
+}
+
+@page f4-portrait {
+  size: 215mm 330mm;
+  margin: 10mm 14mm 12mm 14mm;
+}
+
+@page f4-landscape {
+  size: 330mm 215mm;
+  margin: 10mm 12mm;
+}
+
+.font-surat-tugas {
+  font-family: 'Bookman Old Style', 'URW Bookman', Georgia, 'Times New Roman', serif;
+}
+
+.font-spd {
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.print-f4-portrait {
+  page: f4-portrait;
+}
+
+.print-f4-landscape {
+  page: f4-landscape;
+}
+
+.f4-sheet {
+  width: 215mm;
+  min-height: 330mm;
+  padding: 12mm 15mm 14mm 15mm;
+  margin: 0 auto 20px auto;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.12);
+  border: 1px solid #e2e8f0;
+  box-sizing: border-box;
+}
+
+@media screen and (max-width: 900px) {
+  .f4-sheet {
+    width: 100%;
+    min-height: auto;
+    padding: 16px;
+  }
 }
 
 @media print {
@@ -79,20 +125,34 @@ body {
   .no-print {
     display: none !important;
   }
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .print-root {
     position: static !important;
     inset: auto !important;
     overflow: visible !important;
     max-height: none !important;
+    max-width: none !important;
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
+    background: #ffffff !important;
+    display: block !important;
+  }
+  .f4-sheet {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
   }
   .print-page-break {
     page-break-after: always !important;
