@@ -3,9 +3,9 @@
 import { Printer, X } from 'lucide-react';
 import {
   cariUserDiList,
-  formatRupiah,
   formatTanggalIndo,
   formatTanggalSingkat,
+  hitungBobotHierarkiPegawai,
   hitungLamaHari,
   isKomisionerUser,
   parseDaftarPeserta,
@@ -13,7 +13,7 @@ import {
   sortPesertaByHierarki,
   terbilang,
 } from '@/lib/perdana';
-import type { BpkRow } from '@/lib/excel';
+import type { SpipPrintRequestData } from '@/lib/excel';
 import type {
   LaporanItem,
   PegawaiItem,
@@ -26,7 +26,7 @@ export type PrintRequest =
   | { type: 'st' | 'sppd'; pengajuan: PengajuanItem }
   | { type: 'laporan'; laporan: LaporanItem }
   | { type: 'rpd' | 'kuitansi'; pembayaran: PembayaranItem }
-  | { type: 'bpk'; rows: BpkRow[]; meta: { periode: string; bulan: string; tahun: string } };
+  | { type: 'spip'; data: SpipPrintRequestData };
 
 interface Props {
   request: PrintRequest | null;
@@ -53,33 +53,6 @@ function KopSuratResmiST() {
       <div className="font-spd text-[12.5pt] leading-[1.28] tracking-[0.02em] font-normal text-black uppercase">
         <div>KOMISI PEMILIHAN UMUM</div>
         <div>KABUPATEN SUKABUMI</div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Kop Surat Institusi untuk dokumen pendukung (Laporan, RPD, BPK)
- */
-function KopSuratKpu({ satker }: { satker: SatkerConfig }) {
-  return (
-    <div className="border-b-[3px] border-double border-slate-900 pb-3 mb-5 flex items-center justify-center gap-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/logo/kpu-logo.jpg"
-        alt="Logo KPU"
-        className="w-12 h-14 object-contain shrink-0"
-      />
-      <div className="text-center">
-        <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-slate-800">
-          KOMISI PEMILIHAN UMUM REPUBLIK INDONESIA
-        </div>
-        <div className="text-base font-extrabold uppercase tracking-wide text-slate-900 mt-0.5">
-          {satker.name}
-        </div>
-        <div className="text-[11px] text-slate-600 mt-0.5">
-          {satker.address} • Kode Satker: {satker.code}
-        </div>
       </div>
     </div>
   );
@@ -115,12 +88,12 @@ export default function PrintDocumentsModal({
           marginCss: '14mm 18mm 14mm 18mm',
           isLandscape: true,
         };
-      case 'bpk':
+      case 'spip':
         return {
           key: 'f4-landscape',
-          label: 'F4 Landscape (330 × 215 mm)',
+          label: 'F4 Landscape — Rekap SPIP (330 × 215 mm)',
           sizeCss: '330mm 215mm',
-          marginCss: '10mm 12mm',
+          marginCss: '9mm 10mm 10mm 10mm',
           isLandscape: true,
         };
       case 'st':
@@ -1559,95 +1532,157 @@ export default function PrintDocumentsModal({
     }
 
     // =========================================================================
-    // 6. REKAPITULASI BPK (F4 Landscape PDF)
+    // 6. REKAP PERJALANAN DINAS SPIP (MATRIKS KALENDER 1-31 — F4 LANDSCAPE)
     // =========================================================================
-    if (request.type === 'bpk') {
-      const { rows, meta } = request;
-      const totTiket = rows.reduce((s, r) => s + r.hargaTiketBerangkat, 0);
-      const totHotel = rows.reduce((s, r) => s + r.biayaHotel, 0);
-      const totHarian = rows.reduce((s, r) => s + r.uangHarian, 0);
-      const totRep = rows.reduce((s, r) => s + r.representasi, 0);
-      const totLokal = rows.reduce((s, r) => s + r.biayaLokal, 0);
+    if (request.type === 'spip') {
+      const { data } = request;
+      const sekretaris = resolveSignatory('Sekretariat', pegawai);
+      const sortedPegawai = [...pegawai].sort((a, b) => {
+        const wa = hitungBobotHierarkiPegawai(a);
+        const wb = hitungBobotHierarkiPegawai(b);
+        if (wa !== wb) return wa - wb;
+        return a.namaLengkap.localeCompare(b.namaLengkap);
+      });
+
+      const approvedTrips = data.pengajuan.filter((p) => p.status === 'Disetujui');
+
+      const buildRowSegments = (emp: PegawaiItem) => {
+        const dayLabels = data.days.map((d) => {
+          const matchedTujuan: string[] = [];
+          for (const trip of approvedTrips) {
+            const start = trip.tglBerangkat.slice(0, 10);
+            const end = trip.tglKembali.slice(0, 10);
+            if (!start || !end || d.iso < start || d.iso > end) continue;
+            const pesertaList = parseDaftarPeserta(trip.peserta, pegawai);
+            const isInTrip = pesertaList.some((nama) => cariUserDiList(nama, [emp]) !== null);
+            if (isInTrip) {
+              const t = (trip.tujuan || '').trim();
+              if (t && !matchedTujuan.includes(t)) matchedTujuan.push(t);
+            }
+          }
+          return matchedTujuan.join(' / ');
+        });
+
+        // Gabungkan tanggal berurutan dengan tujuan yang sama (persis PDF SPIP)
+        const segments: { text: string; span: number }[] = [];
+        let i = 0;
+        while (i < dayLabels.length) {
+          const cur = dayLabels[i];
+          if (!cur) {
+            segments.push({ text: '', span: 1 });
+            i++;
+          } else {
+            let span = 1;
+            while (i + span < dayLabels.length && dayLabels[i + span] === cur) {
+              span++;
+            }
+            segments.push({ text: cur, span });
+            i += span;
+          }
+        }
+        return segments;
+      };
 
       return (
-        <div className="print-f4-landscape bg-white p-6 md:p-8 shadow-sm border border-slate-200 text-[10px] text-slate-900">
-          <KopSuratKpu satker={satker} />
-          <div className="text-center mb-4">
-            <h1 className="text-sm font-extrabold uppercase">
-              REKAPITULASI PERJALANAN DINAS (FORMAT PEMERIKSAAN BPK)
-            </h1>
-            <p className="text-xs text-slate-600">
-              Periode: {meta.periode === 'Tahun' ? `Tahun ${meta.tahun}` : `${meta.bulan} ${meta.tahun}`}
-            </p>
+        <div className="print-f4-landscape bg-white p-5 md:p-7 shadow-sm border border-slate-300 font-spd text-black min-w-[1040px]">
+          <div className="text-center mb-4 leading-snug">
+            <div className="text-[11pt] font-bold uppercase">REKAP PERJALANAN DINAS</div>
+            <div className="text-[11pt] font-bold uppercase">
+              PADA KOMISI PEMILIHAN UMUM KABUPATEN SUKABUMI
+            </div>
+            <div className="text-[10.5pt] font-bold uppercase">{data.periodeLabel}</div>
           </div>
 
-          <table className="w-full border-collapse border border-slate-800 text-[9px]">
-            <thead>
-              <tr className="bg-blue-50 font-bold text-center">
-                <th className="border border-slate-800 p-1">Kegiatan</th>
-                <th className="border border-slate-800 p-1">Nama</th>
-                <th className="border border-slate-800 p-1">Hari</th>
-                <th className="border border-slate-800 p-1">Tujuan</th>
-                <th className="border border-slate-800 p-1">Berangkat</th>
-                <th className="border border-slate-800 p-1">Pulang</th>
-                <th className="border border-slate-800 p-1 text-right">Tiket/Transport</th>
-                <th className="border border-slate-800 p-1 text-right">Hotel</th>
-                <th className="border border-slate-800 p-1 text-right">Uang Harian</th>
-                <th className="border border-slate-800 p-1 text-right">Representasi</th>
-                <th className="border border-slate-800 p-1 text-right">Biaya Lokal</th>
-                <th className="border border-slate-800 p-1">Status</th>
+          <table className="w-full table-fixed border-collapse border border-black text-[7.5pt]">
+            <colgroup>
+              <col style={{ width: '24px' }} />
+              <col style={{ width: '148px' }} />
+              <col style={{ width: '96px' }} />
+              {data.days.map((d) => (
+                <col key={d.iso} />
+              ))}
+              <col style={{ width: '34px' }} />
+            </colgroup>
+            <thead className="table-header-group">
+              <tr style={{ backgroundColor: '#dce6f2' }}>
+                <th rowSpan={2} className="border border-black py-1.5 px-1 text-center font-bold">
+                  No
+                </th>
+                <th rowSpan={2} className="border border-black py-1.5 px-1.5 text-center font-bold">
+                  Nama
+                </th>
+                <th rowSpan={2} className="border border-black py-1.5 px-1.5 text-center font-bold">
+                  Jabatan
+                </th>
+                <th
+                  colSpan={data.days.length}
+                  className="border border-black py-1 px-1 text-center font-bold uppercase"
+                >
+                  {data.headerMonthLabel}
+                </th>
+                <th rowSpan={2} className="border border-black py-1.5 px-1 text-center font-bold">
+                  Ket
+                </th>
+              </tr>
+              <tr style={{ backgroundColor: '#dce6f2' }}>
+                {data.days.map((d) => (
+                  <th
+                    key={d.iso}
+                    className="border border-black py-1 px-0.5 text-center font-bold tabular-nums"
+                  >
+                    {d.dayLabel}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  <td className="border border-slate-800 p-1">{r.namaKegiatan}</td>
-                  <td className="border border-slate-800 p-1">{r.nama}</td>
-                  <td className="border border-slate-800 p-1 text-center">{r.jumlahSpd}</td>
-                  <td className="border border-slate-800 p-1">{r.daerahTujuan}</td>
-                  <td className="border border-slate-800 p-1">{r.tglBerangkat}</td>
-                  <td className="border border-slate-800 p-1">{r.tglPulang}</td>
-                  <td className="border border-slate-800 p-1 text-right tabular-nums">
-                    {formatRupiah(r.hargaTiketBerangkat)}
-                  </td>
-                  <td className="border border-slate-800 p-1 text-right tabular-nums">
-                    {formatRupiah(r.biayaHotel)}
-                  </td>
-                  <td className="border border-slate-800 p-1 text-right tabular-nums">
-                    {formatRupiah(r.uangHarian)}
-                  </td>
-                  <td className="border border-slate-800 p-1 text-right tabular-nums">
-                    {formatRupiah(r.representasi)}
-                  </td>
-                  <td className="border border-slate-800 p-1 text-right tabular-nums">
-                    {formatRupiah(r.biayaLokal)}
-                  </td>
-                  <td className="border border-slate-800 p-1 text-center">{r.statusPembayaran}</td>
-                </tr>
-              ))}
-              <tr className="bg-amber-100 font-bold">
-                <td colSpan={6} className="border border-slate-800 p-1.5 text-right">
-                  TOTAL KESELURUHAN
-                </td>
-                <td className="border border-slate-800 p-1.5 text-right tabular-nums">
-                  {formatRupiah(totTiket)}
-                </td>
-                <td className="border border-slate-800 p-1.5 text-right tabular-nums">
-                  {formatRupiah(totHotel)}
-                </td>
-                <td className="border border-slate-800 p-1.5 text-right tabular-nums">
-                  {formatRupiah(totHarian)}
-                </td>
-                <td className="border border-slate-800 p-1.5 text-right tabular-nums">
-                  {formatRupiah(totRep)}
-                </td>
-                <td className="border border-slate-800 p-1.5 text-right tabular-nums">
-                  {formatRupiah(totLokal)}
-                </td>
-                <td className="border border-slate-800 p-1.5" />
-              </tr>
+              {sortedPegawai.map((emp, idx) => {
+                const segments = buildRowSegments(emp);
+                return (
+                  <tr key={emp.id} className="print-avoid-break">
+                    <td className="border border-black py-1 px-1 text-center align-middle">
+                      {idx + 1}
+                    </td>
+                    <td className="border border-black py-1 px-1.5 text-center align-middle font-bold uppercase leading-tight doc-wrap-text">
+                      {emp.namaLengkap}
+                    </td>
+                    <td className="border border-black py-1 px-1.5 text-center align-middle leading-tight doc-wrap-text">
+                      {emp.jabatan}
+                    </td>
+                    {segments.map((seg, sIdx) => (
+                      <td
+                        key={sIdx}
+                        colSpan={seg.span}
+                        style={seg.text ? { backgroundColor: '#dce6f2' } : undefined}
+                        className="border border-black py-1 px-0.5 text-center align-middle leading-tight font-medium doc-wrap-text"
+                      >
+                        {seg.text}
+                      </td>
+                    ))}
+                    <td className="border border-black py-1 px-1 text-center align-middle" />
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+
+          {/* Blok Tanda Tangan Sekretaris (Kiri) & PPK (Kanan) persis halaman 2 PDF SPIP */}
+          <div className="grid grid-cols-2 gap-12 mt-8 px-12 text-center text-[9.5pt] leading-[1.4] print-avoid-break">
+            <div>
+              <div>Mengetahui</div>
+              <div>Sekretaris KPU Kabupaten Sukabumi</div>
+              <div className="h-[60px]" />
+              <div className="font-bold">{sekretaris.namaTtd}</div>
+              <div>{sekretaris.barisNip}</div>
+            </div>
+            <div>
+              <div>Sukabumi, {todayStr}</div>
+              <div>Pejabat Pembuat Komitmen</div>
+              <div className="h-[60px]" />
+              <div className="font-bold">{satker.defaultPpkName}</div>
+              <div>NIP. {satker.defaultPpkNip}</div>
+            </div>
+          </div>
         </div>
       );
     }

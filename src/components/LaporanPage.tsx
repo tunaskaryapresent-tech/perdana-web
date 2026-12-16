@@ -57,17 +57,8 @@ export default function LaporanPage({
     [pembayaran]
   );
 
-  // Daftar laporan aktif: hilangkan laporan yang seluruh perjalanannya sudah masuk Pembayaran
-  const visibleLaporan = useMemo(() => {
-    return laporan.filter((l) => {
-      const codes = l.pengajuanIds
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (codes.length === 0) return true;
-      return !codes.every((code) => paidPengajuanCodes.has(code));
-    });
-  }, [laporan, paidPengajuanCodes]);
+  // Histori laporan selalu tetap tersimpan & tampil lengkap (tapi 1 perjalanan hanya boleh buat laporan 1x)
+  const visibleLaporan = laporan;
 
   // Pengajuan yang sudah memiliki laporan
   const reportedCodes = useMemo(() => {
@@ -306,6 +297,12 @@ export default function LaporanPage({
           ) : (
             visibleLaporan.map((l) => {
               const selesai = l.status.includes('Selesai');
+              const linkedCodes = l.pengajuanIds
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const sudahMasukPembayaran =
+                linkedCodes.length > 0 && linkedCodes.every((c) => paidPengajuanCodes.has(c));
               return (
                 <div
                   key={l.id}
@@ -328,6 +325,11 @@ export default function LaporanPage({
                       >
                         {l.status}
                       </span>
+                      {sudahMasukPembayaran && (
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                          Masuk Pembayaran
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                       {l.judulGabungan}

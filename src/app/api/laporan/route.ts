@@ -77,6 +77,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Cegah pembuatan laporan ganda untuk perjalanan yang sudah pernah dibuat laporannya
+    const existingReports = await prisma.laporan.findMany({
+      select: { kodeLaporan: true, pengajuanIds: true },
+    });
+    const alreadyReported = new Set<string>();
+    for (const r of existingReports) {
+      r.pengajuanIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((c) => alreadyReported.add(c));
+    }
+    const duplicateCodes = selectedTrips
+      .map((t) => t.kodePengajuan)
+      .filter((code) => alreadyReported.has(code));
+    if (duplicateCodes.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: `Perjalanan ${duplicateCodes.join(', ')} sudah memiliki Laporan Perjalanan Dinas dan tidak dapat dibuat laporan kembali.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const judulGabungan =
       String(body.judulGabungan || '').trim() || selectedTrips.map((t) => t.judul).join(' & ');
 

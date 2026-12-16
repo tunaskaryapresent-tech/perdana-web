@@ -265,6 +265,73 @@ export function cariUserDiList<T extends Partial<PegawaiItem>>(nama: string, dbU
   );
 }
 
+function hitungSkorGolonganPns(golRaw: string): number {
+  const g = golRaw.toUpperCase();
+  const ranks: [RegExp, number][] = [
+    [/\bIV\s*\/\s*E\b/, 1],
+    [/\bIV\s*\/\s*D\b/, 2],
+    [/\bIV\s*\/\s*C\b/, 3],
+    [/\bIV\s*\/\s*B\b/, 4],
+    [/\bIV\s*\/\s*A\b/, 5],
+    [/\bIII\s*\/\s*D\b/, 6],
+    [/\bIII\s*\/\s*C\b/, 7],
+    [/\bIII\s*\/\s*B\b/, 8],
+    [/\bIII\s*\/\s*A\b/, 9],
+    [/\bII\s*\/\s*D\b/, 10],
+    [/\bII\s*\/\s*C\b/, 11],
+    [/\bII\s*\/\s*B\b/, 12],
+    [/\bII\s*\/\s*A\b/, 13],
+    [/\bI\s*\/\s*D\b/, 14],
+    [/\bI\s*\/\s*C\b/, 15],
+    [/\bI\s*\/\s*B\b/, 16],
+    [/\bI\s*\/\s*A\b/, 17],
+  ];
+  for (const [re, score] of ranks) {
+    if (re.test(g)) return score;
+  }
+  if (g.includes('CPNS')) return 18;
+  return 19;
+}
+
+function hitungSkorGolonganPppk(golRaw: string, isFungsional: boolean): number {
+  const g = golRaw.toUpperCase();
+  const romanMatch = g.match(/GOLONGAN\s+(XVII|XVI|XV|XIV|XIII|XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\b/);
+  const romanMap: Record<string, number> = {
+    XVII: 1,
+    XVI: 2,
+    XV: 3,
+    XIV: 4,
+    XIII: 5,
+    XII: 6,
+    XI: 7,
+    X: 8,
+    IX: 9,
+    VIII: 10,
+    VII: 11,
+    VI: 12,
+    V: 13,
+    IV: 14,
+    III: 15,
+    II: 16,
+    I: 17,
+  };
+  if (romanMatch && romanMap[romanMatch[1]]) {
+    return romanMap[romanMatch[1]];
+  }
+  // Jika belum terisi angka Romawi eksplisit: PPPK Ahli Pertama / Fungsional di atas PPPK Pelaksana biasa
+  return isFungsional ? 20 : 30;
+}
+
+export function stripGelarNama(namaLengkap: string): string {
+  if (!namaLengkap) return '';
+  let clean = String(namaLengkap).trim();
+  // Hapus gelar belakang setelah koma (misal: ", S.Kom., M.Si", ", S.Sos.", ", SH., MH.")
+  clean = clean.replace(/,\s*(S\.|M\.|SH\b|MH\b|SE\b|MM\b|ST\b|SP\b|A\.Md|Ph\.D|Drs\b|Dra\b).*$/i, '');
+  // Hapus gelar depan umum
+  clean = clean.replace(/^(Prof\.|Dr\.|Drs\.|Dra\.|Ir\.|H\.|Hj\.)\s+/gi, '');
+  return clean.replace(/,+$/, '').trim().toUpperCase();
+}
+
 export function hitungBobotHierarkiPegawai(user: Partial<PegawaiItem> | null | undefined): number {
   if (!user) return 99;
   const jab = String(user.jabatan || '').toUpperCase();
@@ -272,19 +339,29 @@ export function hitungBobotHierarkiPegawai(user: Partial<PegawaiItem> | null | u
   const stat = String(user.statusKepegawaian || '').toUpperCase();
   const gol = String(user.golongan || '').toUpperCase();
 
-  // 1. KELOMPOK KOMISIONER
+  // 1. KELOMPOK KOMISIONER: Ketua selalu paling atas, Anggota di bawahnya bebas
   if (jab.includes('KETUA') || tk.includes('KETUA')) return 1;
-  if (jab.includes('ANGGOTA') || tk.includes('ANGGOTA') || stat.includes('KOMISIONER') || gol.includes('KOMISIONER')) {
+  if (
+    user.isKomisaris ||
+    jab.includes('ANGGOTA') ||
+    tk.includes('ANGGOTA') ||
+    stat.includes('KOMISIONER') ||
+    gol.includes('KOMISIONER')
+  ) {
     return 2;
   }
 
   // 2. KELOMPOK SEKRETARIAT
+  // Paling atas: Sekretaris
   if (jab.includes('SEKRETARIS') || tk.includes('SEKRETARIS')) return 3;
+
+  const pnsScore = hitungSkorGolonganPns(gol);
+
+  // Kedua: Kasubbag / Kasubag (urut berdasarkan golongan PNS tertinggi)
   if (jab.includes('KASUBBAG') || jab.includes('KASUBAG') || tk.includes('KASUBBAG') || tk.includes('KASUBAG')) {
-    return 4;
+    return 4 + pnsScore / 100;
   }
 
-  const isPNS = stat.includes('PNS') || stat.includes('CPNS');
   const isFungsional =
     jab.includes('FUNGSIONAL') ||
     tk.includes('FUNGSIONAL') ||
@@ -295,16 +372,25 @@ export function hitungBobotHierarkiPegawai(user: Partial<PegawaiItem> | null | u
     jab.includes('ARSIPARIS') ||
     jab.includes('PENATA KELOLA');
 
-  if (isPNS && isFungsional) return 5;
-  if (!stat.includes('PPPK') && !stat.includes('NON-ASN') && !stat.includes('PPNPN') && isFungsional) return 5;
-  if (isPNS) return 6;
+  const isPppk = stat.includes('PPPK') || gol.includes('PPPK') || jab.includes('PPPK');
+  const isNonAsn =
+    stat.includes('NON-ASN') || stat.includes('PPNPN') || jab.includes('PPNPN') || gol.includes('PPNPN');
+  const isPns = stat.includes('PNS') || stat.includes('CPNS') || (!isPppk && !isNonAsn && pnsScore <= 18);
 
-  if (stat.includes('PPPK') || gol.includes('PPPK') || jab.includes('PPPK')) {
-    return isFungsional ? 7.1 : 7.2;
+  // Ketiga: PNS (urut berdasarkan golongan PNS tertinggi -> terendah, CPNS di bawah PNS definitif)
+  if (isPns && !isPppk && !isNonAsn) {
+    return 5 + pnsScore / 100 + (isFungsional ? 0 : 0.004);
   }
 
-  if (stat.includes('NON-ASN') || stat.includes('PPNPN') || jab.includes('PPNPN') || gol.includes('PPNPN')) {
-    return 8;
+  // Keempat: PPPK (urut berdasarkan golongan PPPK tertinggi / Ahli Pertama -> PPPK biasa/Pelaksana)
+  if (isPppk) {
+    const pppkScore = hitungSkorGolonganPppk(gol, isFungsional);
+    return 6 + pppkScore / 100;
+  }
+
+  // Kelima: PPNPN / Tenaga Non-ASN
+  if (isNonAsn) {
+    return 7;
   }
 
   return 90;

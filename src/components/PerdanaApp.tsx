@@ -267,7 +267,9 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-sm font-semibold text-slate-500 hidden md:inline">{activeNavTitle}</span>
+            <span className="text-base font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-500 truncate">
+              {activeNavTitle}
+            </span>
           </div>
           <button
             type="button"
@@ -354,9 +356,11 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               {activePage === 'analitik' && (
                 <AnalitikPage
                   stats={appData.stats}
+                  pengajuan={appData.pengajuan}
                   pembayaran={appData.pembayaran}
+                  pegawai={appData.pegawai}
                   onToast={showToast}
-                  onPrintBpk={(rows, meta) => setPrintRequest({ type: 'bpk', rows, meta })}
+                  onPrintSpip={(data) => setPrintRequest({ type: 'spip', data })}
                 />
               )}
 
