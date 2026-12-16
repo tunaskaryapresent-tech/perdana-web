@@ -41,16 +41,20 @@ interface Props {
  * Kop Surat Resmi KPU Kabupaten Sukabumi sesuai KOP_SURAT_KPU.pdf
  * Digunakan pada Surat Tugas (ST) ukuran F4 (215 × 330 mm).
  */
-function KopSuratResmiST() {
+function KopSuratResmiST({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="text-center mb-7">
+    <div className={`text-center ${compact ? 'mb-3.5' : 'mb-5'}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/logo/kpu-logo.jpg"
         alt="Logo Komisi Pemilihan Umum"
-        className="w-[66px] h-[74px] mx-auto object-contain mb-2"
+        className={`${compact ? 'w-[54px] h-[61px] mb-1.5' : 'w-[62px] h-[70px] mb-2'} mx-auto object-contain`}
       />
-      <div className="font-spd text-[12.5pt] leading-[1.28] tracking-[0.02em] font-normal text-black uppercase">
+      <div
+        className={`font-spd ${
+          compact ? 'text-[11.5pt]' : 'text-[12.5pt]'
+        } leading-[1.24] tracking-[0.02em] font-normal text-black uppercase`}
+      >
         <div>KOMISI PEMILIHAN UMUM</div>
         <div>KABUPATEN SUKABUMI</div>
       </div>
@@ -144,41 +148,51 @@ export default function PrintDocumentsModal({
         : `Bahwa ${rawMaksud || p.judul}`;
       const maksudUntuk = rawMaksud.replace(/^bahwa\s+/i, '') || p.judul;
       const tglPenetapan = formatTanggalIndo(p.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const isDense = pesertaList.length >= 5;
+      const isVeryDense = pesertaList.length >= 9;
 
       return (
-        <div className="f4-sheet f4-sheet-st print-f4-st font-surat-tugas text-[10pt] leading-[1.45] text-black">
-          <KopSuratResmiST />
+        <div
+          className={`f4-sheet f4-sheet-st print-f4-st font-surat-tugas text-black ${
+            isVeryDense
+              ? 'text-[8.8pt] leading-[1.3]'
+              : isDense
+                ? 'text-[9.3pt] leading-[1.35]'
+                : 'text-[9.8pt] leading-[1.42]'
+          }`}
+        >
+          <KopSuratResmiST compact={isDense} />
 
-          <div className="text-center mb-5">
+          <div className={`text-center ${isDense ? 'mb-3.5' : 'mb-5'}`}>
             <h1 className="text-[11.5pt] font-bold tracking-[0.04em] uppercase">SURAT TUGAS</h1>
             <p className="text-[10pt] mt-0.5">NOMOR : {p.nomorSt || '-'}</p>
           </div>
 
           {/* MENIMBANG & DASAR */}
-          <table className="w-full table-fixed border-collapse text-[9.8pt] leading-[1.48] mb-3">
+          <table className={`w-full table-fixed border-collapse ${isDense ? 'mb-2' : 'mb-3'}`}>
             <colgroup>
-              <col style={{ width: '88px' }} />
-              <col style={{ width: '16px' }} />
+              <col style={{ width: '84px' }} />
+              <col style={{ width: '14px' }} />
               <col />
             </colgroup>
             <tbody>
               <tr>
-                <td className="align-top py-1">Menimbang</td>
-                <td className="align-top py-1 text-center">:</td>
-                <td className="align-top py-1">
+                <td className="align-top py-0.5">Menimbang</td>
+                <td className="align-top py-0.5 text-center">:</td>
+                <td className="align-top py-0.5">
                   <table className="w-full table-fixed border-collapse">
                     <colgroup>
-                      <col style={{ width: '22px' }} />
+                      <col style={{ width: '20px' }} />
                       <col />
                     </colgroup>
                     <tbody>
                       <tr>
-                        <td className="align-top pb-1.5">1.</td>
-                        <td className="align-top pb-1.5 text-justify doc-wrap-text">{maksudBahwa}</td>
+                        <td className="align-top pb-1">1.</td>
+                        <td className="align-top pb-1 text-justify doc-wrap-text">{maksudBahwa}</td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-2">2.</td>
-                        <td className="align-top pb-2 text-justify doc-wrap-text">
+                        <td className="align-top pb-1.5">2.</td>
+                        <td className="align-top pb-1.5 text-justify doc-wrap-text">
                           Bahwa sehubungan dengan hal tersebut diatas angka 1 perlu ditetapkan Surat
                           Tugas {ttd.jabatanTtd} Komisi Pemilihan Umum Kabupaten Sukabumi
                         </td>
@@ -189,45 +203,45 @@ export default function PrintDocumentsModal({
               </tr>
 
               <tr>
-                <td className="align-top pt-2">Dasar</td>
-                <td className="align-top pt-2 text-center">:</td>
-                <td className="align-top pt-2">
+                <td className="align-top pt-1.5">Dasar</td>
+                <td className="align-top pt-1.5 text-center">:</td>
+                <td className="align-top pt-1.5">
                   <table className="w-full table-fixed border-collapse">
                     <colgroup>
-                      <col style={{ width: '22px' }} />
+                      <col style={{ width: '20px' }} />
                       <col />
                     </colgroup>
                     <tbody>
                       <tr>
-                        <td className="align-top pb-1">1.</td>
-                        <td className="align-top pb-1 text-justify doc-wrap-text">
+                        <td className="align-top pb-0.5">1.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Undang-undang Nomor 1 Tahun 2004 tentang Perbendaharaan Negara;
                         </td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-1">2.</td>
-                        <td className="align-top pb-1 text-justify doc-wrap-text">
+                        <td className="align-top pb-0.5">2.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Peraturan Menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
                           Dalam Negeri Bagi Pejabat Negara, Pegawai Negeri dan Pegawai Tidak Tetap;
                         </td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-1">3.</td>
-                        <td className="align-top pb-1 text-justify doc-wrap-text">
+                        <td className="align-top pb-0.5">3.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Peraturan Dirjen Perbendaharaan Nomor 22 Tahun 2013 tentang Ketentuan lebih
                           Lanjut Pelaksanaan Perjalanan Dinas;
                         </td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-1">4.</td>
-                        <td className="align-top pb-1 text-justify doc-wrap-text">
+                        <td className="align-top pb-0.5">4.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Peraturan Pemerintah Nomor 60 Tahun 2008 tentang Sistem Pengendalian Intern
                           Pemerintah;
                         </td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-1">5.</td>
-                        <td className="align-top pb-1 text-justify doc-wrap-text">
+                        <td className="align-top pb-0.5">5.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Peraturan KPU Nomor 14 Tahun 2020 tentang Tugas, Fungsi, Susunan Organisasi
                           dan Tata Kerja Sekretariat Jenderal KPU, KPU Provinsi dan Sekretariat KPU
                           Kabupaten/Kota;
@@ -241,25 +255,31 @@ export default function PrintDocumentsModal({
           </table>
 
           {/* MEMBERI TUGAS */}
-          <div className="text-center font-bold text-[10.5pt] my-4">Memberi Tugas</div>
+          <div className={`text-center font-bold text-[10.5pt] ${isDense ? 'my-2.5' : 'my-3.5'}`}>
+            Memberi Tugas
+          </div>
 
           {/* KEPADA & UNTUK */}
-          <table className="w-full table-fixed border-collapse text-[9.8pt] leading-[1.48] mb-8">
+          <table className={`w-full table-fixed border-collapse ${isDense ? 'mb-4' : 'mb-6'}`}>
             <colgroup>
-              <col style={{ width: '88px' }} />
-              <col style={{ width: '16px' }} />
+              <col style={{ width: '84px' }} />
+              <col style={{ width: '14px' }} />
               <col />
             </colgroup>
             <tbody>
               <tr>
-                <td className="align-top pb-4">Kepada</td>
-                <td className="align-top pb-4 text-center">:</td>
-                <td className="align-top pb-4">
-                  <table className="w-full table-fixed border-collapse">
+                <td className={`align-top ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>Kepada</td>
+                <td className={`align-top text-center ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>:</td>
+                <td className={`align-top ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>
+                  <table
+                    className={`w-full table-fixed border-collapse ${
+                      isDense ? 'text-[8.8pt] leading-[1.28]' : 'text-[9.4pt] leading-[1.35]'
+                    }`}
+                  >
                     <colgroup>
-                      <col style={{ width: '22px' }} />
-                      <col style={{ width: '40%' }} />
-                      <col style={{ width: '32%' }} />
+                      <col style={{ width: '18px' }} />
+                      <col style={{ width: '34%' }} />
+                      <col style={{ width: '30%' }} />
                       <col />
                     </colgroup>
                     <tbody>
@@ -267,14 +287,14 @@ export default function PrintDocumentsModal({
                         const u = cariUserDiList(nama, pegawai);
                         return (
                           <tr key={idx}>
-                            <td className="align-top py-0.5">{idx + 1}</td>
-                            <td className="align-top py-0.5 pr-2 doc-wrap-text">
+                            <td className="align-top py-[1.5px]">{idx + 1}</td>
+                            <td className="align-top py-[1.5px] pr-1.5 doc-wrap-text">
                               {u?.namaLengkap || nama}
                             </td>
-                            <td className="align-top py-0.5 pr-2 doc-wrap-text">
+                            <td className="align-top py-[1.5px] pr-1.5 doc-wrap-text">
                               / {u?.golongan || '-'}
                             </td>
-                            <td className="align-top py-0.5 doc-wrap-text">
+                            <td className="align-top py-[1.5px] doc-wrap-text">
                               / {u?.jabatan || '-'}
                             </td>
                           </tr>
@@ -286,32 +306,32 @@ export default function PrintDocumentsModal({
               </tr>
 
               <tr>
-                <td className="align-top pt-1">Untuk</td>
-                <td className="align-top pt-1 text-center">:</td>
-                <td className="align-top pt-1 text-justify doc-wrap-text">{maksudUntuk}</td>
+                <td className="align-top pt-0.5">Untuk</td>
+                <td className="align-top pt-0.5 text-center">:</td>
+                <td className="align-top pt-0.5 text-justify doc-wrap-text">{maksudUntuk}</td>
               </tr>
             </tbody>
           </table>
 
-          {/* BLOK PENETAPAN & TANDA TANGAN */}
-          <div className="flex justify-end mt-6 print-avoid-break">
-            <div className="w-[285px] text-[9.8pt] leading-[1.4]">
-              <table className="w-full table-fixed border-collapse mb-3">
+          {/* BLOK PENETAPAN & TANDA TANGAN (Dijaga selalu di 1 lembar & tanggal 1 baris) */}
+          <div className={`flex justify-end ${isDense ? 'mt-3' : 'mt-5'} print-avoid-break`}>
+            <div className="w-[330px] text-[9.5pt] leading-[1.36]">
+              <table className="w-full table-fixed border-collapse mb-2.5">
                 <colgroup>
-                  <col style={{ width: '104px' }} />
-                  <col style={{ width: '14px' }} />
+                  <col style={{ width: '98px' }} />
+                  <col style={{ width: '12px' }} />
                   <col />
                 </colgroup>
                 <tbody>
                   <tr>
                     <td className="py-0.5 align-top">Ditetapkan di</td>
                     <td className="py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top">Cisaat, Sukabumi</td>
+                    <td className="py-0.5 align-top whitespace-nowrap">Cisaat, Sukabumi</td>
                   </tr>
                   <tr>
                     <td className="py-0.5 align-top">Pada Tanggal</td>
                     <td className="py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top">{tglPenetapan}</td>
+                    <td className="py-0.5 align-top whitespace-nowrap">{tglPenetapan}</td>
                   </tr>
                 </tbody>
               </table>
@@ -320,9 +340,9 @@ export default function PrintDocumentsModal({
                 <div className="font-bold uppercase">KOMISI PEMILIHAN UMUM</div>
                 <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
                 <div className="mt-0.5">{ttd.jabatanTtd}</div>
-                <div className="h-[68px]" />
+                <div className={isDense ? 'h-[50px]' : 'h-[62px]'} />
                 <div className="font-bold underline">{ttd.namaTtd}</div>
-                <div className="text-[9.5pt] mt-0.5">{ttd.barisNip || '-'}</div>
+                <div className="text-[9.2pt] mt-0.5">{ttd.barisNip || '-'}</div>
               </div>
             </div>
           </div>
@@ -643,10 +663,10 @@ export default function PrintDocumentsModal({
 
                   {/* Blok Tanda Tangan PPK (Kanan Bawah) */}
                   <div className="flex justify-end mt-4 print-avoid-break">
-                    <div className="w-[295px] text-[9.2pt] leading-[1.35]">
+                    <div className="w-[325px] text-[9.2pt] leading-[1.35]">
                       <table className="w-full table-fixed border-collapse mb-3">
                         <colgroup>
-                          <col style={{ width: '100px' }} />
+                          <col style={{ width: '98px' }} />
                           <col style={{ width: '12px' }} />
                           <col />
                         </colgroup>
@@ -654,12 +674,12 @@ export default function PrintDocumentsModal({
                           <tr>
                             <td className="py-0.5">Dikeluarkan di</td>
                             <td className="py-0.5">:</td>
-                            <td className="py-0.5 font-bold">S u k a b u m i</td>
+                            <td className="py-0.5 font-bold whitespace-nowrap">S u k a b u m i</td>
                           </tr>
                           <tr>
                             <td className="py-0.5">Tanggal</td>
                             <td className="py-0.5">:</td>
-                            <td className="py-0.5">{tglBerangkatIndo}</td>
+                            <td className="py-0.5 whitespace-nowrap">{tglBerangkatIndo}</td>
                           </tr>
                         </tbody>
                       </table>

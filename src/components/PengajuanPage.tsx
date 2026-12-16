@@ -28,6 +28,7 @@ import {
   parseDaftarPeserta,
   sortPesertaByHierarki,
 } from '@/lib/perdana';
+import { uploadDocumentSafe } from '@/lib/upload';
 import type { PegawaiItem, PengajuanItem, RoleName, ScheduleConflict } from '@/lib/types';
 
 interface Props {
@@ -153,30 +154,7 @@ export default function PengajuanPage({
   }
 
   async function uploadFileToServer(file: File, category: string): Promise<{ id: number; fileName: string } | null> {
-    if (file.size > 5 * 1024 * 1024) {
-      throw new Error('Ukuran file maksimal 5 MB.');
-    }
-    const base64Data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Gagal membaca berkas.'));
-      reader.readAsDataURL(file);
-    });
-    const res = await fetch('/api/documents', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fileName: file.name,
-        mimeType: file.type || 'application/pdf',
-        base64Data,
-        category,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      throw new Error(json.message || 'Gagal mengunggah dokumen.');
-    }
-    return { id: json.data.id, fileName: json.data.fileName };
+    return uploadDocumentSafe(file, category);
   }
 
   async function executeSavePengajuan() {

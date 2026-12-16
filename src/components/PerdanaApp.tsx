@@ -171,7 +171,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const activeNavTitle = NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dasbor';
 
   return (
-    <div className="h-screen w-full flex overflow-hidden bg-slate-50 text-slate-900">
+    <div className="app-shell-root h-screen w-full flex overflow-hidden bg-slate-50 text-slate-900">
       {toastContainer}
 
       {/* Mobile Sidebar Backdrop */}
@@ -256,7 +256,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+      <main className="no-print flex-1 flex flex-col h-full overflow-hidden min-w-0">
         <header className="no-print h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 md:px-8 shrink-0">
           <div className="flex items-center gap-3">
             <button

@@ -242,16 +242,25 @@ h4 {
     display: none !important;
   }
   html,
-  body {
+  body,
+  .app-shell-root {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
   }
   .print-root {
     position: static !important;
     inset: auto !important;
     overflow: visible !important;
+    height: auto !important;
     max-height: none !important;
     max-width: none !important;
     box-shadow: none !important;
