@@ -11,13 +11,20 @@ import {
   FileText,
   Loader2,
   MapPin,
+  MessageCircle,
   Plus,
   Printer,
+  QrCode,
   Search,
   Upload,
   Users,
   XCircle,
 } from 'lucide-react';
+import {
+  buildWaStApprovedMessage,
+  buildWhatsAppUrl,
+  getVerificationUrl,
+} from '@/lib/notifications';
 import {
   cariUserDiList,
   checkScheduleConflicts,
@@ -108,8 +115,20 @@ export default function PengajuanPage({
 
   const liveConflicts: ScheduleConflict[] = useMemo(() => {
     if (!tglBerangkat || !tglKembali || selectedPeserta.length === 0) return [];
-    return checkScheduleConflicts(selectedPeserta, tglBerangkat, tglKembali, pengajuan);
-  }, [selectedPeserta, tglBerangkat, tglKembali, pengajuan]);
+    return checkScheduleConflicts(selectedPeserta, tglBerangkat, tglKembali, pengajuan, undefined, pegawai);
+  }, [selectedPeserta, tglBerangkat, tglKembali, pengajuan, pegawai]);
+
+  // Peta proaktif seluruh pegawai yang sedang dinas di rentang tanggal terpilih (tampil sebelum dicentang)
+  const busyEmployeeMap = useMemo(() => {
+    const map = new Map<string, ScheduleConflict>();
+    if (!tglBerangkat || !tglKembali) return map;
+    const allNames = filteredPegawaiChecklist.map((p) => p.namaLengkap);
+    const conflicts = checkScheduleConflicts(allNames, tglBerangkat, tglKembali, pengajuan, undefined, pegawai);
+    for (const c of conflicts) {
+      if (!map.has(c.nama)) map.set(c.nama, c);
+    }
+    return map;
+  }, [filteredPegawaiChecklist, tglBerangkat, tglKembali, pengajuan, pegawai]);
 
   const conflictNamesSet = useMemo(() => new Set(liveConflicts.map((c) => c.nama)), [liveConflicts]);
 
@@ -157,7 +176,7 @@ export default function PengajuanPage({
     return uploadDocumentSafe(file, category);
   }
 
-  async function executeSavePengajuan() {
+  async function executeSavePengajuan(allowOverlap = false) {
     setSubmitting(true);
     try {
       let undanganDocId: number | null = null;
@@ -187,6 +206,7 @@ export default function PengajuanPage({
           peserta: selectedPeserta,
           undanganDocId,
           undanganFileName,
+          allowOverlap,
         }),
       });
       const json = await res.json();
@@ -467,16 +487,19 @@ export default function PengajuanPage({
             <div className="border border-slate-200 rounded-xl max-h-60 overflow-y-auto bg-slate-50/40 divide-y divide-slate-100 p-1">
               {filteredPegawaiChecklist.map((p) => {
                 const checked = selectedPeserta.includes(p.namaLengkap);
+                const busyConflict = busyEmployeeMap.get(p.namaLengkap);
                 const hasConflict = checked && conflictNamesSet.has(p.namaLengkap);
                 return (
                   <label
                     key={p.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-colors ${
                       hasConflict
-                        ? 'bg-amber-50/90'
-                        : checked
-                          ? 'bg-red-50/80'
-                          : 'hover:bg-white'
+                        ? 'bg-red-50/90'
+                        : busyConflict
+                          ? 'bg-amber-50/50 hover:bg-amber-50'
+                          : checked
+                            ? 'bg-red-50/80'
+                            : 'hover:bg-white'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -493,11 +516,18 @@ export default function PengajuanPage({
                         </p>
                       </div>
                     </div>
-                    {hasConflict && (
-                      <span className="text-xs font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md shrink-0">
-                        Bentrok
+                    {hasConflict ? (
+                      <span className="text-xs font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-md shrink-0">
+                        Bentrok ({busyConflict?.kodePengajuan})
                       </span>
-                    )}
+                    ) : busyConflict ? (
+                      <span
+                        className="text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md shrink-0"
+                        title={`Sedang bertugas: ${busyConflict.judul} (${busyConflict.tglBerangkat} s.d. ${busyConflict.tglKembali})`}
+                      >
+                        Sedang Dinas
+                      </span>
+                    ) : null}
                   </label>
                 );
               })}
@@ -536,16 +566,23 @@ export default function PengajuanPage({
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Terdeteksi Bentrok Jadwal Pegawai</h3>
-                  <p className="text-xs text-amber-800 mt-0.5">
-                    Peserta terpilih memiliki penugasan lain pada rentang tanggal yang sama.
+                  <h3 className="text-base font-bold text-slate-900">
+                    Bentrok Jadwal Pegawai (Anti Double-Trip)
+                  </h3>
+                  <p className="text-xs text-amber-900 mt-0.5">
+                    Sesuai ketentuan audit BPK &amp; SPIP, pegawai tidak dapat ditugaskan ganda pada tanggal yang sama.
                   </p>
                 </div>
               </div>
               <div className="p-5 max-h-72 overflow-y-auto space-y-2.5">
                 {liveConflicts.map((c, idx) => (
                   <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                    <div className="font-bold text-slate-900">{c.nama}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">{c.nama}</span>
+                      <span className="font-mono text-[11px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded">
+                        {c.nomorSt || c.kodePengajuan}
+                      </span>
+                    </div>
                     <div className="text-slate-600 mt-0.5">
                       {c.judul} — {c.tujuan}
                     </div>
@@ -559,18 +596,20 @@ export default function PengajuanPage({
                 <button
                   type="button"
                   onClick={() => setConflictModalOpen(false)}
-                  className="flex-1 py-2.5 px-4 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="flex-1 py-2.5 px-4 bg-[#811317] hover:bg-[#681014] rounded-xl text-xs font-semibold text-white shadow-sm"
                 >
-                  Periksa / Ubah Jadwal
+                  Ubah Tanggal / Keluarkan Peserta Bentrok
                 </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={executeSavePengajuan}
-                  className="flex-1 py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold shadow-sm"
-                >
-                  {submitting ? 'Menyimpan...' : 'Tetap Lanjutkan Pengajuan'}
-                </button>
+                {userRole === 'Admin' && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => executeSavePengajuan(true)}
+                    className="sm:w-auto py-2.5 px-4 bg-white border border-amber-300 hover:bg-amber-50 text-amber-800 rounded-xl text-xs font-semibold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Override Admin'}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -729,8 +768,8 @@ export default function PengajuanPage({
           )}
 
           {activeDetail.status === 'Disetujui' && (
-            <div className="pt-5 border-t border-slate-100">
-              <p className="text-xs font-bold text-slate-500 mb-3">Dokumen Resmi Perjalanan Dinas (Siap Cetak / PDF):</p>
+            <div className="pt-5 border-t border-slate-100 space-y-3">
+              <p className="text-xs font-bold text-slate-500">Dokumen Resmi &amp; Notifikasi:</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -748,6 +787,35 @@ export default function PengajuanPage({
                   <Printer className="w-4 h-4" />
                   <span>Cetak / Unduh SPPD ({pesertaSorted.length} Peserta)</span>
                 </button>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                <a
+                  href={buildWhatsAppUrl(
+                    buildWaStApprovedMessage(
+                      activeDetail,
+                      pesertaSorted,
+                      typeof window !== 'undefined' ? window.location.origin : undefined
+                    )
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Kirim Notifikasi via WhatsApp</span>
+                </a>
+                <a
+                  href={getVerificationUrl(
+                    activeDetail.kodePengajuan,
+                    typeof window !== 'undefined' ? window.location.origin : undefined
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                >
+                  <QrCode className="w-4 h-4" />
+                  <span>Buka Tautan Verifikasi QR</span>
+                </a>
               </div>
             </div>
           )}
@@ -874,6 +942,21 @@ export default function PengajuanPage({
                       >
                         <Printer className="w-3.5 h-3.5" /> SPPD
                       </button>
+                      <a
+                        href={buildWhatsAppUrl(
+                          buildWaStApprovedMessage(
+                            p,
+                            sortPesertaByHierarki(parseDaftarPeserta(p.peserta, pegawai), pegawai),
+                            typeof window !== 'undefined' ? window.location.origin : undefined
+                          )
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5"
+                        title="Kirim info ST via WhatsApp"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> WA
+                      </a>
                     </>
                   )}
                   <button

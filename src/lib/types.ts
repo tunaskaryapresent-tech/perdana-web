@@ -135,6 +135,7 @@ export interface AuditLogItem {
 export interface ScheduleConflict {
   nama: string;
   kodePengajuan: string;
+  nomorSt?: string;
   judul: string;
   tujuan: string;
   tglBerangkat: string;

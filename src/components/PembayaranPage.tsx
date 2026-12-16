@@ -6,6 +6,7 @@ import {
   Eye,
   Link2,
   Loader2,
+  MessageCircle,
   Printer,
   Receipt,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { buildWaPaymentApprovedMessage, buildWhatsAppUrl } from '@/lib/notifications';
 import {
   MAK_LIST,
   SUMBER_DANA_LIST,
@@ -517,6 +519,20 @@ export default function PembayaranPage({
                         >
                           <Printer className="w-3.5 h-3.5" /> Kuitansi
                         </button>
+                        <a
+                          href={buildWhatsAppUrl(
+                            buildWaPaymentApprovedMessage(
+                              item,
+                              typeof window !== 'undefined' ? window.location.origin : undefined
+                            )
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1.5"
+                          title="Kirim info pembayaran via WhatsApp"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" /> WA
+                        </a>
                       </>
                     )}
                   </div>

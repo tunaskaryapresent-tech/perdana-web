@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { sendPerdanaNotificationEmail } from '@/lib/mailer';
+import { cariUserDiList, formatRupiah, parseDaftarPeserta } from '@/lib/perdana';
 import type { PesertaBiayaItem } from '@/lib/types';
 
 export async function POST(req: NextRequest) {
@@ -39,6 +41,48 @@ export async function POST(req: NextRequest) {
 
       // Catatan: Pagu DIPA di SIMKAS TIDAK dikurangi otomatis oleh PERDANA.
       // Realisasi di SIMKAS hanya bertambah saat kuitansi dicatat langsung di aplikasi SIMKAS.
+
+      // Kirim notifikasi email otomatis ke peserta (non-blocking) saat pembayaran disetujui
+      if (statusBaru === 'Disetujui') {
+        try {
+          const trip = await prisma.pengajuan.findUnique({
+            where: { kodePengajuan: existing.kodePengajuan },
+          });
+          if (trip) {
+            const allUsers = await prisma.user.findMany({
+              where: { statusData: { not: 'DELETED' } },
+              select: { namaBelakang: true, namaLengkap: true, email: true },
+            });
+            const pesertaNames = parseDaftarPeserta(trip.peserta, allUsers);
+            const emails: string[] = [];
+            for (const nama of pesertaNames) {
+              const matched = cariUserDiList(nama, allUsers);
+              if (matched?.email) emails.push(matched.email);
+            }
+            if (emails.length > 0) {
+              await sendPerdanaNotificationEmail({
+                to: emails,
+                badge: 'Pembayaran Disetujui',
+                badgeColor: '#059669',
+                title: `Pembayaran Disetujui: ${trip.judul}`,
+                subject: `[PERDANA] Pembayaran Disetujui — ${existing.kodePembayaran}`,
+                rows: [
+                  ['Kode Pembayaran', existing.kodePembayaran],
+                  ['Nomor ST', trip.nomorSt || existing.kodePengajuan],
+                  ['MAK / Sumber Dana', `${existing.akunBelanja} (${existing.sumberDana})`],
+                  ['Total Pembayaran', formatRupiah(existing.totalKeseluruhan)],
+                  ['Disetujui Oleh', session.namaLengkap],
+                ],
+                actionUrl: 'https://perdana-web.vercel.app/',
+                actionLabel: 'Buka Aplikasi PERDANA',
+                footerNote: 'Dokumen RPD dan Kuitansi resmi kini sudah dapat dicetak melalui menu Pembayaran.',
+              });
+            }
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
 
       await appendAuditLog(
         session.kodeUser,

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import {
+  AlertTriangle,
   BarChart3,
   CalendarCheck,
   CalendarDays,
@@ -11,22 +12,35 @@ import {
   FilePlus2,
   Files,
   MapPin,
+  MessageCircle,
   PieChart,
   PlaneTakeoff,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { formatRupiah } from '@/lib/perdana';
-import type { DashboardStats, MenuId } from '@/lib/types';
+import { buildWaReportReminderMessage, buildWhatsAppUrl } from '@/lib/notifications';
+import { formatRupiah, formatTanggalSingkat, parseDaftarPeserta } from '@/lib/perdana';
+import type { DashboardStats, LaporanItem, MenuId, PegawaiItem, PengajuanItem } from '@/lib/types';
 
 interface Props {
   userName: string;
   stats: DashboardStats;
+  pengajuan?: PengajuanItem[];
+  laporan?: LaporanItem[];
+  pegawai?: PegawaiItem[];
   onNavigate: (page: MenuId) => void;
   onCreatePengajuan: () => void;
 }
 
-export default function DashboardPage({ userName, stats, onNavigate, onCreatePengajuan }: Props) {
+export default function DashboardPage({
+  userName,
+  stats,
+  pengajuan = [],
+  laporan = [],
+  pegawai = [],
+  onNavigate,
+  onCreatePengajuan,
+}: Props) {
   const barRef = useRef<HTMLCanvasElement | null>(null);
   const donutRef = useRef<HTMLCanvasElement | null>(null);
   const transportRef = useRef<HTMLCanvasElement | null>(null);
@@ -194,6 +208,25 @@ export default function DashboardPage({ userName, stats, onNavigate, onCreatePen
     };
   }, [stats]);
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const completedReportCodes = new Set<string>();
+  for (const l of laporan) {
+    if (l.status.includes('Selesai')) {
+      l.pengajuanIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((c) => completedReportCodes.add(c));
+    }
+  }
+  const overdueReports = pengajuan.filter(
+    (p) =>
+      p.status === 'Disetujui' &&
+      p.tglKembali &&
+      p.tglKembali.slice(0, 10) < todayIso &&
+      !completedReportCodes.has(p.kodePengajuan)
+  );
+
   return (
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -211,6 +244,67 @@ export default function DashboardPage({ userName, stats, onNavigate, onCreatePen
           <FilePlus2 className="w-4 h-4" /> Buat Pengajuan
         </button>
       </div>
+
+      {/* Pengingat Laporan Perjalanan Dinas Belum Diunggah */}
+      {overdueReports.length > 0 && (
+        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-amber-950">
+                  Pengingat: {overdueReports.length} Perjalanan Selesai Belum Mengunggah Laporan TTD Basah
+                </h3>
+                <p className="text-xs text-amber-800">
+                  Segera lengkapi laporan agar proses pembayaran &amp; arsip SPJ tidak tertunda.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('laporan')}
+              className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0"
+            >
+              Buka Menu Laporan
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {overdueReports.slice(0, 4).map((trip) => {
+              const pesertaNames = parseDaftarPeserta(trip.peserta, pegawai);
+              return (
+                <div
+                  key={trip.id}
+                  className="bg-white rounded-xl border border-amber-200/80 p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">{trip.judul}</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {trip.nomorSt || trip.kodePengajuan} • Selesai {formatTanggalSingkat(trip.tglKembali)}
+                    </p>
+                  </div>
+                  <a
+                    href={buildWhatsAppUrl(
+                      buildWaReportReminderMessage(
+                        trip,
+                        pesertaNames,
+                        typeof window !== 'undefined' ? window.location.origin : undefined
+                      )
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                    title="Kirim pengingat laporan via WhatsApp"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> Ingatkan WA
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 4 Executive KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">

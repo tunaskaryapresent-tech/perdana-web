@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { sendPerdanaNotificationEmail } from '@/lib/mailer';
+import { getVerificationUrl } from '@/lib/notifications';
 import {
   cariUserDiList,
   checkScheduleConflicts,
+  formatTanggalIndo,
   isKomisionerUser,
   parseDaftarPeserta,
   sortPesertaByHierarki,
@@ -62,6 +65,48 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const allUsersForApprove = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
+      const mappedUsersApprove = allUsersForApprove.map((u) => ({
+        namaBelakang: u.namaBelakang,
+        namaLengkap: u.namaLengkap,
+        email: u.email,
+      }));
+
+      // Proteksi Anti Double-Trip saat Persetujuan ST (cegah 2 ST disetujui di tanggal bentrok)
+      if (statusBaru === 'Disetujui') {
+        const otherApprovedRaw = await prisma.pengajuan.findMany({
+          where: {
+            status: 'Disetujui',
+            id: { not: existing.id },
+          },
+        });
+        const otherApproved: PengajuanItem[] = otherApprovedRaw.map((p) => ({
+          ...p,
+          approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+          createdAt: p.createdAt.toISOString(),
+        }));
+        const pesertaListApprove = parseDaftarPeserta(existing.peserta, mappedUsersApprove);
+        const conflicts = checkScheduleConflicts(
+          pesertaListApprove,
+          existing.tglBerangkat,
+          existing.tglKembali,
+          otherApproved,
+          existing.kodePengajuan,
+          mappedUsersApprove
+        );
+        if (conflicts.length > 0 && !body.allowOverlap) {
+          const sample = conflicts[0];
+          return NextResponse.json(
+            {
+              ok: false,
+              conflicts,
+              message: `Tidak dapat menyetujui ST: ${sample.nama} sudah memiliki ST disetujui (${sample.nomorSt || sample.kodePengajuan}) pada ${sample.tglBerangkat} s.d. ${sample.tglKembali}.`,
+            },
+            { status: 409 }
+          );
+        }
+      }
+
       let nomorSt = existing.nomorSt;
       let nomorSppd = existing.nomorSppd;
 
@@ -90,6 +135,44 @@ export async function POST(req: NextRequest) {
           approvedAt: new Date(),
         },
       });
+
+      // Kirim notifikasi email otomatis ke peserta (non-blocking) saat ST disetujui
+      if (statusBaru === 'Disetujui') {
+        try {
+          const pesertaListNotif = parseDaftarPeserta(existing.peserta, mappedUsersApprove);
+          const emails: string[] = [];
+          for (const nama of pesertaListNotif) {
+            const matched = cariUserDiList(nama, mappedUsersApprove);
+            if (matched?.email) emails.push(matched.email);
+          }
+          if (emails.length > 0) {
+            const tanggalLabel =
+              existing.tglBerangkat === existing.tglKembali
+                ? formatTanggalIndo(existing.tglBerangkat)
+                : `${formatTanggalIndo(existing.tglBerangkat)} s.d. ${formatTanggalIndo(existing.tglKembali)}`;
+            await sendPerdanaNotificationEmail({
+              to: emails,
+              badge: 'ST Disetujui',
+              badgeColor: '#059669',
+              title: `Surat Tugas Terbit: ${existing.judul}`,
+              subject: `[PERDANA] Surat Tugas Disetujui — ${nomorSt || existing.kodePengajuan}`,
+              rows: [
+                ['Nomor ST', nomorSt || '-'],
+                ['Kode Pengajuan', existing.kodePengajuan],
+                ['Tujuan', existing.tujuan],
+                ['Tanggal', tanggalLabel],
+                ['Kategori', existing.kategori],
+                ['Peserta', pesertaListNotif.join(', ')],
+              ],
+              actionUrl: getVerificationUrl(existing.kodePengajuan),
+              actionLabel: 'Lihat Halaman Verifikasi Dokumen',
+              footerNote: 'Dokumen ST & SPPD resmi sudah siap dicetak melalui aplikasi PERDANA.',
+            });
+          }
+        } catch {
+          // Non-blocking: kegagalan email tidak membatalkan persetujuan ST
+        }
+      }
 
       await appendAuditLog(
         session.kodeUser,
@@ -176,6 +259,36 @@ export async function POST(req: NextRequest) {
     }
 
     const sortedPeserta = sortPesertaByHierarki(rawPeserta, mappedUsers);
+
+    // Validasi Anti Double-Trip (server-side guard untuk mencegah temuan BPK/SPIP)
+    const existingTripsRaw = await prisma.pengajuan.findMany({
+      where: { status: { not: 'Ditolak' } },
+    });
+    const existingTrips: PengajuanItem[] = existingTripsRaw.map((p) => ({
+      ...p,
+      approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+      createdAt: p.createdAt.toISOString(),
+    }));
+    const conflicts = checkScheduleConflicts(
+      sortedPeserta,
+      tglBerangkat,
+      tglKembali,
+      existingTrips,
+      undefined,
+      mappedUsers
+    );
+    const allowAdminOverride = Boolean(body.allowOverlap) && session.role === 'Admin';
+    if (conflicts.length > 0 && !allowAdminOverride) {
+      const sample = conflicts[0];
+      return NextResponse.json(
+        {
+          ok: false,
+          conflicts,
+          message: `Bentrok jadwal terdeteksi (Anti Double-Trip): ${sample.nama} sudah terjadwal pada ${sample.nomorSt || sample.kodePengajuan} (${sample.tujuan}, ${sample.tglBerangkat} s.d. ${sample.tglKembali}). Ubah tanggal atau keluarkan peserta yang bentrok.`,
+        },
+        { status: 409 }
+      );
+    }
 
     const kodePengajuan = await generateNextCode('pengajuan', 'PJN');
     const statusAwal = kategori === 'Sekretariat' ? 'Menunggu Sekretaris' : 'Menunggu Admin';

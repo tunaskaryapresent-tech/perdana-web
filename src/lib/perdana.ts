@@ -459,34 +459,49 @@ export function resolveSignatory(
   };
 }
 
+function normalizeNamaCompare(nama: string): string {
+  return String(nama || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function checkScheduleConflicts(
   pesertaList: string[],
   tglBerangkat: string,
   tglKembali: string,
   existingPengajuan: PengajuanItem[],
-  excludeKode?: string
+  excludeKode?: string,
+  dbUsers: Partial<PegawaiItem>[] = []
 ): ScheduleConflict[] {
   if (!pesertaList.length || !tglBerangkat || !tglKembali) return [];
-  const startReq = new Date(tglBerangkat).getTime();
-  const endReq = new Date(tglKembali).getTime();
+  const startReq = new Date(tglBerangkat.slice(0, 10)).getTime();
+  const endReq = new Date(tglKembali.slice(0, 10)).getTime();
   if (Number.isNaN(startReq) || Number.isNaN(endReq)) return [];
+
+  const canonicalKey = (rawName: string) => {
+    const matched = dbUsers.length > 0 ? cariUserDiList(rawName, dbUsers) : null;
+    if (matched?.namaLengkap) return normalizeNamaCompare(matched.namaLengkap);
+    return normalizeNamaCompare(rawName);
+  };
 
   const conflicts: ScheduleConflict[] = [];
   for (const p of existingPengajuan) {
     if (p.kodePengajuan === excludeKode || p.status === 'Ditolak') continue;
-    const pStart = new Date(p.tglBerangkat).getTime();
-    const pEnd = new Date(p.tglKembali).getTime();
+    const pStart = new Date(p.tglBerangkat.slice(0, 10)).getTime();
+    const pEnd = new Date(p.tglKembali.slice(0, 10)).getTime();
     if (Number.isNaN(pStart) || Number.isNaN(pEnd)) continue;
 
     if (startReq <= pEnd && endReq >= pStart) {
-      const pPeserta = parseDaftarPeserta(p.peserta).map((n) => n.trim().toLowerCase());
+      const pPesertaKeys = parseDaftarPeserta(p.peserta, dbUsers).map((n) => canonicalKey(n));
       for (const nama of pesertaList) {
-        const cleanNama = String(nama).trim().toLowerCase();
-        const matched = pPeserta.some((existing) => existing.includes(cleanNama) || cleanNama.includes(existing));
+        const reqKey = canonicalKey(nama);
+        const matched = pPesertaKeys.some((existingKey) => existingKey === reqKey);
         if (matched) {
           conflicts.push({
             nama,
             kodePengajuan: p.kodePengajuan,
+            nomorSt: p.nomorSt || undefined,
             judul: p.judul,
             tujuan: p.tujuan,
             tglBerangkat: p.tglBerangkat,

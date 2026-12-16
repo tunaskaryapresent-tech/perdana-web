@@ -301,6 +301,9 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 <DashboardPage
                   userName={session.nama}
                   stats={appData.stats}
+                  pengajuan={appData.pengajuan}
+                  laporan={appData.laporan}
+                  pegawai={appData.pegawai}
                   onNavigate={handleNavigate}
                   onCreatePengajuan={handleQuickCreatePengajuan}
                 />

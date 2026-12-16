@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
+import QrCodeBox from './QrCodeBox';
 import {
   cariUserDiList,
   formatRupiah,
@@ -482,8 +483,11 @@ export default function PrintDocumentsModal({
             </tbody>
           </table>
 
-          {/* BLOK PENETAPAN & TANDA TANGAN (Dijaga selalu di 1 lembar & tanggal 1 baris) */}
-          <div className={`flex justify-end ${isDense ? 'mt-2.5' : 'mt-4'} print-avoid-break print-keep-with-prev`}>
+          {/* BLOK QR VERIFIKASI (KIRI) + PENETAPAN & TANDA TANGAN (KANAN — terkunci 1 lembar) */}
+          <div className={`flex items-end justify-between gap-4 ${isDense ? 'mt-2.5' : 'mt-4'} print-avoid-break print-keep-with-prev`}>
+            <div className="pb-1">
+              <QrCodeBox kodePengajuan={p.kodePengajuan} size={isDense ? 58 : 64} />
+            </div>
             <div className="w-[330px] text-[9.4pt] leading-[1.34]">
               <table className="w-full table-fixed border-collapse mb-2">
                 <colgroup>
@@ -834,8 +838,11 @@ export default function PrintDocumentsModal({
                     </tbody>
                   </table>
 
-                  {/* Blok Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
-                  <div className="flex justify-end mt-2.5 print-avoid-break print-keep-with-prev">
+                  {/* Blok QR Verifikasi (Kiri) + Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
+                  <div className="flex items-end justify-between gap-4 mt-2.5 print-avoid-break print-keep-with-prev">
+                    <div className="pb-1">
+                      <QrCodeBox kodePengajuan={p.kodePengajuan} size={58} />
+                    </div>
                     <div className="w-[325px] text-[9pt] leading-[1.3]">
                       <table className="w-full table-fixed border-collapse mb-2">
                         <colgroup>
