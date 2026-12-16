@@ -68,23 +68,17 @@ jobs:
       - name: Publish Public GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0-android
-          name: PERDANA Android APK (v2.0)
+          tag_name: v2.1-android
+          name: PERDANA Android APK (v2.1)
           body: |
             ## PERDANA — KPU Kabupaten Sukabumi (Satker 657012) untuk Android
 
             Aplikasi Android resmi untuk mengakses **PERDANA** (`https://perdana-web.vercel.app/`).
 
-            ### Cara Install di HP Android
-            1. Unduh file **`PERDANA-KPU-Sukabumi.apk`** di bawah ini.
-            2. Buka file APK yang sudah diunduh di HP Anda.
-            3. Jika muncul peringatan keamanan, pilih **Setelan / Izinkan dari sumber ini**, lalu tekan **Install**.
-
-            ### Fitur Utama di APK
-            - Ikon resmi PERDANA Maroon-Gold & status bar marun khas KPU
-            - Mendukung upload berkas undangan PDF, foto kegiatan, bukti hotel/BBM, & scan TTD basah
-            - Mendukung ekspor **Rekap BPK Excel (.xlsx)** langsung ke folder **Download** HP
-            - Mendukung **Cetak / Simpan PDF** Surat Tugas (ST), SPPD, Laporan, RPD, & Kuitansi via Android Print Manager
-            - Selalu otomatis sinkron dengan pembaruan terbaru di server PERDANA
+            ### Pembaruan v2.1
+            - Logo aplikasi diperbarui ke ikon resmi **PERDANA** (pesawat putih marun)
+            - Mendukung **Notifikasi Native Android** untuk perjalanan dinas disetujui, usulan baru, laporan TTD, dan pembayaran
+            - Mendukung upload foto profil, undangan PDF, foto kegiatan, & scan TTD basah
+            - Mendukung ekspor **Rekap SPIP & BPK Excel (.xlsx)** serta cetak **ST, SPD, Laporan, RPD, Kuitansi, & Bundel SPJ**
           files: dist-apk/PERDANA-KPU-Sukabumi.apk
           make_latest: true

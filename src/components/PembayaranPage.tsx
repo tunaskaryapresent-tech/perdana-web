@@ -330,7 +330,7 @@ export default function PembayaranPage({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Link2 className="w-4 h-4 text-[#811317]" />
-              <span>Sisa Anggaran Perjalanan Dinas SIMKAS (TA {paguInfo.tahun})</span>
+              <span>Anggaran Perjadin SIMKAS ({paguInfo.tahun})</span>
             </div>
             <div className="flex items-center gap-2">
               {paguInfo.availableYears && paguInfo.availableYears.length > 1 && (
@@ -363,7 +363,7 @@ export default function PembayaranPage({
                     : 'bg-slate-100 text-slate-600 border-slate-200'
                 }`}
               >
-                {paguInfo.connected ? 'SIMKAS Live (Pantau Sisa)' : 'Belum Terhubung SIMKAS'}
+                {paguInfo.connected ? 'SIMKAS Live' : 'Offline'}
               </span>
             </div>
           </div>

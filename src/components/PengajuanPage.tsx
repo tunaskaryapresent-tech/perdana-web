@@ -504,7 +504,7 @@ export default function PengajuanPage({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Upload Undangan Kegiatan (PDF) <span className="text-slate-400 font-normal">(Opsional, maks. 5MB)</span>
+              Upload Undangan (PDF)
             </label>
             <label className="block border-2 border-dashed border-slate-200 rounded-xl p-5 text-center hover:bg-slate-50 transition-colors cursor-pointer">
               <input
@@ -515,7 +515,7 @@ export default function PengajuanPage({
               />
               <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
               <p className="text-xs text-slate-600 font-medium">
-                {undanganFile ? undanganFile.name : 'Klik untuk memilih berkas PDF undangan'}
+                {undanganFile ? undanganFile.name : 'Pilih berkas PDF'}
               </p>
             </label>
           </div>
@@ -778,7 +778,7 @@ export default function PengajuanPage({
 
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              Daftar Peserta ({pesertaSorted.length} Orang — Urut Hierarki Resmi KPU)
+              Daftar Peserta ({pesertaSorted.length})
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {pesertaSorted.map((nama, idx) => {
@@ -866,7 +866,6 @@ export default function PengajuanPage({
 
           {activeDetail.status === 'Disetujui' && (
             <div className="pt-5 border-t border-slate-100">
-              <p className="text-xs font-bold text-slate-500 mb-3">Dokumen Resmi Perjalanan Dinas (Siap Cetak / PDF):</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -874,7 +873,7 @@ export default function PengajuanPage({
                   className="bg-[#811317] hover:bg-[#681014] text-white py-3 px-4 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Cetak / Unduh Surat Tugas (ST)</span>
+                  <span>Cetak Surat Tugas (ST)</span>
                 </button>
                 <button
                   type="button"
@@ -882,7 +881,7 @@ export default function PengajuanPage({
                   className="bg-slate-800 hover:bg-slate-900 text-white py-3 px-4 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Cetak / Unduh SPPD ({pesertaSorted.length} Peserta)</span>
+                  <span>Cetak SPPD ({pesertaSorted.length})</span>
                 </button>
               </div>
             </div>
@@ -970,8 +969,7 @@ export default function PengajuanPage({
         {filteredPengajuan.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400">
             <FileText className="w-10 h-10 mx-auto mb-3 opacity-40" />
-            <p className="text-sm font-semibold text-slate-500">Belum ada pengajuan perjalanan dinas.</p>
-            <p className="text-xs mt-1">Klik &ldquo;Buat Pengajuan&rdquo; untuk memulai usulan baru.</p>
+            <p className="text-sm font-semibold text-slate-500">Belum ada data pengajuan.</p>
           </div>
         ) : (
           filteredPengajuan.map((p) => {

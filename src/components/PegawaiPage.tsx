@@ -475,7 +475,7 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    Kata Sandi {form.id ? '(Kosongkan jika tidak diubah)' : '*'}
+                    Kata Sandi {form.id ? '(Opsional)' : '*'}
                   </label>
                   <input
                     type="password"

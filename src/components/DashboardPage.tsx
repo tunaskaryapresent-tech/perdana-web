@@ -359,11 +359,8 @@ export default function DashboardPage({
               </div>
               <div>
                 <h3 className="text-sm font-bold text-amber-950">
-                  Pengingat: {overdueReports.length} Perjalanan Selesai Belum Mengunggah Laporan TTD Basah
+                  {overdueReports.length} Perjalanan Belum Unggah Laporan TTD
                 </h3>
-                <p className="text-xs text-amber-800">
-                  Segera lengkapi laporan agar proses pembayaran &amp; arsip SPJ tidak tertunda.
-                </p>
               </div>
             </div>
             <button

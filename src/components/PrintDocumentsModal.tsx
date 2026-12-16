@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   cariUserDiList,
@@ -117,16 +117,12 @@ function KopSuratInstansiResmi({ compact = false }: { compact?: boolean }) {
 }
 
 /**
- * Pembungkus cerdas agar dokumen 1-halaman (ST, SPD Depan, SPD Belakang, RPD, Kuitansi,
- * serta Laporan pendek) TIDAK PERNAH memutus blok penandatangan ke halaman berikutnya.
- * Jika isi melebihi tinggi kertas cetak, skala disesuaikan halus secara proporsional
- * sehingga 100% muat pada 1 lembar utuh termasuk tanda tangan.
+ * Pembungkus lembar cetak murni tanpa transform-scale agar posisi blok penandatangan
+ * tetap 100% presisi sesuai margin resmi F4 / A4.
  */
 function FitSinglePageSheet({
   sheetClassName,
-  maxContentHeightMm,
   pageBreakAfter = false,
-  onlyIfSlightlyOver = false,
   children,
 }: {
   sheetClassName: string;
@@ -135,89 +131,9 @@ function FitSinglePageSheet({
   onlyIfSlightlyOver?: boolean;
   children: ReactNode;
 }) {
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ scale: number; boxHeightPx: number | null }>({
-    scale: 1,
-    boxHeightPx: null,
-  });
-
-  useLayoutEffect(() => {
-    const inner = innerRef.current;
-    if (!inner) return;
-
-    const recalc = () => {
-      const prevTransform = inner.style.transform;
-      const prevWidth = inner.style.width;
-      inner.style.transform = 'none';
-      inner.style.width = '100%';
-
-      const maxPx = maxContentHeightMm * (96 / 25.4);
-      const naturalH = inner.scrollHeight;
-
-      if (naturalH > maxPx && maxPx > 0) {
-        if (onlyIfSlightlyOver && naturalH > maxPx * 1.18) {
-          inner.style.transform = '';
-          inner.style.width = '';
-          setFit({ scale: 1, boxHeightPx: null });
-          return;
-        }
-        const initialScale = Math.max(0.6, Math.floor((maxPx / naturalH) * 1000) / 1000);
-        inner.style.width = `${(100 / initialScale).toFixed(3)}%`;
-        const adjustedH = inner.scrollHeight;
-        const finalScale =
-          adjustedH * initialScale > maxPx
-            ? Math.max(0.56, Math.floor((maxPx / adjustedH) * 1000) / 1000)
-            : initialScale;
-        const boxHeightPx = Math.min(Math.ceil(adjustedH * finalScale) + 2, Math.floor(maxPx));
-        inner.style.transform = prevTransform;
-        inner.style.width = prevWidth;
-        setFit({ scale: finalScale, boxHeightPx });
-      } else {
-        inner.style.transform = prevTransform;
-        inner.style.width = prevWidth;
-        setFit({ scale: 1, boxHeightPx: null });
-      }
-    };
-
-    recalc();
-    const t1 = window.setTimeout(recalc, 160);
-    const t2 = window.setTimeout(recalc, 550);
-    window.addEventListener('beforeprint', recalc);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.removeEventListener('beforeprint', recalc);
-    };
-  }, [maxContentHeightMm, onlyIfSlightlyOver, children]);
-
   return (
     <div className={`${sheetClassName} ${pageBreakAfter ? 'print-page-break' : ''}`}>
-      <div
-        style={
-          fit.scale < 1 && fit.boxHeightPx
-            ? {
-                height: `${fit.boxHeightPx}px`,
-                overflow: 'hidden',
-                width: '100%',
-              }
-            : undefined
-        }
-      >
-        <div
-          ref={innerRef}
-          style={
-            fit.scale < 1
-              ? {
-                  transform: `scale(${fit.scale})`,
-                  transformOrigin: 'top left',
-                  width: `${(100 / fit.scale).toFixed(3)}%`,
-                }
-              : undefined
-          }
-        >
-          {children}
-        </div>
-      </div>
+      {children}
     </div>
   );
 }
@@ -513,10 +429,10 @@ export default function PrintDocumentsModal({
             </tbody>
           </table>
 
-          {/* BLOK PENETAPAN & TANDA TANGAN (Dijaga selalu di 1 lembar & nama/tanggal 1 baris) */}
-          <div className={`flex justify-end ${isDense ? 'mt-2.5' : 'mt-4'} print-avoid-break print-keep-with-prev`}>
-            <div className="min-w-[330px] text-[9.4pt] leading-[1.34]">
-              <table className="w-full table-fixed border-collapse mb-2">
+          {/* BLOK PENETAPAN & TANDA TANGAN (Posisi kanan resmi presisi) */}
+          <div className={`flex justify-end ${isDense ? 'mt-3' : 'mt-5'} print-avoid-break print-keep-with-prev`}>
+            <div className="w-[330px] text-[9.5pt] leading-[1.36]">
+              <table className="w-full table-fixed border-collapse mb-2.5">
                 <colgroup>
                   <col style={{ width: '98px' }} />
                   <col style={{ width: '12px' }} />
@@ -540,9 +456,9 @@ export default function PrintDocumentsModal({
                 <div className="font-bold uppercase">KOMISI PEMILIHAN UMUM</div>
                 <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
                 <div className="mt-0.5">{ttd.jabatanTtd}</div>
-                <div className={isDense ? 'h-[42px]' : 'h-[52px]'} />
-                <div className="font-bold underline whitespace-nowrap">{ttd.namaTtd}</div>
-                <div className="text-[9.2pt] mt-0.5 whitespace-nowrap">{ttd.barisNip || '-'}</div>
+                <div className={isDense ? 'h-[46px]' : 'h-[54px]'} />
+                <div className="font-bold underline">{ttd.namaTtd}</div>
+                <div className="text-[9.2pt] mt-0.5">{ttd.barisNip || '-'}</div>
               </div>
             </div>
           </div>
@@ -866,10 +782,10 @@ export default function PrintDocumentsModal({
                     </tbody>
                   </table>
 
-                  {/* Blok Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
-                  <div className="flex justify-end mt-2.5 print-avoid-break print-keep-with-prev">
-                    <div className="min-w-[325px] text-[9pt] leading-[1.3]">
-                      <table className="w-full table-fixed border-collapse mb-2">
+                  {/* Blok Tanda Tangan PPK (Kanan Bawah — posisi resmi presisi) */}
+                  <div className="flex justify-end mt-3 print-avoid-break print-keep-with-prev">
+                    <div className="w-[325px] text-[9.1pt] leading-[1.32]">
+                      <table className="w-full table-fixed border-collapse mb-2.5">
                         <colgroup>
                           <col style={{ width: '98px' }} />
                           <col style={{ width: '12px' }} />
@@ -893,9 +809,9 @@ export default function PrintDocumentsModal({
                         <div>KOMISI PEMILIHAN UMUM</div>
                         <div>KABUPATEN SUKABUMI</div>
                         <div>Pejabat Pembuat Komitmen,</div>
-                        <div className="h-[46px]" />
-                        <div className="font-bold underline whitespace-nowrap">{ppkName}</div>
-                        <div className="whitespace-nowrap">NIP. {ppkNip}</div>
+                        <div className="h-[48px]" />
+                        <div className="font-bold underline">{ppkName}</div>
+                        <div>NIP. {ppkNip}</div>
                       </div>
                     </div>
                   </div>
@@ -1613,8 +1529,8 @@ export default function PrintDocumentsModal({
                     <div className="text-center">
                       <div>Bendahara,</div>
                       <div className="h-[46px]" />
-                      <div className="font-bold underline whitespace-nowrap">{m.namaBendahara}</div>
-                      <div className="whitespace-nowrap">NIP. {m.nipBendahara}</div>
+                      <div className="font-bold underline">{m.namaBendahara}</div>
+                      <div>NIP. {m.nipBendahara}</div>
                     </div>
                   </div>
 
@@ -1627,8 +1543,8 @@ export default function PrintDocumentsModal({
                     <div className="text-center">
                       <div>Yang Menerima</div>
                       <div className="h-[46px]" />
-                      <div className="font-bold underline whitespace-nowrap">{pst.nama}</div>
-                      <div className="whitespace-nowrap">{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
+                      <div className="font-bold underline">{pst.nama}</div>
+                      <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
                     </div>
                   </div>
                 </div>
@@ -1670,15 +1586,15 @@ export default function PrintDocumentsModal({
                   </tbody>
                 </table>
 
-                {/* Blok Tanda Tangan PPK (Kanan Bawah — terkunci 1 halaman) */}
-                <div className="flex justify-end mt-1 print-avoid-break print-keep-with-prev">
-                  <div className="min-w-[270px] text-center text-[9.2pt] leading-[1.3]">
+                {/* Blok Tanda Tangan PPK (Kanan Bawah — posisi resmi presisi) */}
+                <div className="flex justify-end mt-1.5 print-avoid-break print-keep-with-prev">
+                  <div className="w-[270px] text-center text-[9.3pt] leading-[1.32]">
                     <div className="font-bold uppercase">KOMISI PEMILIHAN UMUM</div>
                     <div className="font-bold uppercase">KABUPATEN SUKABUMI</div>
                     <div>Pejabat Pembuat Komitmen,</div>
-                    <div className="h-[46px]" />
-                    <div className="font-bold underline whitespace-nowrap">{m.namaPpk}</div>
-                    <div className="whitespace-nowrap">NIP. {m.nipPpk}</div>
+                    <div className="h-[48px]" />
+                    <div className="font-bold underline">{m.namaPpk}</div>
+                    <div>NIP. {m.nipPpk}</div>
                   </div>
                 </div>
               </FitSinglePageSheet>
@@ -1832,23 +1748,23 @@ export default function PrintDocumentsModal({
                   </tbody>
                 </table>
 
-                {/* Blok Tanda Tangan 2 Kolom (PPK & Yang Melakukan Perjalanan Dinas — terkunci 1 halaman) */}
+                {/* Blok Tanda Tangan 2 Kolom (PPK & Yang Melakukan Perjalanan Dinas) */}
                 <div className="grid grid-cols-2 gap-12 text-center font-surat-tugas text-[9.8pt] leading-[1.35] mt-2 print-avoid-break print-keep-with-prev">
                   <div>
                     <div>Mengetahui / Setuju dibayar</div>
                     <div className="font-bold">Pejabat Pembuat Komitmen,</div>
                     <div className="font-bold">Komisi Pemilihan Umum Kabupaten Sukabumi</div>
                     <div className="h-[50px]" />
-                    <div className="font-bold whitespace-nowrap">{m.namaPpk}</div>
-                    <div className="whitespace-nowrap">NIP. {m.nipPpk}</div>
+                    <div className="font-bold">{m.namaPpk}</div>
+                    <div>NIP. {m.nipPpk}</div>
                   </div>
                   <div>
                     <div>Cisaat, {tglSingkat}</div>
                     <div className="font-bold">Yang melakukan Perjalanan Dinas</div>
                     <div className="invisible">.</div>
                     <div className="h-[50px]" />
-                    <div className="font-bold whitespace-nowrap">{pst.nama}</div>
-                    <div className="whitespace-nowrap">{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
+                    <div className="font-bold">{pst.nama}</div>
+                    <div>{pst.nip && pst.nip !== '-' ? `NIP. ${pst.nip}` : '-'}</div>
                   </div>
                 </div>
               </FitSinglePageSheet>

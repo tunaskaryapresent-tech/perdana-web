@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
+  Bell,
   CheckCircle2,
   ClipboardList,
   DollarSign,
@@ -39,6 +40,24 @@ interface ToastItem {
   type: 'success' | 'error';
 }
 
+interface NotifEventItem {
+  id: number;
+  title: string;
+  body: string;
+  category: 'pengajuan' | 'laporan' | 'pembayaran';
+  timestamp: string;
+}
+
+declare global {
+  interface Window {
+    PerdanaAndroid?: {
+      printPage?: (paperType?: string) => void;
+      saveBase64File?: (fileName: string, mimeType: string, base64Data: string) => void;
+      showNotification?: (title: string, message: string, notifId: number) => void;
+    };
+  }
+}
+
 const NAV_ITEMS: { id: MenuId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dasbor', label: 'Dasbor', icon: Home },
   { id: 'pegawai', label: 'Data Pegawai', icon: Users },
@@ -63,6 +82,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [printRequest, setPrintRequest] = useState<PrintRequest | null>(null);
+  const [notifItems, setNotifItems] = useState<NotifEventItem[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const lastSeenNotifIdRef = useRef<number>(0);
   const lastActiveRef = useRef<number>(Date.now());
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -99,6 +122,69 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     if (session) {
       fetchAppData();
     }
+  }, [session, fetchAppData]);
+
+  // Polling notifikasi real-time (Web Notification + Android Native Notification Bridge)
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+
+    const triggerDeviceNotification = (item: NotifEventItem) => {
+      try {
+        if (typeof window !== 'undefined' && window.PerdanaAndroid?.showNotification) {
+          window.PerdanaAndroid.showNotification(item.title, item.body, item.id);
+          return;
+        }
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          new Notification(item.title, {
+            body: item.body,
+            icon: '/icon-192.png?v=3',
+          });
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    const pollNotifications = async (isInitial: boolean) => {
+      try {
+        const res = await fetch('/api/notifications', { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!active || !json.ok || !Array.isArray(json.items)) return;
+        const list = json.items as NotifEventItem[];
+        setNotifItems(list);
+
+        if (list.length === 0) return;
+        const newestId = list[0].id;
+        if (isInitial || lastSeenNotifIdRef.current === 0) {
+          lastSeenNotifIdRef.current = newestId;
+          return;
+        }
+        if (newestId > lastSeenNotifIdRef.current) {
+          const fresh = list.filter((x) => x.id > lastSeenNotifIdRef.current);
+          lastSeenNotifIdRef.current = newestId;
+          if (fresh.length > 0) {
+            setUnreadCount((c) => c + fresh.length);
+            fresh.slice(0, 3).forEach(triggerDeviceNotification);
+            fetchAppData();
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    pollNotifications(true);
+    const id = window.setInterval(() => pollNotifications(false), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
   }, [session, fetchAppData]);
 
   // Sesi login otomatis 3 menit diam di latar belakang (silent — tanpa notifikasi apapun)
@@ -387,31 +473,114 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               {activeNavTitle}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => handleNavigate('profil')}
-            className="flex items-center gap-3 text-right group shrink-0"
-            title="Buka Profil"
-          >
-            <div className="hidden sm:block">
-              <p className="text-sm font-semibold text-slate-800 leading-tight group-hover:text-[#811317] transition-colors">
-                {session.nama}
-              </p>
-              <p className="text-xs text-slate-500 leading-tight mt-0.5">{session.role}</p>
-            </div>
-            <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors overflow-hidden">
-              {appData?.currentUser?.avatarDocId ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={`/api/documents/${appData.currentUser.avatarDocId}`}
-                  alt={session.nama}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <User className="w-4 h-4" />
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
+            {/* Notification Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen((v) => !v);
+                  setUnreadCount(0);
+                  if (
+                    typeof window !== 'undefined' &&
+                    'Notification' in window &&
+                    Notification.permission === 'default' &&
+                    !window.PerdanaAndroid
+                  ) {
+                    Notification.requestPermission().catch(() => {});
+                  }
+                }}
+                className="relative w-9 h-9 bg-slate-100 hover:bg-red-50 hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors"
+                aria-label="Notifikasi"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#811317] text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setNotifOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-900">Notifikasi Terbaru</span>
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                      {notifItems.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-slate-400">
+                          Belum ada notifikasi aktivitas.
+                        </div>
+                      ) : (
+                        notifItems.slice(0, 12).map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              handleNavigate(n.category);
+                            }}
+                            className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors space-y-0.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {n.title}
+                              </span>
+                              <span className="text-[10px] text-slate-400 shrink-0">
+                                {new Date(n.timestamp).toLocaleDateString('id-ID', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                })}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 line-clamp-2">{n.body}</p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
               )}
             </div>
-          </button>
+
+            <button
+              type="button"
+              onClick={() => handleNavigate('profil')}
+              className="flex items-center gap-3 text-right group shrink-0"
+              title="Buka Profil"
+            >
+              <div className="hidden sm:block">
+                <p className="text-sm font-semibold text-slate-800 leading-tight group-hover:text-[#811317] transition-colors">
+                  {session.nama}
+                </p>
+                <p className="text-xs text-slate-500 leading-tight mt-0.5">{session.role}</p>
+              </div>
+              <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors overflow-hidden">
+                {appData?.currentUser?.avatarDocId ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/documents/${appData.currentUser.avatarDocId}`}
+                    alt={session.nama}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="w-4 h-4" />
+                )}
+              </div>
+            </button>
+          </div>
         </header>
 
         <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8">

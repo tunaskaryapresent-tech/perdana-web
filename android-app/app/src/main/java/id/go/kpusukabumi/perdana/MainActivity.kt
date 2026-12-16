@@ -1,11 +1,16 @@
 package id.go.kpusukabumi.perdana
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -33,6 +38,9 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
 
@@ -41,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PERDANA_URL = "https://perdana-web.vercel.app/"
         private const val ALLOWED_HOST = "perdana-web.vercel.app"
+        private const val NOTIF_CHANNEL_ID = "perdana_alerts"
     }
 
     private lateinit var webView: WebView
@@ -48,6 +57,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorLayout: LinearLayout
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime = 0L
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -74,6 +87,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        setupNotificationChannel()
+        requestNotificationPermissionIfNeeded()
 
         webView = findViewById(R.id.perdanaWebView)
         progressBar = findViewById(R.id.loadingProgress)
@@ -236,6 +251,33 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    private fun setupNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                NOTIF_CHANNEL_ID,
+                "Notifikasi PERDANA",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Pemberitahuan persetujuan perjalanan dinas, laporan, dan pembayaran"
+                enableVibration(true)
+            }
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(channel)
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     private fun injectAndroidBridges(view: WebView?) {
         val script = """
             (function() {
@@ -275,6 +317,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class PerdanaJsBridge {
+        @JavascriptInterface
+        fun showNotification(title: String, message: String, notifId: Int) {
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) return@runOnUiThread
+                    }
+                    val openIntent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    val pendingIntent = PendingIntent.getActivity(
+                        this@MainActivity,
+                        notifId,
+                        openIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val notification = NotificationCompat.Builder(this@MainActivity, NOTIF_CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle(title.ifBlank { "PERDANA KPU Sukabumi" })
+                        .setContentText(message)
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true)
+                        .setContentIntent(pendingIntent)
+                        .build()
+                    NotificationManagerCompat.from(this@MainActivity).notify(notifId, notification)
+                } catch (_: Exception) {
+                    // ignore
+                }
+            }
+        }
+
         @JavascriptInterface
         fun printPage(paperType: String? = "f4-portrait") {
             runOnUiThread {

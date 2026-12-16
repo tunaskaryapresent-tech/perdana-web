@@ -393,10 +393,7 @@ export default function LaporanPage({
           {step === 1 ? (
             <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-5">
               <div>
-                <h3 className="font-bold text-slate-800">Langkah 1: Pilih Pengajuan Perjalanan (1 atau 2 ST)</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Anda dapat memilih <strong>1 ST</strong> atau menggabungkan <strong>2 ST sekaligus</strong> (misal: 1 ST Komisioner + 1 ST Sekretariat pada kegiatan yang sama) dalam 1 Laporan Perjalanan Dinas. Seluruh peserta dari ST terpilih otomatis mendapat kolom TTD.
-                </p>
+                <h3 className="font-bold text-slate-800">Pilih Pengajuan (1 atau 2 ST)</h3>
               </div>
 
               {selectedTrips.length === 2 && (
@@ -518,12 +515,9 @@ export default function LaporanPage({
                     rows={8}
                     value={deskripsi}
                     onChange={(e) => setDeskripsi(e.target.value)}
-                    placeholder="Uraikan jalannya kegiatan, pokok pembahasan, dan hasil tindak lanjut..."
+                    placeholder="Uraikan hasil kegiatan..."
                     className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Panjang saat ini: {deskripsi.length} karakter
-                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -536,10 +530,8 @@ export default function LaporanPage({
                       onChange={(e) => setFileFoto(e.target.files?.[0] || null)}
                     />
                     <Upload className="w-5 h-5 text-[#811317] mx-auto mb-1" />
-                    <p className="text-xs font-bold text-slate-700">Dokumentasi Kegiatan *</p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {fileFoto ? fileFoto.name : 'JPG / PNG / PDF (Maks. 5MB)'}
-                    </p>
+                    <p className="text-xs font-bold text-slate-700">Dokumentasi *</p>
+                    {fileFoto && <p className="text-[11px] text-slate-500 truncate mt-0.5">{fileFoto.name}</p>}
                   </label>
 
                   <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
@@ -550,10 +542,8 @@ export default function LaporanPage({
                       onChange={(e) => setFileHotel(e.target.files?.[0] || null)}
                     />
                     <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                    <p className="text-xs font-semibold text-slate-700">Bukti Hotel (Opsional)</p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {fileHotel ? fileHotel.name : 'Klik untuk unggah'}
-                    </p>
+                    <p className="text-xs font-semibold text-slate-700">Bukti Hotel</p>
+                    {fileHotel && <p className="text-[11px] text-slate-500 truncate mt-0.5">{fileHotel.name}</p>}
                   </label>
 
                   <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
@@ -564,10 +554,8 @@ export default function LaporanPage({
                       onChange={(e) => setFileBensin(e.target.files?.[0] || null)}
                     />
                     <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                    <p className="text-xs font-semibold text-slate-700">Bukti BBM/Transport (Opsional)</p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {fileBensin ? fileBensin.name : 'Klik untuk unggah'}
-                    </p>
+                    <p className="text-xs font-semibold text-slate-700">Bukti Transport</p>
+                    {fileBensin && <p className="text-[11px] text-slate-500 truncate mt-0.5">{fileBensin.name}</p>}
                   </label>
 
                   <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
@@ -578,10 +566,8 @@ export default function LaporanPage({
                       onChange={(e) => setFileLain(e.target.files?.[0] || null)}
                     />
                     <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                    <p className="text-xs font-semibold text-slate-700">Bukti Lainnya (Opsional)</p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                      {fileLain ? fileLain.name : 'Klik untuk unggah'}
-                    </p>
+                    <p className="text-xs font-semibold text-slate-700">Bukti Lainnya</p>
+                    {fileLain && <p className="text-[11px] text-slate-500 truncate mt-0.5">{fileLain.name}</p>}
                   </label>
                 </div>
 
