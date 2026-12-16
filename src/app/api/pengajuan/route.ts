@@ -1,0 +1,188 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
+import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { checkScheduleConflicts, parseDaftarPeserta, sortPesertaByHierarki } from '@/lib/perdana';
+import type { PengajuanItem } from '@/lib/types';
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ ok: false, message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const action = String(body.action || 'create');
+
+    if (action === 'checkConflict') {
+      const pesertaList: string[] = Array.isArray(body.peserta)
+        ? body.peserta.map(String)
+        : parseDaftarPeserta(body.peserta);
+      const tglBerangkat = String(body.tglBerangkat || '');
+      const tglKembali = String(body.tglKembali || '');
+      const excludeKode = body.excludeKode ? String(body.excludeKode) : undefined;
+
+      const existingRaw = await prisma.pengajuan.findMany();
+      const existing: PengajuanItem[] = existingRaw.map((p) => ({
+        ...p,
+        approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+        createdAt: p.createdAt.toISOString(),
+      }));
+
+      const conflicts = checkScheduleConflicts(pesertaList, tglBerangkat, tglKembali, existing, excludeKode);
+      return NextResponse.json({ ok: true, conflicts });
+    }
+
+    if (action === 'updateStatus') {
+      const id = Number(body.id);
+      const statusBaru = String(body.status || '');
+      if (!id || !['Disetujui', 'Ditolak'].includes(statusBaru)) {
+        return NextResponse.json({ ok: false, message: 'Parameter status pengajuan tidak valid.' }, { status: 400 });
+      }
+
+      const existing = await prisma.pengajuan.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ ok: false, message: 'Pengajuan tidak ditemukan.' }, { status: 404 });
+      }
+
+      const canApprove =
+        session.role === 'Admin' ||
+        (session.role === 'Sekretaris' && existing.kategori === 'Sekretariat');
+      if (!canApprove) {
+        return NextResponse.json(
+          { ok: false, message: 'Anda tidak memiliki wewenang untuk menyetujui/menolak kategori ini.' },
+          { status: 403 }
+        );
+      }
+
+      let nomorSt = existing.nomorSt;
+      let nomorSppd = existing.nomorSppd;
+
+      if (statusBaru === 'Disetujui' && !nomorSt) {
+        const countApproved = await prisma.pengajuan.count({
+          where: { status: 'Disetujui' },
+        });
+        const noUrut = countApproved + 1;
+        const now = new Date();
+        const padBulan = String(now.getMonth() + 1).padStart(2, '0');
+        const tahun = now.getFullYear();
+        nomorSt = `${noUrut}/RT.02.1-ST/${padBulan}/${tahun}`;
+        nomorSppd = `${noUrut}/RT.02.1-SPD/${padBulan}/${tahun}`;
+      }
+
+      await prisma.pengajuan.update({
+        where: { id },
+        data: {
+          status: statusBaru,
+          nomorSt,
+          nomorSppd,
+          approvedBy: session.namaLengkap,
+          approvedAt: new Date(),
+        },
+      });
+
+      await appendAuditLog(
+        session.kodeUser,
+        session.nama,
+        `Update Status Pengajuan`,
+        existing.kodePengajuan,
+        `Status menjadi ${statusBaru}${nomorSt ? ` (No. ST: ${nomorSt})` : ''}`
+      );
+
+      return NextResponse.json({
+        ok: true,
+        message:
+          statusBaru === 'Disetujui'
+            ? `Pengajuan disetujui! Nomor ST ${nomorSt} & SPPD siap dicetak.`
+            : 'Pengajuan telah ditolak.',
+        nomorSt,
+        nomorSppd,
+      });
+    }
+
+    // Create new pengajuan
+    const judul = String(body.judul || '').trim();
+    const kategori = String(body.kategori || 'Sekretariat').trim();
+    const tujuan = String(body.tujuan || '').trim();
+    const deskripsi = String(body.deskripsi || '').trim();
+    const tglBerangkat = String(body.tglBerangkat || '').trim();
+    const tglKembali = String(body.tglKembali || '').trim();
+    const transportasi = String(body.transportasi || 'Kendaraan Dinas').trim();
+    const paket = String(body.paket || 'Perjalanan Dinas Biasa').trim();
+    const alamat = String(body.alamat || '-').trim();
+    const rawPeserta: string[] = Array.isArray(body.peserta)
+      ? body.peserta.map(String).filter(Boolean)
+      : parseDaftarPeserta(body.peserta);
+
+    if (!judul || !tujuan || !tglBerangkat || !tglKembali || rawPeserta.length === 0) {
+      return NextResponse.json(
+        { ok: false, message: 'Judul, tujuan, tanggal berangkat/kembali, dan minimal 1 peserta wajib diisi.' },
+        { status: 400 }
+      );
+    }
+
+    if (new Date(tglKembali) < new Date(tglBerangkat)) {
+      return NextResponse.json(
+        { ok: false, message: 'Tanggal kembali tidak boleh lebih awal dari tanggal berangkat.' },
+        { status: 400 }
+      );
+    }
+
+    // Sort participants by official KPU hierarchy
+    const allUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
+    const sortedPeserta = sortPesertaByHierarki(
+      rawPeserta,
+      allUsers.map((u) => ({
+        namaBelakang: u.namaBelakang,
+        namaLengkap: u.namaLengkap,
+        jabatan: u.jabatan,
+        tingkatJabatan: u.tingkatJabatan,
+        golongan: u.golongan,
+        statusKepegawaian: u.statusKepegawaian,
+      }))
+    );
+
+    const kodePengajuan = await generateNextCode('pengajuan', 'PJN');
+    const statusAwal = kategori === 'Sekretariat' ? 'Menunggu Sekretaris' : 'Menunggu Admin';
+
+    await prisma.pengajuan.create({
+      data: {
+        kodePengajuan,
+        judul,
+        kategori,
+        tujuan,
+        deskripsi,
+        tglBerangkat,
+        tglKembali,
+        transportasi,
+        paket,
+        alamat,
+        peserta: sortedPeserta.join('; '),
+        status: statusAwal,
+        undanganDocId: body.undanganDocId ? Number(body.undanganDocId) : null,
+        undanganFileName: String(body.undanganFileName || ''),
+        createdBy: session.namaLengkap,
+      },
+    });
+
+    await appendAuditLog(
+      session.kodeUser,
+      session.nama,
+      'Create Pengajuan',
+      kodePengajuan,
+      `Pengajuan baru (${kategori}): ${judul} — ${sortedPeserta.length} peserta`
+    );
+
+    return NextResponse.json({
+      ok: true,
+      message: `Pengajuan ${kodePengajuan} berhasil dikirim (${statusAwal}).`,
+      kodePengajuan,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, message: 'Gagal memproses pengajuan: ' + (error instanceof Error ? error.message : String(error)) },
+      { status: 500 }
+    );
+  }
+}

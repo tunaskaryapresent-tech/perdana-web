@@ -1,0 +1,18 @@
+{
+  "name": "PERDANA — KPU Kabupaten Sukabumi",
+  "short_name": "PERDANA",
+  "description": "Sistem Pengajuan & Manajemen Perjalanan Dinas — KPU Kabupaten Sukabumi (Satker 657012)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCF8F8",
+  "theme_color": "#811317",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo/perdana-logo-maroon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

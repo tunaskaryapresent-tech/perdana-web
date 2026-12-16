@@ -1,0 +1,184 @@
+export type RoleName = 'Admin' | 'Sekretaris' | 'Pegawai';
+
+export type MenuId =
+  | 'dasbor'
+  | 'pegawai'
+  | 'pengajuan'
+  | 'pembayaran'
+  | 'laporan'
+  | 'analitik'
+  | 'lacak'
+  | 'pengaturan'
+  | 'profil';
+
+export interface SessionUser {
+  id: number;
+  kodeUser: string;
+  nama: string;
+  namaLengkap: string;
+  role: RoleName;
+  email: string;
+  isKomisaris: boolean;
+}
+
+export interface PegawaiItem {
+  id: number;
+  kodeUser: string;
+  namaBelakang: string;
+  namaLengkap: string;
+  gigit: string;
+  jabatan: string;
+  tingkatJabatan: string;
+  golongan: string;
+  statusKepegawaian: string;
+  subbagian: string;
+  email: string;
+  telepon: string;
+  peranSistem: RoleName;
+  isKomisaris: boolean;
+  statusData: string;
+}
+
+export interface PengajuanItem {
+  id: number;
+  kodePengajuan: string;
+  judul: string;
+  kategori: string;
+  tujuan: string;
+  deskripsi: string;
+  tglBerangkat: string;
+  tglKembali: string;
+  transportasi: string;
+  paket: string;
+  alamat: string;
+  peserta: string;
+  status: string;
+  nomorSt: string;
+  nomorSppd: string;
+  undanganDocId: number | null;
+  undanganFileName: string;
+  createdBy: string;
+  approvedBy: string;
+  approvedAt: string | null;
+  createdAt: string;
+}
+
+export interface LaporanItem {
+  id: number;
+  kodeLaporan: string;
+  pengajuanIds: string;
+  judulGabungan: string;
+  deskripsi: string;
+  fotoDocId: number | null;
+  fotoFileName: string;
+  hotelDocId: number | null;
+  hotelFileName: string;
+  bensinDocId: number | null;
+  bensinFileName: string;
+  lainDocId: number | null;
+  lainFileName: string;
+  finalTtdDocId: number | null;
+  finalTtdFileName: string;
+  status: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface PesertaBiayaItem {
+  nama: string;
+  nip: string;
+  golongan: string;
+  jabatan: string;
+  harian: number;
+  transport: number;
+  bensin: number;
+  hotel: number;
+  representasi: number;
+  total: number;
+}
+
+export interface PembayaranItem {
+  id: number;
+  kodePembayaran: string;
+  kodePengajuan: string;
+  judulPengajuan: string;
+  tujuanPengajuan: string;
+  tglBerangkat: string;
+  tglKembali: string;
+  nomorSt: string;
+  detailBiaya: PesertaBiayaItem[];
+  totalKeseluruhan: number;
+  sumberDana: string;
+  akunBelanja: string;
+  kodeKegiatan: string;
+  namaPpk: string;
+  nipPpk: string;
+  namaBendahara: string;
+  nipBendahara: string;
+  status: string;
+  createdBy: string;
+  approvedBy: string;
+  approvedAt: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogItem {
+  id: number;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  action: string;
+  targetId: string;
+  keterangan: string;
+}
+
+export interface ScheduleConflict {
+  nama: string;
+  kodePengajuan: string;
+  judul: string;
+  tujuan: string;
+  tglBerangkat: string;
+  tglKembali: string;
+  status: string;
+}
+
+export interface DashboardStats {
+  total: number;
+  bulanIni: number;
+  disetujui: number;
+  menunggu: number;
+  ditolak: number;
+  pengeluaran: number;
+  chartLabels: string[];
+  chartUsulan: number[];
+  chartDisetujui: number[];
+  kategoriLabels: string[];
+  kategoriData: number[];
+  transportLabels: string[];
+  transportData: number[];
+  sumberDanaLabels: string[];
+  sumberDanaData: number[];
+}
+
+export interface SatkerConfig {
+  name: string;
+  code: string;
+  address: string;
+  city: string;
+  defaultPpkName: string;
+  defaultPpkNip: string;
+  defaultBendaharaName: string;
+  defaultBendaharaNip: string;
+}
+
+export interface AppDataPayload {
+  satker: SatkerConfig;
+  currentUser: PegawaiItem | null;
+  pegawai: PegawaiItem[];
+  pengajuan: PengajuanItem[];
+  laporan: LaporanItem[];
+  pembayaran: PembayaranItem[];
+  roleMap: Record<string, MenuId[]>;
+  logs: AuditLogItem[];
+  stats: DashboardStats;
+}

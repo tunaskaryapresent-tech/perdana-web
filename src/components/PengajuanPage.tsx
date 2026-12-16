@@ -1,0 +1,907 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  Car,
+  CheckCircle2,
+  Eye,
+  FileText,
+  Loader2,
+  MapPin,
+  Plus,
+  Printer,
+  Search,
+  Upload,
+  Users,
+  XCircle,
+} from 'lucide-react';
+import {
+  cariUserDiList,
+  checkScheduleConflicts,
+  formatLamaHari,
+  formatTanggalIndo,
+  hitungBobotHierarkiPegawai,
+  parseDaftarPeserta,
+  sortPesertaByHierarki,
+} from '@/lib/perdana';
+import type { PegawaiItem, PengajuanItem, RoleName, ScheduleConflict } from '@/lib/types';
+
+interface Props {
+  pengajuan: PengajuanItem[];
+  pegawai: PegawaiItem[];
+  userRole: RoleName;
+  initialMode?: 'list' | 'create';
+  onModeConsumed?: () => void;
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string, type?: 'success' | 'error') => void;
+  onPrintDocument: (type: 'st' | 'sppd', item: PengajuanItem) => void;
+}
+
+const FILTER_TABS = ['Semua', 'Menunggu Sekretaris', 'Menunggu Admin', 'Disetujui', 'Ditolak'] as const;
+
+export default function PengajuanPage({
+  pengajuan,
+  pegawai,
+  userRole,
+  initialMode = 'list',
+  onModeConsumed,
+  onRefresh,
+  onToast,
+  onPrintDocument,
+}: Props) {
+  const [view, setView] = useState<'list' | 'create' | 'detail'>(initialMode);
+  const [filterStatus, setFilterStatus] = useState<string>('Semua');
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Create form state
+  const [judul, setJudul] = useState('');
+  const [kategori, setKategori] = useState('Sekretariat');
+  const [tujuan, setTujuan] = useState('');
+  const [deskripsi, setDeskripsi] = useState('');
+  const [tglBerangkat, setTglBerangkat] = useState('');
+  const [tglKembali, setTglKembali] = useState('');
+  const [transportasi, setTransportasi] = useState('Kendaraan Dinas');
+  const [paket, setPaket] = useState('Perjalanan Dinas Biasa');
+  const [alamat, setAlamat] = useState('');
+  const [selectedPeserta, setSelectedPeserta] = useState<string[]>([]);
+  const [pesertaSearch, setPesertaSearch] = useState('');
+  const [undanganFile, setUndanganFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [conflictModalOpen, setConflictModalOpen] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  useEffect(() => {
+    if (initialMode === 'create') {
+      setView('create');
+      onModeConsumed?.();
+    }
+  }, [initialMode, onModeConsumed]);
+
+  const sortedPegawai = useMemo(
+    () =>
+      [...pegawai].sort((a, b) => {
+        const wa = hitungBobotHierarkiPegawai(a);
+        const wb = hitungBobotHierarkiPegawai(b);
+        if (wa !== wb) return wa - wb;
+        return a.namaLengkap.localeCompare(b.namaLengkap);
+      }),
+    [pegawai]
+  );
+
+  const filteredPegawaiChecklist = useMemo(() => {
+    const q = pesertaSearch.trim().toLowerCase();
+    if (!q) return sortedPegawai;
+    return sortedPegawai.filter(
+      (p) => p.namaLengkap.toLowerCase().includes(q) || p.jabatan.toLowerCase().includes(q)
+    );
+  }, [sortedPegawai, pesertaSearch]);
+
+  const liveConflicts: ScheduleConflict[] = useMemo(() => {
+    if (!tglBerangkat || !tglKembali || selectedPeserta.length === 0) return [];
+    return checkScheduleConflicts(selectedPeserta, tglBerangkat, tglKembali, pengajuan);
+  }, [selectedPeserta, tglBerangkat, tglKembali, pengajuan]);
+
+  const conflictNamesSet = useMemo(() => new Set(liveConflicts.map((c) => c.nama)), [liveConflicts]);
+
+  const filteredPengajuan = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return pengajuan.filter((p) => {
+      const okStatus = filterStatus === 'Semua' || p.status === filterStatus;
+      const okSearch =
+        !q ||
+        p.judul.toLowerCase().includes(q) ||
+        p.tujuan.toLowerCase().includes(q) ||
+        p.kodePengajuan.toLowerCase().includes(q) ||
+        p.peserta.toLowerCase().includes(q);
+      return okStatus && okSearch;
+    });
+  }, [pengajuan, filterStatus, search]);
+
+  const activeDetail = useMemo(
+    () => pengajuan.find((p) => p.id === selectedId) || null,
+    [pengajuan, selectedId]
+  );
+
+  function resetCreateForm() {
+    setJudul('');
+    setKategori('Sekretariat');
+    setTujuan('');
+    setDeskripsi('');
+    setTglBerangkat('');
+    setTglKembali('');
+    setTransportasi('Kendaraan Dinas');
+    setPaket('Perjalanan Dinas Biasa');
+    setAlamat('');
+    setSelectedPeserta([]);
+    setPesertaSearch('');
+    setUndanganFile(null);
+  }
+
+  function togglePeserta(namaLengkap: string) {
+    setSelectedPeserta((prev) =>
+      prev.includes(namaLengkap) ? prev.filter((x) => x !== namaLengkap) : [...prev, namaLengkap]
+    );
+  }
+
+  async function uploadFileToServer(file: File, category: string): Promise<{ id: number; fileName: string } | null> {
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('Ukuran file maksimal 5 MB.');
+    }
+    const base64Data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Gagal membaca berkas.'));
+      reader.readAsDataURL(file);
+    });
+    const res = await fetch('/api/documents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: file.name,
+        mimeType: file.type || 'application/pdf',
+        base64Data,
+        category,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) {
+      throw new Error(json.message || 'Gagal mengunggah dokumen.');
+    }
+    return { id: json.data.id, fileName: json.data.fileName };
+  }
+
+  async function executeSavePengajuan() {
+    setSubmitting(true);
+    try {
+      let undanganDocId: number | null = null;
+      let undanganFileName = '';
+      if (undanganFile) {
+        const uploaded = await uploadFileToServer(undanganFile, 'UNDANGAN');
+        if (uploaded) {
+          undanganDocId = uploaded.id;
+          undanganFileName = uploaded.fileName;
+        }
+      }
+
+      const res = await fetch('/api/pengajuan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          judul,
+          kategori,
+          tujuan,
+          deskripsi,
+          tglBerangkat,
+          tglKembali,
+          transportasi,
+          paket,
+          alamat,
+          peserta: selectedPeserta,
+          undanganDocId,
+          undanganFileName,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal menyimpan pengajuan.', 'error');
+        return;
+      }
+      onToast(json.message);
+      setConflictModalOpen(false);
+      resetCreateForm();
+      await onRefresh();
+      setView('list');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal menyimpan pengajuan.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (selectedPeserta.length === 0) {
+      onToast('Pilih minimal 1 peserta perjalanan dinas.', 'error');
+      return;
+    }
+    if (new Date(tglKembali) < new Date(tglBerangkat)) {
+      onToast('Tanggal kembali tidak boleh lebih awal dari tanggal berangkat.', 'error');
+      return;
+    }
+    if (liveConflicts.length > 0) {
+      setConflictModalOpen(true);
+      return;
+    }
+    executeSavePengajuan();
+  }
+
+  async function handleUpdateStatus(statusBaru: 'Disetujui' | 'Ditolak') {
+    if (!activeDetail) return;
+    setUpdatingStatus(true);
+    try {
+      const res = await fetch('/api/pengajuan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'updateStatus', id: activeDetail.id, status: statusBaru }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal memperbarui status.', 'error');
+        return;
+      }
+      onToast(json.message);
+      await onRefresh();
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
+
+  function statusBadgeClass(status: string) {
+    if (status === 'Disetujui') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (status === 'Ditolak') return 'bg-red-50 text-red-700 border-red-200';
+    return 'bg-amber-50 text-amber-700 border-amber-200';
+  }
+
+  // ===================== CREATE FORM VIEW =====================
+  if (view === 'create') {
+    return (
+      <div className="fade-in w-full max-w-4xl mx-auto pb-10">
+        <div className="flex items-center justify-between mb-6">
+          <button
+            type="button"
+            onClick={() => setView('list')}
+            className="flex items-center gap-2 text-slate-500 hover:text-[#811317] font-semibold text-sm"
+          >
+            <ArrowLeft className="w-4 h-4" /> Kembali
+          </button>
+          <h2 className="text-lg md:text-2xl font-bold text-[#811317]">Buat Pengajuan Baru</h2>
+          <div className="w-16" />
+        </div>
+
+        <form
+          onSubmit={handleFormSubmit}
+          className="bg-white p-5 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-5"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Judul Kegiatan <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={judul}
+                onChange={(e) => setJudul(e.target.value)}
+                placeholder="Contoh: Rapat Koordinasi KPU Provinsi Jawa Barat"
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Kategori Perjalanan <span className="text-red-500">*</span>
+              </label>
+              <select
+                required
+                value={kategori}
+                onChange={(e) => setKategori(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+              >
+                <option value="Sekretariat">Sekretariat (Persetujuan Sekretaris &amp; TTD Sekretaris)</option>
+                <option value="Komisioner">Komisioner (Persetujuan Admin &amp; TTD Ketua KPU)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Tujuan Perjalanan <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={tujuan}
+              onChange={(e) => setTujuan(e.target.value)}
+              placeholder="Contoh: KPU Provinsi Jawa Barat, Bandung"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Deskripsi Kegiatan <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              required
+              rows={3}
+              value={deskripsi}
+              onChange={(e) => setDeskripsi(e.target.value)}
+              placeholder="Jelaskan maksud, agenda, atau dasar surat undangan kegiatan..."
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Tanggal Berangkat <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="date"
+                required
+                value={tglBerangkat}
+                onChange={(e) => setTglBerangkat(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Tanggal Kembali <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="date"
+                required
+                value={tglKembali}
+                onChange={(e) => setTglKembali(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Transportasi *</label>
+              <select
+                required
+                value={transportasi}
+                onChange={(e) => setTransportasi(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+              >
+                <option value="Kendaraan Dinas">Kendaraan Dinas</option>
+                <option value="Kendaraan Pribadi">Kendaraan Pribadi</option>
+                <option value="Kereta Api">Kereta Api</option>
+                <option value="Pesawat">Pesawat</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Paket Perjalanan *</label>
+              <select
+                required
+                value={paket}
+                onChange={(e) => setPaket(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+              >
+                <option value="Perjalanan Dinas Biasa">Perjalanan Dinas Biasa</option>
+                <option value="Dalam Kota">Dalam Kota</option>
+                <option value="Fullday">Fullday</option>
+                <option value="Fullboard">Fullboard</option>
+                <option value="Halfday">Halfday</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Alamat Tujuan *</label>
+            <textarea
+              required
+              rows={2}
+              value={alamat}
+              onChange={(e) => setAlamat(e.target.value)}
+              placeholder="Alamat lengkap instansi/lokasi kegiatan..."
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Upload Undangan Kegiatan (PDF) <span className="text-slate-400 font-normal">(Opsional, maks. 5MB)</span>
+            </label>
+            <label className="block border-2 border-dashed border-slate-200 rounded-xl p-5 text-center hover:bg-slate-50 transition-colors cursor-pointer">
+              <input
+                type="file"
+                accept=".pdf"
+                className="hidden"
+                onChange={(e) => setUndanganFile(e.target.files?.[0] || null)}
+              />
+              <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
+              <p className="text-xs text-slate-600 font-medium">
+                {undanganFile ? undanganFile.name : 'Klik untuk memilih berkas PDF undangan'}
+              </p>
+            </label>
+          </div>
+
+          {/* Participant Checklist + Conflict Detection */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Peserta Perjalanan ({selectedPeserta.length} terpilih) <span className="text-red-500">*</span>
+              </label>
+              {liveConflicts.length > 0 && (
+                <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                  <AlertTriangle className="w-3.5 h-3.5" /> {liveConflicts.length} Jadwal Bentrok
+                </span>
+              )}
+            </div>
+
+            {liveConflicts.length > 0 && (
+              <div className="mb-3 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
+                <p className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  Peringatan Jadwal Bentrok Terdeteksi
+                </p>
+                {liveConflicts.map((c, idx) => (
+                  <p key={idx} className="text-[11px] text-amber-800">
+                    • <strong>{c.nama}</strong> sudah terjadwal di <em>{c.judul}</em> ({c.tglBerangkat} s.d. {c.tglKembali})
+                  </p>
+                ))}
+              </div>
+            )}
+
+            <div className="relative mb-2">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={pesertaSearch}
+                onChange={(e) => setPesertaSearch(e.target.value)}
+                placeholder="Filter nama pegawai..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#881C1F]"
+              />
+            </div>
+
+            <div className="border border-slate-200 rounded-xl max-h-60 overflow-y-auto bg-slate-50/40 divide-y divide-slate-100 p-1">
+              {filteredPegawaiChecklist.map((p) => {
+                const checked = selectedPeserta.includes(p.namaLengkap);
+                const hasConflict = checked && conflictNamesSet.has(p.namaLengkap);
+                return (
+                  <label
+                    key={p.id}
+                    className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-colors ${
+                      hasConflict
+                        ? 'bg-amber-50/90'
+                        : checked
+                          ? 'bg-[#FDE8E8]/70'
+                          : 'hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => togglePeserta(p.namaLengkap)}
+                        className="w-4 h-4 accent-[#811317] rounded shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-800 truncate">{p.namaLengkap}</p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {p.jabatan} {p.golongan !== '-' ? `• ${p.golongan}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    {hasConflict && (
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md shrink-0">
+                        Bentrok
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1.5">
+              Urutan peserta pada Surat Tugas &amp; SPPD otomatis disusun berdasarkan hierarki resmi KPU.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex-1 bg-[#811317] hover:bg-[#681014] text-white py-3 rounded-xl text-sm font-semibold shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{submitting ? 'Menyimpan...' : 'Simpan Pengajuan'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('list')}
+              className="sm:w-36 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 py-3 rounded-xl text-sm font-semibold"
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+
+        {/* Conflict Confirmation Modal */}
+        {conflictModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+              onClick={() => setConflictModalOpen(false)}
+            />
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-amber-200">
+              <div className="p-5 border-b border-amber-100 bg-amber-50/80 flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Terdeteksi Bentrok Jadwal Pegawai</h3>
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    Peserta terpilih memiliki penugasan lain pada rentang tanggal yang sama.
+                  </p>
+                </div>
+              </div>
+              <div className="p-5 max-h-72 overflow-y-auto space-y-2.5">
+                {liveConflicts.map((c, idx) => (
+                  <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div className="font-bold text-slate-900">{c.nama}</div>
+                    <div className="text-slate-600 mt-0.5">
+                      {c.judul} — {c.tujuan}
+                    </div>
+                    <div className="text-[11px] text-amber-700 font-semibold mt-1">
+                      {formatTanggalIndo(c.tglBerangkat)} s.d. {formatTanggalIndo(c.tglKembali)} ({c.status})
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConflictModalOpen(false)}
+                  className="flex-1 py-2.5 px-4 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Periksa / Ubah Jadwal
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={executeSavePengajuan}
+                  className="flex-1 py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-semibold shadow-sm"
+                >
+                  {submitting ? 'Menyimpan...' : 'Tetap Lanjutkan Pengajuan'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ===================== DETAIL VIEW =====================
+  if (view === 'detail' && activeDetail) {
+    const pesertaSorted = sortPesertaByHierarki(parseDaftarPeserta(activeDetail.peserta, pegawai), pegawai);
+    const canAct =
+      activeDetail.status.startsWith('Menunggu') &&
+      (userRole === 'Admin' || (userRole === 'Sekretaris' && activeDetail.kategori === 'Sekretariat'));
+
+    return (
+      <div className="fade-in w-full max-w-4xl mx-auto pb-10 space-y-5">
+        <button
+          type="button"
+          onClick={() => setView('list')}
+          className="flex items-center gap-2 text-slate-500 hover:text-[#811317] font-semibold text-sm"
+        >
+          <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Pengajuan
+        </button>
+
+        <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                  {activeDetail.kodePengajuan}
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${statusBadgeClass(
+                    activeDetail.status
+                  )}`}
+                >
+                  {activeDetail.status}
+                </span>
+              </div>
+              <h2 className="text-xl md:text-2xl font-bold text-[#811317]">{activeDetail.judul}</h2>
+              <p className="text-sm text-slate-600 mt-1 flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-[#811317] shrink-0" />
+                {activeDetail.tujuan}
+              </p>
+            </div>
+            {activeDetail.nomorSt && (
+              <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-2.5 text-xs">
+                <span className="text-slate-500 block text-[10px]">Nomor Surat Tugas</span>
+                <span className="font-bold text-[#811317] font-mono">{activeDetail.nomorSt}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+            <div className="p-3 bg-slate-50 rounded-xl">
+              <p className="text-slate-400 font-medium mb-1">Berangkat</p>
+              <p className="font-bold text-slate-800">{formatTanggalIndo(activeDetail.tglBerangkat)}</p>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl">
+              <p className="text-slate-400 font-medium mb-1">Kembali</p>
+              <p className="font-bold text-slate-800">{formatTanggalIndo(activeDetail.tglKembali)}</p>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl">
+              <p className="text-slate-400 font-medium mb-1">Lama / Kategori</p>
+              <p className="font-bold text-slate-800">
+                {formatLamaHari(activeDetail.tglBerangkat, activeDetail.tglKembali)} • {activeDetail.kategori}
+              </p>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl">
+              <p className="text-slate-400 font-medium mb-1">Transportasi / Paket</p>
+              <p className="font-bold text-slate-800">
+                {activeDetail.transportasi} ({activeDetail.paket})
+              </p>
+            </div>
+          </div>
+
+          <div className="text-sm text-slate-700 space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Deskripsi &amp; Alamat</p>
+            <p>{activeDetail.deskripsi}</p>
+            <p className="text-xs text-slate-500">Alamat: {activeDetail.alamat}</p>
+          </div>
+
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+              Daftar Peserta ({pesertaSorted.length} Orang — Urut Hierarki Resmi KPU)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {pesertaSorted.map((nama, idx) => {
+                const u = cariUserDiList(nama, pegawai);
+                return (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100"
+                  >
+                    <div className="w-7 h-7 rounded-lg bg-[#811317] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                      {idx + 1}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 truncate">{u?.namaLengkap || nama}</p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {u?.jabatan || '-'} {u?.golongan && u.golongan !== '-' ? `• ${u.golongan}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {activeDetail.undanganDocId && (
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Lampiran Undangan</p>
+              <a
+                href={`/api/documents/${activeDetail.undanganDocId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold"
+              >
+                <FileText className="w-4 h-4 text-red-600" />
+                {activeDetail.undanganFileName || 'Undangan Kegiatan (PDF)'}
+              </a>
+            </div>
+          )}
+
+          {canAct && (
+            <div className="pt-5 border-t border-slate-100">
+              <p className="text-xs font-bold text-slate-500 mb-3">Tindakan Persetujuan:</p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => handleUpdateStatus('Disetujui')}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl text-sm font-semibold shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {updatingStatus ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  <span>Setujui &amp; Terbitkan ST / SPPD</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => handleUpdateStatus('Ditolak')}
+                  className="flex-1 bg-white hover:bg-red-50 text-red-600 border border-red-200 py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <XCircle className="w-4 h-4" />
+                  <span>Tolak Pengajuan</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeDetail.status === 'Disetujui' && (
+            <div className="pt-5 border-t border-slate-100">
+              <p className="text-xs font-bold text-slate-500 mb-3">Dokumen Resmi Perjalanan Dinas (Siap Cetak / PDF):</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => onPrintDocument('st', activeDetail)}
+                  className="bg-[#811317] hover:bg-[#681014] text-white py-3 px-4 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Cetak / Unduh Surat Tugas (ST)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onPrintDocument('sppd', activeDetail)}
+                  className="bg-slate-800 hover:bg-slate-900 text-white py-3 px-4 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Cetak / Unduh SPPD ({pesertaSorted.length} Peserta)</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ===================== LIST VIEW =====================
+  return (
+    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Pengajuan Perjalanan Dinas</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Kelola usulan perjalanan dinas, persetujuan berjenjang, serta penerbitan ST &amp; SPPD
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setView('create')}
+          className="w-full sm:w-auto bg-[#811317] hover:bg-[#6C1518] text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-red-900/20 flex items-center justify-center gap-2"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Buat Pengajuan</span>
+        </button>
+      </div>
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {FILTER_TABS.map((tab) => {
+            const active = filterStatus === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setFilterStatus(tab)}
+                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors ${
+                  active
+                    ? 'bg-red-50 text-[#811317] border-red-200 font-bold'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {tab}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative md:w-64">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari kegiatan / tujuan..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#881C1F]"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {filteredPengajuan.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400">
+            <FileText className="w-10 h-10 mx-auto mb-3 opacity-40" />
+            <p className="text-sm font-semibold text-slate-500">Belum ada pengajuan perjalanan dinas.</p>
+            <p className="text-xs mt-1">Klik &ldquo;Buat Pengajuan&rdquo; untuk memulai usulan baru.</p>
+          </div>
+        ) : (
+          filteredPengajuan.map((p) => {
+            const pesertaCount = parseDaftarPeserta(p.peserta, pegawai).length;
+            return (
+              <div
+                key={p.id}
+                className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-red-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                      {p.kodePengajuan}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#811317]">
+                      {p.kategori}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass(p.status)}`}>
+                      {p.status}
+                    </span>
+                    {p.nomorSt && (
+                      <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                        ST: {p.nomorSt}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">{p.judul}</h3>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-[#811317]" /> {p.tujuan}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" /> {p.tglBerangkat} s.d. {p.tglKembali}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Car className="w-3.5 h-3.5 text-slate-400" /> {p.transportasi}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-slate-400" /> {pesertaCount} Peserta
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {p.status === 'Disetujui' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onPrintDocument('st', p)}
+                        className="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#811317] text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> ST
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onPrintDocument('sppd', p)}
+                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> SPPD
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(p.id);
+                      setView('detail');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Detail
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

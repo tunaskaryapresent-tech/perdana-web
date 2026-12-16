@@ -1,0 +1,40 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
+
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ ok: false, message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const docId = parseInt(id, 10);
+    if (!docId) {
+      return NextResponse.json({ ok: false, message: 'ID dokumen tidak valid.' }, { status: 400 });
+    }
+
+    const doc = await prisma.document.findUnique({ where: { id: docId } });
+    if (!doc) {
+      return NextResponse.json({ ok: false, message: 'Dokumen tidak ditemukan.' }, { status: 404 });
+    }
+
+    const buffer = Buffer.from(doc.contentBase64, 'base64');
+    return new NextResponse(buffer, {
+      headers: {
+        'Content-Type': doc.mimeType || 'application/octet-stream',
+        'Content-Disposition': `inline; filename="${encodeURIComponent(doc.fileName)}"`,
+        'Cache-Control': 'private, max-age=3600',
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, message: 'Gagal mengambil dokumen: ' + (error instanceof Error ? error.message : String(error)) },
+      { status: 500 }
+    );
+  }
+}

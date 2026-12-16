@@ -1,0 +1,561 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  CloudUpload,
+  KeyRound,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import { PNS_RANKS, PPPK_RANKS, SUBBAGIAN_LIST, hitungBobotHierarkiPegawai } from '@/lib/perdana';
+import type { PegawaiItem, RoleName } from '@/lib/types';
+
+interface Props {
+  pegawai: PegawaiItem[];
+  isAdmin: boolean;
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string, type?: 'success' | 'error') => void;
+}
+
+const emptyForm = {
+  id: 0,
+  namaBelakang: '',
+  password: '',
+  gigit: '',
+  namaLengkap: '',
+  jabatan: '',
+  tingkatJabatan: '',
+  statusKepegawaian: 'PNS',
+  golongan: '',
+  subbagian: '',
+  email: '',
+  telepon: '',
+  peranSistem: 'Pegawai' as RoleName,
+  isKomisaris: false,
+};
+
+export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Props) {
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const sortedPegawai = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...pegawai]
+      .filter((p) => {
+        if (!q) return true;
+        return (
+          p.namaLengkap.toLowerCase().includes(q) ||
+          p.namaBelakang.toLowerCase().includes(q) ||
+          p.gigit.toLowerCase().includes(q) ||
+          p.jabatan.toLowerCase().includes(q) ||
+          p.peranSistem.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const wa = hitungBobotHierarkiPegawai(a);
+        const wb = hitungBobotHierarkiPegawai(b);
+        if (wa !== wb) return wa - wb;
+        return a.namaLengkap.localeCompare(b.namaLengkap);
+      });
+  }, [pegawai, search]);
+
+  const isKomisionerJab = form.jabatan === 'Ketua KPU' || form.jabatan === 'Anggota KPU' || form.jabatan === 'Ketua' || form.jabatan === 'Anggota';
+  const isSekretarisJab = form.jabatan === 'Sekretaris';
+
+  function openCreate() {
+    setForm({ ...emptyForm });
+    setModalOpen(true);
+  }
+
+  function openEdit(p: PegawaiItem) {
+    setForm({
+      id: p.id,
+      namaBelakang: p.namaBelakang,
+      password: '',
+      gigit: p.gigit === '-' ? '' : p.gigit,
+      namaLengkap: p.namaLengkap,
+      jabatan: p.jabatan,
+      tingkatJabatan: p.tingkatJabatan === '-' ? '' : p.tingkatJabatan,
+      statusKepegawaian: p.statusKepegawaian || 'PNS',
+      golongan: p.golongan === '-' ? '' : p.golongan,
+      subbagian: p.subbagian === '-' ? '' : p.subbagian,
+      email: p.email === '-' ? '' : p.email,
+      telepon: p.telepon === '-' ? '' : p.telepon,
+      peranSistem: p.peranSistem,
+      isKomisaris: p.isKomisaris,
+    });
+    setModalOpen(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/pegawai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: form.id ? 'update' : 'create',
+          ...form,
+          isKomisaris: isKomisionerJab || form.isKomisaris,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal menyimpan pegawai.', 'error');
+        return;
+      }
+      onToast(json.message);
+      setModalOpen(false);
+      await onRefresh();
+    } catch {
+      onToast('Kesalahan jaringan saat menyimpan pegawai.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSyncOfficial() {
+    setSyncing(true);
+    try {
+      const res = await fetch('/api/pegawai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'syncOfficial' }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal menyinkronkan pegawai.', 'error');
+        return;
+      }
+      onToast(json.message);
+      await onRefresh();
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  async function handleResetPassword(p: PegawaiItem) {
+    if (!confirm(`Reset kata sandi "${p.namaLengkap}" ke kata sandi default ("kpu")?`)) return;
+    try {
+      const res = await fetch('/api/pegawai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resetPassword', id: p.id }),
+      });
+      const json = await res.json();
+      onToast(json.message || 'Selesai', json.ok ? 'success' : 'error');
+    } catch {
+      onToast('Gagal mereset kata sandi.', 'error');
+    }
+  }
+
+  async function handleDelete(p: PegawaiItem) {
+    if (!confirm(`Nonaktifkan pegawai "${p.namaLengkap}"?`)) return;
+    try {
+      const res = await fetch('/api/pegawai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id: p.id }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal menghapus.', 'error');
+        return;
+      }
+      onToast(json.message);
+      await onRefresh();
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    }
+  }
+
+  const rankOptions =
+    form.statusKepegawaian === 'PNS'
+      ? PNS_RANKS
+      : form.statusKepegawaian === 'PPPK'
+        ? PPPK_RANKS
+        : [];
+
+  return (
+    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+        <div>
+          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Data Pegawai</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Kelola data pegawai &amp; Komisioner KPU Kabupaten Sukabumi ({pegawai.length} aktif)
+          </p>
+        </div>
+        {isAdmin && (
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={handleSyncOfficial}
+              disabled={syncing}
+              className="w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
+              <span>{syncing ? 'Menyinkronkan...' : 'Sinkron 37 Pegawai Resmi'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="w-full sm:w-auto bg-[#811317] hover:bg-[#6C1518] text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-red-900/20 transition-all flex items-center justify-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Pegawai</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Search bar */}
+      <div className="relative max-w-md">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari nama, NIP/GIGIT, jabatan, atau role..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
+        />
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[540px]">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs text-slate-700 font-bold bg-slate-50/70">
+                <th className="py-3.5 px-4 hidden sm:table-cell">NIP / GIGIT</th>
+                <th className="py-3.5 px-4 min-w-[210px]">Nama Pegawai</th>
+                <th className="py-3.5 px-4">Jabatan &amp; Golongan</th>
+                <th className="py-3.5 px-4 hidden md:table-cell">Email</th>
+                <th className="py-3.5 px-4 hidden lg:table-cell">Telepon</th>
+                {isAdmin && <th className="py-3.5 px-4 text-center">Aksi</th>}
+              </tr>
+            </thead>
+            <tbody className="text-sm text-slate-600 divide-y divide-slate-50">
+              {sortedPegawai.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-16 text-center text-slate-400">
+                    <Users className="w-10 h-10 mx-auto mb-3 opacity-40" />
+                    <p className="text-sm font-semibold text-slate-500">Data pegawai tidak ditemukan.</p>
+                  </td>
+                </tr>
+              ) : (
+                sortedPegawai.map((p) => {
+                  const roleBadgeColor =
+                    p.peranSistem === 'Admin'
+                      ? 'bg-red-100 text-red-800'
+                      : p.peranSistem === 'Sekretaris'
+                        ? 'bg-blue-100 text-blue-800'
+                        : 'bg-slate-100 text-slate-700';
+
+                  return (
+                    <tr key={p.id} className="even:bg-slate-50/40 hover:bg-[#FDE8E8]/40 transition-colors">
+                      <td className="py-3.5 px-4 hidden sm:table-cell text-xs font-mono text-slate-700 whitespace-nowrap">
+                        {p.gigit || '-'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-[#E5484D] text-white flex items-center justify-center text-xs font-bold shadow-sm shrink-0">
+                            {(p.namaLengkap || 'U').charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-800 text-xs sm:text-sm block leading-snug">
+                              {p.namaLengkap}
+                            </span>
+                            <div className="text-[10px] text-slate-400 font-mono sm:hidden">
+                              {p.gigit && p.gigit !== '-' ? p.gigit : ''}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                              {p.isKomisaris && (
+                                <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-[9px] rounded-md font-bold uppercase">
+                                  Komisioner
+                                </span>
+                              )}
+                              <span className={`px-2 py-0.5 ${roleBadgeColor} text-[9px] rounded-md font-bold uppercase`}>
+                                {p.peranSistem}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs">
+                        <div className="font-semibold text-slate-800">{p.jabatan}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {p.golongan !== '-' ? p.golongan : p.statusKepegawaian}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-500 hidden md:table-cell text-xs">{p.email}</td>
+                      <td className="py-3.5 px-4 text-slate-500 hidden lg:table-cell text-xs">{p.telepon}</td>
+                      {isAdmin && (
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                          <div className="flex justify-center items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(p)}
+                              className="p-2 rounded-lg hover:bg-emerald-50 text-emerald-600 transition-colors"
+                              title="Edit Pegawai"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleResetPassword(p)}
+                              className="p-2 rounded-lg hover:bg-amber-50 text-amber-600 transition-colors"
+                              title="Reset Kata Sandi"
+                            >
+                              <KeyRound className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(p)}
+                              className="p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors"
+                              title="Nonaktifkan"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal Tambah / Edit Pegawai */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setModalOpen(false)}
+          />
+          <div className="relative bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center shrink-0">
+              <h3 className="text-lg font-bold text-[#811317]">
+                {form.id ? 'Edit Data Pegawai' : 'Tambah Pegawai Baru'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Nama Panggilan (Username) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.namaBelakang}
+                    onChange={(e) => setForm({ ...form, namaBelakang: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Kata Sandi {form.id ? '(Kosongkan jika tidak diubah)' : '*'}
+                  </label>
+                  <input
+                    type="password"
+                    required={!form.id}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder={form.id ? '••••••••' : 'Default: kpu'}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Nama Lengkap &amp; Gelar *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.namaLengkap}
+                    onChange={(e) => setForm({ ...form, namaLengkap: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Jabatan *</label>
+                  <select
+                    required
+                    value={form.jabatan}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({
+                        ...form,
+                        jabatan: val,
+                        isKomisaris: val === 'Ketua KPU' || val === 'Anggota KPU',
+                      });
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
+                  >
+                    <option value="" disabled>
+                      Pilih Jabatan
+                    </option>
+                    <option value="Ketua KPU">Ketua KPU</option>
+                    <option value="Anggota KPU">Anggota KPU</option>
+                    <option value="Sekretaris">Sekretaris</option>
+                    <option value="Kasubbag">Kasubbag</option>
+                    <option value="Fungsional Umum">Fungsional Umum</option>
+                    <option value="Ahli Pertama-Penata Kelola Pemilu">Ahli Pertama-Penata Kelola Pemilu</option>
+                    <option value="Pelaksana">Pelaksana / Staf</option>
+                  </select>
+                </div>
+
+                {!isKomisionerJab && (
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">NIP / GIGIT / NIK</label>
+                    <input
+                      type="text"
+                      value={form.gigit}
+                      onChange={(e) => setForm({ ...form, gigit: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                    />
+                  </div>
+                )}
+
+                {!isKomisionerJab && (
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Tingkat Jabatan</label>
+                    <input
+                      type="text"
+                      value={form.tingkatJabatan}
+                      onChange={(e) => setForm({ ...form, tingkatJabatan: e.target.value })}
+                      placeholder="Contoh: Kasubbag, Fungsional, Pelaksana"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Status Kepegawaian *</label>
+                  <select
+                    required
+                    value={form.statusKepegawaian}
+                    onChange={(e) => setForm({ ...form, statusKepegawaian: e.target.value, golongan: '' })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
+                  >
+                    <option value="PNS">PNS</option>
+                    <option value="PPPK">PPPK</option>
+                    <option value="Non-ASN">PPNPN / Non-ASN</option>
+                    <option value="Komisioner KPU">Komisioner KPU</option>
+                  </select>
+                </div>
+
+                {rankOptions.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Pangkat &amp; Golongan Ruang</label>
+                    <select
+                      value={form.golongan}
+                      onChange={(e) => setForm({ ...form, golongan: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
+                    >
+                      <option value="">Pilih Pangkat / Golongan</option>
+                      {rankOptions.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                      {form.golongan && !rankOptions.includes(form.golongan) && (
+                        <option value={form.golongan}>{form.golongan}</option>
+                      )}
+                    </select>
+                  </div>
+                )}
+
+                {!isKomisionerJab && !isSekretarisJab && (
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Subbagian</label>
+                    <select
+                      value={form.subbagian}
+                      onChange={(e) => setForm({ ...form, subbagian: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
+                    >
+                      <option value="">Pilih Subbagian</option>
+                      {SUBBAGIAN_LIST.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Telepon / WhatsApp</label>
+                  <input
+                    type="tel"
+                    value={form.telepon}
+                    onChange={(e) => setForm({ ...form, telepon: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Peran Sistem (RBAC) *</label>
+                  <select
+                    required
+                    value={form.peranSistem}
+                    onChange={(e) => setForm({ ...form, peranSistem: e.target.value as RoleName })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
+                  >
+                    <option value="Admin">Admin</option>
+                    <option value="Sekretaris">Sekretaris</option>
+                    <option value="Pegawai">Pegawai</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex-1 bg-[#811317] hover:bg-[#681014] text-white font-semibold py-3 rounded-xl text-sm shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{saving ? 'Menyimpan...' : 'Simpan Data Pegawai'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="sm:w-40 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 py-3 rounded-xl text-sm font-semibold"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

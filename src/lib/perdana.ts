@@ -1,0 +1,385 @@
+import type { MenuId, PegawaiItem, PengajuanItem, RoleName, SatkerConfig, ScheduleConflict } from './types';
+
+export const SATKER_CONFIG: SatkerConfig = {
+  name: process.env.NEXT_PUBLIC_SATKER_NAME || 'KPU Kabupaten Sukabumi',
+  code: process.env.NEXT_PUBLIC_SATKER_CODE || '657012',
+  address: 'Jl. Siliwangi No. 92, Cibadak, Kab. Sukabumi, Jawa Barat',
+  city: 'Sukabumi',
+  defaultPpkName: 'NANANG SETIADI, S.Sos.',
+  defaultPpkNip: '19740210 200212 1 005',
+  defaultBendaharaName: 'ERI SOPYAN',
+  defaultBendaharaNip: '19740705 201407 1 003',
+};
+
+export const ALL_MENUS: { id: MenuId; name: string }[] = [
+  { id: 'dasbor', name: 'Dasbor' },
+  { id: 'pegawai', name: 'Data Pegawai' },
+  { id: 'pengajuan', name: 'Pengajuan' },
+  { id: 'pembayaran', name: 'Pembayaran' },
+  { id: 'laporan', name: 'Laporan Perjalanan' },
+  { id: 'analitik', name: 'Analitik' },
+  { id: 'lacak', name: 'Lacak Pengajuan' },
+  { id: 'pengaturan', name: 'Pengaturan' },
+  { id: 'profil', name: 'Profil' },
+];
+
+export const DEFAULT_ROLE_MAP: Record<RoleName, MenuId[]> = {
+  Admin: ['dasbor', 'pegawai', 'pengajuan', 'pembayaran', 'laporan', 'analitik', 'lacak', 'pengaturan', 'profil'],
+  Sekretaris: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'profil'],
+  Pegawai: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'profil'],
+};
+
+export const PNS_RANKS = [
+  'II/a - Pengatur Muda',
+  'II/b - Pengatur Muda Tk. I',
+  'II/c - Pengatur',
+  'II/d - Pengatur Tk. I',
+  'III/a - Penata Muda',
+  'III/b - Penata Muda Tk. I',
+  'III/c - Penata',
+  'III/d - Penata Tk. I',
+  'IV/a - Pembina',
+  'IV/b - Pembina Tk. I',
+  'IV/c - Pembina Utama Muda',
+  'IV/d - Pembina Utama Madya',
+  'IV/e - Pembina Utama',
+];
+
+export const PPPK_RANKS = [
+  'Golongan V',
+  'Golongan VI',
+  'Golongan VII',
+  'Golongan VIII',
+  'Golongan IX',
+  'Golongan X',
+  'Golongan XI',
+  'Golongan XII',
+  'Golongan XIII',
+  'Golongan XIV',
+  'Golongan XV',
+  'Golongan XVI',
+  'Golongan XVII',
+];
+
+export const SUBBAGIAN_LIST = [
+  'Keuangan, Umum dan Logistik',
+  'Sosialisasi, Pendidikan Pemilih, Partisipasi Masyarakat, dan SDM',
+  'Perencanaan, Data dan Informasi',
+  'Teknis Penyelenggaraan dan Hukum',
+];
+
+export const SUMBER_DANA_LIST = [
+  { value: 'APBN (DIPA KPU)', label: 'APBN (DIPA KPU Satker Sukabumi)' },
+  { value: 'Dana Hibah Pilkada (NPHD)', label: 'Dana Hibah Pilkada (NPHD Pemda Kab. Sukabumi)' },
+  { value: 'Dana Hibah Pemprov Jabar', label: 'Dana Hibah Pemprov Jawa Barat' },
+];
+
+export const MAK_LIST = [
+  { value: '524111', label: '524111 - Belanja Perjalanan Dinas Biasa' },
+  { value: '524113', label: '524113 - Belanja Perjalanan Dinas Dalam Kota' },
+  { value: '524114', label: '524114 - Belanja Paket Meeting Dalam Kota (Fullboard/Fullday)' },
+  { value: '524119', label: '524119 - Belanja Paket Meeting Luar Kota' },
+  { value: '521219', label: '521219 - Belanja Non-Operasional Lainnya (Hibah Pilkada)' },
+];
+
+export const BULAN_INDO = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+export function formatTanggalIndo(dateStr?: string | null): string {
+  if (!dateStr) return '-';
+  const parts = String(dateStr).slice(0, 10).split('-');
+  if (parts.length === 3) {
+    const tahun = parseInt(parts[0], 10);
+    const bulan = parseInt(parts[1], 10) - 1;
+    const tanggal = parseInt(parts[2], 10);
+    if (!Number.isNaN(tahun) && !Number.isNaN(bulan) && !Number.isNaN(tanggal)) {
+      const dateObj = new Date(tahun, bulan, tanggal);
+      return `${HARI_INDO[dateObj.getDay()]}, ${tanggal} ${BULAN_INDO[bulan]} ${tahun}`;
+    }
+  }
+  const d = new Date(dateStr);
+  if (!Number.isNaN(d.getTime())) {
+    return `${HARI_INDO[d.getDay()]}, ${d.getDate()} ${BULAN_INDO[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  return String(dateStr);
+}
+
+export function formatTanggalSingkat(dateStr?: string | null): string {
+  if (!dateStr) return '-';
+  const parts = String(dateStr).slice(0, 10).split('-');
+  if (parts.length === 3) {
+    const tahun = parseInt(parts[0], 10);
+    const bulan = parseInt(parts[1], 10) - 1;
+    const tanggal = parseInt(parts[2], 10);
+    if (!Number.isNaN(tahun) && !Number.isNaN(bulan) && !Number.isNaN(tanggal)) {
+      return `${tanggal} ${BULAN_INDO[bulan]} ${tahun}`;
+    }
+  }
+  const d = new Date(dateStr);
+  if (!Number.isNaN(d.getTime())) {
+    return `${d.getDate()} ${BULAN_INDO[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  return String(dateStr);
+}
+
+export function formatRupiah(value: number): string {
+  const num = Number(value) || 0;
+  return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+}
+
+export function terbilang(angkaRaw: number): string {
+  const angka = Math.floor(Math.abs(Number(angkaRaw) || 0));
+  if (angka === 0) return 'Nol';
+  const bilangan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+
+  function convert(n: number): string {
+    if (n < 12) return bilangan[n];
+    if (n < 20) return `${convert(n - 10)} Belas`;
+    if (n < 100) return `${convert(Math.floor(n / 10))} Puluh${n % 10 ? ' ' + convert(n % 10) : ''}`;
+    if (n < 200) return `Seratus${n - 100 ? ' ' + convert(n - 100) : ''}`;
+    if (n < 1000) return `${convert(Math.floor(n / 100))} Ratus${n % 100 ? ' ' + convert(n % 100) : ''}`;
+    if (n < 2000) return `Seribu${n - 1000 ? ' ' + convert(n - 1000) : ''}`;
+    if (n < 1000000) return `${convert(Math.floor(n / 1000))} Ribu${n % 1000 ? ' ' + convert(n % 1000) : ''}`;
+    if (n < 1000000000) return `${convert(Math.floor(n / 1000000))} Juta${n % 1000000 ? ' ' + convert(n % 1000000) : ''}`;
+    return `${convert(Math.floor(n / 1000000000))} Miliar${n % 1000000000 ? ' ' + convert(n % 1000000000) : ''}`;
+  }
+
+  return convert(angka).replace(/\s+/g, ' ').trim();
+}
+
+export function hitungLamaHari(tglBerangkat?: string, tglKembali?: string): number {
+  if (!tglBerangkat || !tglKembali) return 1;
+  const p1 = tglBerangkat.slice(0, 10).split('-').map(Number);
+  const p2 = tglKembali.slice(0, 10).split('-').map(Number);
+  if (p1.length !== 3 || p2.length !== 3) return 1;
+  const d1 = new Date(p1[0], p1[1] - 1, p1[2]);
+  const d2 = new Date(p2[0], p2[1] - 1, p2[2]);
+  const diffDays = Math.round(Math.abs(d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+  return Math.max(1, diffDays);
+}
+
+export function formatLamaHari(tglBerangkat?: string, tglKembali?: string): string {
+  const days = hitungLamaHari(tglBerangkat, tglKembali);
+  return `${days} (${terbilang(days)}) Hari`;
+}
+
+export function parseDaftarPeserta(
+  rawPeserta: string | string[] | null | undefined,
+  dbUsers: Partial<PegawaiItem>[] = []
+): string[] {
+  if (!rawPeserta) return [];
+  if (Array.isArray(rawPeserta)) {
+    return rawPeserta.map((n) => String(n).trim()).filter(Boolean);
+  }
+  const str = String(rawPeserta).trim();
+  if (!str) return [];
+
+  if (str.includes(';') || str.includes('\n') || str.includes('|')) {
+    return str
+      .split(/[;\n|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  const allKnown: string[] = [];
+  for (const u of dbUsers) {
+    if (u.namaLengkap) allKnown.push(String(u.namaLengkap).trim());
+  }
+
+  const uniqueKnown = [...new Set(allKnown)].sort((a, b) => b.length - a.length);
+  let testStr = str;
+  const tokens: { token: string; name: string }[] = [];
+
+  uniqueKnown.forEach((knownName, idx) => {
+    if (!knownName) return;
+    const escaped = knownName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escaped, 'gi');
+    if (re.test(testStr)) {
+      const token = `__TOKEN_PESERTA_${idx}__`;
+      tokens.push({ token, name: knownName });
+      testStr = testStr.replace(re, token);
+    }
+  });
+
+  if (tokens.length > 0) {
+    const parts = testStr
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const result: string[] = [];
+    for (const part of parts) {
+      let replaced = part;
+      for (const t of tokens) {
+        if (replaced.includes(t.token)) {
+          replaced = replaced.replace(t.token, t.name);
+        }
+      }
+      if (replaced.trim()) result.push(replaced.trim());
+    }
+    if (result.length > 0) return result;
+  }
+
+  const rawParts = str
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const combined: string[] = [];
+  const gelarRegex =
+    /^(S\.|M\.|Drs\b|Dra\b|Ir\b|Dr\b|Prof\b|H\.|Hj\.|SH\b|S\.H\b|MH\b|M\.H\b|SE\b|S\.E\b|MM\b|M\.M\b|ST\b|S\.T\b|SP\b|S\.P\b|S\.Kom|M\.Si|S\.Sos|S\.IP|S\.Pd|S\.Si|M\.Kom|M\.Sc|A\.Md|Ph\.D)/i;
+
+  for (const part of rawParts) {
+    const pTrim = part.trim();
+    if (combined.length > 0 && (gelarRegex.test(pTrim) || (pTrim.length <= 5 && /^[A-Z]/.test(pTrim)))) {
+      combined[combined.length - 1] += ', ' + pTrim;
+    } else {
+      combined.push(pTrim);
+    }
+  }
+
+  return combined;
+}
+
+export function cariUserDiList<T extends Partial<PegawaiItem>>(nama: string, dbUsers: T[]): T | null {
+  if (!nama || !Array.isArray(dbUsers)) return null;
+  const clean = String(nama).trim().toLowerCase();
+  return (
+    dbUsers.find((u) => {
+      const nl = String(u.namaLengkap || '').trim().toLowerCase();
+      const nb = String(u.namaBelakang || '').trim().toLowerCase();
+      return nl === clean || nb === clean || (clean.length >= 4 && (nl.includes(clean) || clean.includes(nl)));
+    }) || null
+  );
+}
+
+export function hitungBobotHierarkiPegawai(user: Partial<PegawaiItem> | null | undefined): number {
+  if (!user) return 99;
+  const jab = String(user.jabatan || '').toUpperCase();
+  const tk = String(user.tingkatJabatan || '').toUpperCase();
+  const stat = String(user.statusKepegawaian || '').toUpperCase();
+  const gol = String(user.golongan || '').toUpperCase();
+
+  // 1. KELOMPOK KOMISIONER
+  if (jab.includes('KETUA') || tk.includes('KETUA')) return 1;
+  if (jab.includes('ANGGOTA') || tk.includes('ANGGOTA') || stat.includes('KOMISIONER') || gol.includes('KOMISIONER')) {
+    return 2;
+  }
+
+  // 2. KELOMPOK SEKRETARIAT
+  if (jab.includes('SEKRETARIS') || tk.includes('SEKRETARIS')) return 3;
+  if (jab.includes('KASUBBAG') || jab.includes('KASUBAG') || tk.includes('KASUBBAG') || tk.includes('KASUBAG')) {
+    return 4;
+  }
+
+  const isPNS = stat.includes('PNS') || stat.includes('CPNS');
+  const isFungsional =
+    jab.includes('FUNGSIONAL') ||
+    tk.includes('FUNGSIONAL') ||
+    jab.includes('AHLI') ||
+    tk.includes('AHLI') ||
+    jab.includes('PRANATA') ||
+    tk.includes('PRANATA') ||
+    jab.includes('ARSIPARIS') ||
+    jab.includes('PENATA KELOLA');
+
+  if (isPNS && isFungsional) return 5;
+  if (!stat.includes('PPPK') && !stat.includes('NON-ASN') && !stat.includes('PPNPN') && isFungsional) return 5;
+  if (isPNS) return 6;
+
+  if (stat.includes('PPPK') || gol.includes('PPPK') || jab.includes('PPPK')) {
+    return isFungsional ? 7.1 : 7.2;
+  }
+
+  if (stat.includes('NON-ASN') || stat.includes('PPNPN') || jab.includes('PPNPN') || gol.includes('PPNPN')) {
+    return 8;
+  }
+
+  return 90;
+}
+
+export function sortPesertaByHierarki(listNama: string[], dbUsers: Partial<PegawaiItem>[]): string[] {
+  return [...listNama].sort((namaA, namaB) => {
+    const userA = cariUserDiList(namaA, dbUsers);
+    const userB = cariUserDiList(namaB, dbUsers);
+    const bobotA = hitungBobotHierarkiPegawai(userA);
+    const bobotB = hitungBobotHierarkiPegawai(userB);
+    if (bobotA !== bobotB) return bobotA - bobotB;
+    return String(namaA).localeCompare(String(namaB));
+  });
+}
+
+export function resolveSignatory(kategori: string, dbUsers: Partial<PegawaiItem>[]) {
+  const kat = String(kategori || '').toLowerCase();
+  if (kat.includes('komisioner')) {
+    const ketua = dbUsers.find((u) => String(u.jabatan || '').toUpperCase().includes('KETUA'));
+    return {
+      namaTtd: ketua?.namaLengkap || 'KASMIN BELLE',
+      nipTtd: '',
+      jabatanTtd: 'Ketua',
+      barisNip: '',
+    };
+  }
+
+  const sekretaris = dbUsers.find((u) => String(u.jabatan || '').toUpperCase().includes('SEKRETARIS'));
+  const nip = sekretaris?.gigit && sekretaris.gigit !== '-' ? sekretaris.gigit : '198308112010121007';
+  return {
+    namaTtd: sekretaris?.namaLengkap || 'ARIS SETIAWAN, S.Kom., M.Si',
+    nipTtd: nip,
+    jabatanTtd: 'Sekretaris',
+    barisNip: nip && nip !== '-' ? `NIP. ${nip}` : '',
+  };
+}
+
+export function checkScheduleConflicts(
+  pesertaList: string[],
+  tglBerangkat: string,
+  tglKembali: string,
+  existingPengajuan: PengajuanItem[],
+  excludeKode?: string
+): ScheduleConflict[] {
+  if (!pesertaList.length || !tglBerangkat || !tglKembali) return [];
+  const startReq = new Date(tglBerangkat).getTime();
+  const endReq = new Date(tglKembali).getTime();
+  if (Number.isNaN(startReq) || Number.isNaN(endReq)) return [];
+
+  const conflicts: ScheduleConflict[] = [];
+  for (const p of existingPengajuan) {
+    if (p.kodePengajuan === excludeKode || p.status === 'Ditolak') continue;
+    const pStart = new Date(p.tglBerangkat).getTime();
+    const pEnd = new Date(p.tglKembali).getTime();
+    if (Number.isNaN(pStart) || Number.isNaN(pEnd)) continue;
+
+    if (startReq <= pEnd && endReq >= pStart) {
+      const pPeserta = parseDaftarPeserta(p.peserta).map((n) => n.trim().toLowerCase());
+      for (const nama of pesertaList) {
+        const cleanNama = String(nama).trim().toLowerCase();
+        const matched = pPeserta.some((existing) => existing.includes(cleanNama) || cleanNama.includes(existing));
+        if (matched) {
+          conflicts.push({
+            nama,
+            kodePengajuan: p.kodePengajuan,
+            judul: p.judul,
+            tujuan: p.tujuan,
+            tglBerangkat: p.tglBerangkat,
+            tglKembali: p.tglKembali,
+            status: p.status,
+          });
+        }
+      }
+    }
+  }
+  return conflicts;
+}

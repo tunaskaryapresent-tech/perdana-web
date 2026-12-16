@@ -1,0 +1,714 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  Loader2,
+  Printer,
+  Receipt,
+  Send,
+  ShieldCheck,
+  Wallet,
+  X,
+  XCircle,
+} from 'lucide-react';
+import {
+  MAK_LIST,
+  SUMBER_DANA_LIST,
+  cariUserDiList,
+  formatLamaHari,
+  formatRupiah,
+  formatTanggalSingkat,
+  parseDaftarPeserta,
+  sortPesertaByHierarki,
+  terbilang,
+} from '@/lib/perdana';
+import type {
+  LaporanItem,
+  PegawaiItem,
+  PembayaranItem,
+  PengajuanItem,
+  PesertaBiayaItem,
+  RoleName,
+  SatkerConfig,
+} from '@/lib/types';
+
+interface Props {
+  pembayaran: PembayaranItem[];
+  pengajuan: PengajuanItem[];
+  laporan: LaporanItem[];
+  pegawai: PegawaiItem[];
+  satker: SatkerConfig;
+  userRole: RoleName;
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string, type?: 'success' | 'error') => void;
+  onPrintDocument: (type: 'rpd' | 'kuitansi', item: PembayaranItem) => void;
+}
+
+export default function PembayaranPage({
+  pembayaran,
+  pengajuan,
+  laporan,
+  pegawai,
+  satker,
+  userRole,
+  onRefresh,
+  onToast,
+  onPrintDocument,
+}: Props) {
+  const [tab, setTab] = useState<'daftar' | 'buat'>('daftar');
+  const [selectedKodePengajuan, setSelectedKodePengajuan] = useState('');
+  const [sumberDana, setSumberDana] = useState(SUMBER_DANA_LIST[0].value);
+  const [akunBelanja, setAkunBelanja] = useState('524111');
+  const [kodeKegiatan, setKodeKegiatan] = useState(
+    '076.01.GG.2148.QBA.001 - Dukungan Operasional Tugas Teknis KPU'
+  );
+  const [namaPpk, setNamaPpk] = useState(satker.defaultPpkName);
+  const [nipPpk, setNipPpk] = useState(satker.defaultPpkNip);
+  const [namaBendahara, setNamaBendahara] = useState(satker.defaultBendaharaName);
+  const [nipBendahara, setNipBendahara] = useState(satker.defaultBendaharaNip);
+  const [biayaList, setBiayaList] = useState<PesertaBiayaItem[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [detailModal, setDetailModal] = useState<PembayaranItem | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
+
+  // Only Pengajuan whose Laporan is Selesai (Telah di-TTD)
+  const eligiblePengajuan = useMemo(() => {
+    const validCodes = new Set<string>();
+    for (const l of laporan) {
+      if (l.status.includes('Selesai')) {
+        l.pengajuanIds
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((c) => validCodes.add(c));
+      }
+    }
+    return pengajuan.filter((p) => validCodes.has(p.kodePengajuan));
+  }, [laporan, pengajuan]);
+
+  const selectedTrip = useMemo(
+    () => eligiblePengajuan.find((p) => p.kodePengajuan === selectedKodePengajuan) || null,
+    [eligiblePengajuan, selectedKodePengajuan]
+  );
+
+  function handleSelectTrip(kode: string) {
+    setSelectedKodePengajuan(kode);
+    const trip = eligiblePengajuan.find((p) => p.kodePengajuan === kode);
+    if (!trip) {
+      setBiayaList([]);
+      return;
+    }
+    const sortedNames = sortPesertaByHierarki(parseDaftarPeserta(trip.peserta, pegawai), pegawai);
+    setBiayaList(
+      sortedNames.map((nama) => {
+        const u = cariUserDiList(nama, pegawai);
+        return {
+          nama: u?.namaLengkap || nama,
+          nip: u?.gigit || '-',
+          golongan: u?.golongan || '-',
+          jabatan: u?.jabatan || '-',
+          harian: 0,
+          transport: 0,
+          bensin: 0,
+          hotel: 0,
+          representasi: 0,
+          total: 0,
+        };
+      })
+    );
+  }
+
+  function handleSumberDanaChange(val: string) {
+    setSumberDana(val);
+    if (val.includes('Pilkada')) {
+      setAkunBelanja('521219');
+      setKodeKegiatan('HIBAH.PILKADA.NPHD - Operasional Tahapan Pemilihan Bupati & Wakil Bupati');
+    } else if (val.includes('Pemprov')) {
+      setAkunBelanja('521219');
+      setKodeKegiatan('HIBAH.PEMPROV.JABAR - Dukungan Operasional Pemilihan Gubernur');
+    } else {
+      setAkunBelanja('524111');
+      setKodeKegiatan('076.01.GG.2148.QBA.001 - Dukungan Operasional Tugas Teknis KPU');
+    }
+  }
+
+  function updateBiayaField(
+    index: number,
+    field: 'harian' | 'transport' | 'bensin' | 'hotel' | 'representasi',
+    val: string
+  ) {
+    const num = Math.max(0, parseInt(val.replace(/[^\d]/g, ''), 10) || 0);
+    setBiayaList((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const next = { ...item, [field]: num };
+        next.total = next.harian + next.transport + next.bensin + next.hotel + next.representasi;
+        return next;
+      })
+    );
+  }
+
+  const grandTotal = useMemo(() => biayaList.reduce((acc, i) => acc + i.total, 0), [biayaList]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedKodePengajuan || biayaList.length === 0) {
+      onToast('Pilih perjalanan dinas yang telah menyelesaikan Laporan TTD Basah.', 'error');
+      return;
+    }
+    if (grandTotal <= 0) {
+      onToast('Isi minimal satu komponen biaya pembayaran.', 'error');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/pembayaran', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          kodePengajuan: selectedKodePengajuan,
+          detailBiaya: biayaList,
+          totalKeseluruhan: grandTotal,
+          sumberDana,
+          akunBelanja,
+          kodeKegiatan,
+          namaPpk,
+          nipPpk,
+          namaBendahara,
+          nipBendahara,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal mengajukan pembayaran.', 'error');
+        return;
+      }
+      onToast(json.message);
+      setSelectedKodePengajuan('');
+      setBiayaList([]);
+      await onRefresh();
+      setTab('daftar');
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleUpdateStatus(item: PembayaranItem, statusBaru: 'Disetujui' | 'Ditolak') {
+    setUpdatingId(item.id);
+    try {
+      const res = await fetch('/api/pembayaran', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'updateStatus', id: item.id, status: statusBaru }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal memperbarui status pembayaran.', 'error');
+        return;
+      }
+      onToast(json.message);
+      await onRefresh();
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  return (
+    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
+      <div>
+        <div className="flex items-center flex-wrap gap-2">
+          <h2 className="text-xl md:text-2xl font-bold text-[#7C1A1D]">Pembayaran Perjalanan Dinas</h2>
+          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-red-100 text-[#811317] border border-red-200 uppercase">
+            PMK SBM
+          </span>
+        </div>
+        <p className="text-xs text-slate-500 mt-1">
+          Penerbitan Rencana Penarikan Dana (RPD) dan Kuitansi terintegrasi APBN &amp; Dana Hibah Pilkada
+        </p>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex justify-center">
+        <div className="bg-white p-1 rounded-full border border-slate-100 shadow-sm inline-flex w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setTab('daftar')}
+            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
+              tab === 'daftar' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Daftar Pembayaran ({pembayaran.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('buat')}
+            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
+              tab === 'buat' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Ajukan Pembayaran Baru
+          </button>
+        </div>
+      </div>
+
+      {tab === 'daftar' ? (
+        <div className="space-y-4">
+          {pembayaran.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400">
+              <Receipt className="w-10 h-10 mx-auto mb-3 opacity-40" />
+              <p className="text-sm font-semibold text-slate-500">Belum ada pengajuan pembayaran.</p>
+              <p className="text-xs mt-1">
+                Pastikan Laporan Perjalanan Dinas telah diunggah TTD Basah terlebih dahulu.
+              </p>
+            </div>
+          ) : (
+            pembayaran.map((item) => {
+              const badge =
+                item.status === 'Disetujui'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : item.status === 'Ditolak'
+                    ? 'bg-red-50 text-red-700 border-red-200'
+                    : 'bg-amber-50 text-amber-700 border-amber-200';
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {item.kodePembayaran}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                        {item.sumberDana} • MAK {item.akunBelanja}
+                      </span>
+                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badge}`}>
+                        {item.status}
+                      </span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900">{item.judulPengajuan}</h3>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                      <span>Tujuan: {item.tujuanPengajuan}</span>
+                      <span>Peserta: {item.detailBiaya.length} orang</span>
+                      <span className="font-extrabold text-[#811317] tabular-nums">
+                        {formatRupiah(item.totalKeseluruhan)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDetailModal(item)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> Rincian
+                    </button>
+
+                    {userRole === 'Admin' && item.status.startsWith('Menunggu') && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={updatingId === item.id}
+                          onClick={() => handleUpdateStatus(item, 'Disetujui')}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                        >
+                          {updatingId === item.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
+                          Setujui
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingId === item.id}
+                          onClick={() => handleUpdateStatus(item, 'Ditolak')}
+                          className="px-3 py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Tolak
+                        </button>
+                      </>
+                    )}
+
+                    {item.status === 'Disetujui' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onPrintDocument('rpd', item)}
+                          className="px-3.5 py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> RPD
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onPrintDocument('kuitansi', item)}
+                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Kuitansi
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="max-w-4xl mx-auto space-y-6">
+          {/* Seksi 1 */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+                1
+              </div>
+              <h3 className="text-sm font-bold text-slate-800">Dasar Penugasan &amp; Laporan Disahkan</h3>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Pilih Perjalanan Dinas (Laporan TTD Basah Selesai) *
+              </label>
+              <select
+                required
+                value={selectedKodePengajuan}
+                onChange={(e) => handleSelectTrip(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+              >
+                <option value="" disabled>
+                  {eligiblePengajuan.length === 0
+                    ? 'Belum ada perjalanan dengan Laporan TTD Basah Selesai'
+                    : '-- Pilih Perjalanan Dinas --'}
+                </option>
+                {eligiblePengajuan.map((p) => (
+                  <option key={p.kodePengajuan} value={p.kodePengajuan}>
+                    {p.kodePengajuan} — {p.judul} ({p.tglBerangkat})
+                  </option>
+                ))}
+              </select>
+            </div>
+            {selectedTrip && (
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Tujuan</span>
+                  <strong>{selectedTrip.tujuan}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Tanggal &amp; Durasi</span>
+                  <strong>
+                    {formatTanggalSingkat(selectedTrip.tglBerangkat)} (
+                    {formatLamaHari(selectedTrip.tglBerangkat, selectedTrip.tglKembali)})
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">No. Surat Tugas</span>
+                  <strong className="font-mono">{selectedTrip.nomorSt || '-'}</strong>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Seksi 2 */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+                2
+              </div>
+              <h3 className="text-sm font-bold text-slate-800">
+                Pembebanan Anggaran (Sumber Dana &amp; Akun Belanja)
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Sumber Dana Pembiayaan *</label>
+                <select
+                  required
+                  value={sumberDana}
+                  onChange={(e) => handleSumberDanaChange(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+                >
+                  {SUMBER_DANA_LIST.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Mata Anggaran Kegiatan (MAK) *
+                </label>
+                <select
+                  required
+                  value={akunBelanja}
+                  onChange={(e) => setAkunBelanja(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+                >
+                  {MAK_LIST.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Kode Kegiatan / Sub-Output (KRO / RO Satker)
+              </label>
+              <input
+                type="text"
+                value={kodeKegiatan}
+                onChange={(e) => setKodeKegiatan(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#881C1F]"
+              />
+            </div>
+          </div>
+
+          {/* Seksi 3 */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+                3
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">Rincian Komponen Biaya per Peserta (PMK SBM)</h3>
+                <p className="text-[11px] text-slate-500">
+                  Uang harian, tiket transport, BBM/tol lokal, hotel at-cost, uang representasi
+                </p>
+              </div>
+            </div>
+
+            {biayaList.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl bg-slate-50">
+                Silakan pilih perjalanan dinas pada Langkah 1 untuk memuat daftar peserta.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {biayaList.map((item, idx) => (
+                  <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          {idx + 1}. {item.nama}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {item.jabatan} • NIP: {item.nip}
+                        </p>
+                      </div>
+                      <span className="text-xs font-extrabold text-[#811317] bg-red-50 px-3 py-1 rounded-lg border border-red-100 tabular-nums">
+                        Subtotal: {formatRupiah(item.total)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                      {(
+                        [
+                          ['harian', 'Uang Harian (Rp)'],
+                          ['transport', 'Tiket Transport (Rp)'],
+                          ['bensin', 'BBM / Lokal (Rp)'],
+                          ['hotel', 'Hotel At-Cost (Rp)'],
+                          ['representasi', 'Representasi (Rp)'],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <div key={field}>
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-1">{label}</label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={1000}
+                            value={item[field] || ''}
+                            onChange={(e) => updateBiayaField(idx, field, e.target.value)}
+                            placeholder="0"
+                            className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-[#881C1F]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="bg-gradient-to-r from-red-50 via-rose-50 to-white p-4 rounded-2xl border border-red-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
+                  Total Pengeluaran Riil (Grand Total)
+                </span>
+                <p className="text-[11px] text-slate-500 italic mt-0.5">
+                  {terbilang(grandTotal)} Rupiah
+                </p>
+              </div>
+              <span className="text-2xl font-black text-[#811317] tabular-nums">
+                {formatRupiah(grandTotal)}
+              </span>
+            </div>
+          </div>
+
+          {/* Seksi 4 */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+                4
+              </div>
+              <h3 className="text-sm font-bold text-slate-800">Pejabat Perbendaharaan Penandatangan</h3>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#811317]" /> Pejabat Pembuat Komitmen (PPK)
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={namaPpk}
+                  onChange={(e) => setNamaPpk(e.target.value)}
+                  placeholder="Nama PPK"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                />
+                <input
+                  type="text"
+                  required
+                  value={nipPpk}
+                  onChange={(e) => setNipPpk(e.target.value)}
+                  placeholder="NIP PPK"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                />
+              </div>
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <Wallet className="w-4 h-4 text-emerald-700" /> Bendahara Pengeluaran
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={namaBendahara}
+                  onChange={(e) => setNamaBendahara(e.target.value)}
+                  placeholder="Nama Bendahara"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                />
+                <input
+                  type="text"
+                  required
+                  value={nipBendahara}
+                  onChange={(e) => setNipBendahara(e.target.value)}
+                  placeholder="NIP Bendahara"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex-1 bg-[#811317] hover:bg-[#681014] text-white py-3.5 rounded-xl text-sm font-bold shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>{submitting ? 'Menyimpan...' : 'Submit Pengajuan Pembayaran'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('daftar')}
+              className="px-6 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 py-3.5 rounded-xl text-sm font-semibold"
+            >
+              Batal
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Detail Breakdown Modal */}
+      {detailModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setDetailModal(null)}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh] overflow-hidden">
+            <div className="p-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">{detailModal.judulPengajuan}</h3>
+                <p className="text-[11px] text-slate-500">
+                  {detailModal.kodePembayaran} • {detailModal.kodePengajuan}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailModal(null)}
+                className="w-8 h-8 rounded-full hover:bg-slate-200 text-slate-500 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl text-xs">
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Sumber Dana</span>
+                  <strong>{detailModal.sumberDana}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">MAK</span>
+                  <strong>{detailModal.akunBelanja}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Status</span>
+                  <strong className="text-[#811317]">{detailModal.status}</strong>
+                </div>
+                <div className="col-span-2 sm:col-span-3 pt-2 border-t border-slate-200">
+                  <span className="text-slate-400 block text-[10px]">Kode Kegiatan</span>
+                  <span className="font-mono text-[11px]">{detailModal.kodeKegiatan}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {detailModal.detailBiaya.map((pst, idx) => (
+                  <div key={idx} className="p-3.5 rounded-xl border border-slate-200 text-xs space-y-2">
+                    <div className="flex justify-between font-bold text-slate-900">
+                      <span>
+                        {idx + 1}. {pst.nama}
+                      </span>
+                      <span className="text-[#811317] tabular-nums">{formatRupiah(pst.total)}</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] text-slate-600">
+                      <div>Harian: {formatRupiah(pst.harian)}</div>
+                      <div>Transport: {formatRupiah(pst.transport)}</div>
+                      <div>Lokal: {formatRupiah(pst.bensin)}</div>
+                      <div>Hotel: {formatRupiah(pst.hotel)}</div>
+                      <div>Repr: {formatRupiah(pst.representasi)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-4 bg-red-50 rounded-xl border border-red-100 flex justify-between items-center">
+                <span className="text-xs font-bold text-slate-700">Total Keseluruhan</span>
+                <span className="text-lg font-black text-[#811317] tabular-nums">
+                  {formatRupiah(detailModal.totalKeseluruhan)}
+                </span>
+              </div>
+            </div>
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailModal(null)}
+                className="px-5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

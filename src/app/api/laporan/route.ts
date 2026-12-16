@@ -1,0 +1,123 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
+import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ ok: false, message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const action = String(body.action || 'create');
+
+    if (action === 'uploadTtd') {
+      const id = Number(body.id);
+      const finalTtdDocId = Number(body.finalTtdDocId);
+      const finalTtdFileName = String(body.finalTtdFileName || 'SCAN_TTD.pdf');
+      if (!id || !finalTtdDocId) {
+        return NextResponse.json({ ok: false, message: 'Dokumen scan TTD basah wajib diunggah.' }, { status: 400 });
+      }
+
+      const existing = await prisma.laporan.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ ok: false, message: 'Laporan tidak ditemukan.' }, { status: 404 });
+      }
+
+      await prisma.laporan.update({
+        where: { id },
+        data: {
+          finalTtdDocId,
+          finalTtdFileName,
+          status: 'Selesai (Telah di-TTD)',
+        },
+      });
+
+      await appendAuditLog(
+        session.kodeUser,
+        session.nama,
+        'Upload TTD Laporan',
+        existing.kodeLaporan,
+        `Dokumen final TTD basah diunggah (${finalTtdFileName}) — Laporan disahkan`
+      );
+
+      return NextResponse.json({
+        ok: true,
+        message: 'Dokumen Final TTD Basah berhasil diunggah. Laporan kini berstatus Selesai.',
+      });
+    }
+
+    // Create new report combining 1 or 2 approved Pengajuan
+    const pengajuanCodes: string[] = Array.isArray(body.pengajuanIds)
+      ? body.pengajuanIds.map(String).filter(Boolean)
+      : [];
+    const deskripsi = String(body.deskripsi || '').trim();
+
+    if (pengajuanCodes.length === 0 || pengajuanCodes.length > 2) {
+      return NextResponse.json(
+        { ok: false, message: 'Pilih minimal 1 dan maksimal 2 perjalanan dinas yang telah disetujui.' },
+        { status: 400 }
+      );
+    }
+
+    if (!deskripsi) {
+      return NextResponse.json({ ok: false, message: 'Deskripsi hasil kegiatan wajib diisi.' }, { status: 400 });
+    }
+
+    const selectedTrips = await prisma.pengajuan.findMany({
+      where: { kodePengajuan: { in: pengajuanCodes }, status: 'Disetujui' },
+    });
+
+    if (selectedTrips.length === 0) {
+      return NextResponse.json(
+        { ok: false, message: 'Perjalanan dinas yang dipilih belum berstatus Disetujui.' },
+        { status: 400 }
+      );
+    }
+
+    const judulGabungan =
+      String(body.judulGabungan || '').trim() || selectedTrips.map((t) => t.judul).join(' & ');
+
+    const kodeLaporan = await generateNextCode('laporan', 'LPR');
+
+    await prisma.laporan.create({
+      data: {
+        kodeLaporan,
+        pengajuanIds: selectedTrips.map((t) => t.kodePengajuan).join(','),
+        judulGabungan,
+        deskripsi,
+        fotoDocId: body.fotoDocId ? Number(body.fotoDocId) : null,
+        fotoFileName: String(body.fotoFileName || ''),
+        hotelDocId: body.hotelDocId ? Number(body.hotelDocId) : null,
+        hotelFileName: String(body.hotelFileName || ''),
+        bensinDocId: body.bensinDocId ? Number(body.bensinDocId) : null,
+        bensinFileName: String(body.bensinFileName || ''),
+        lainDocId: body.lainDocId ? Number(body.lainDocId) : null,
+        lainFileName: String(body.lainFileName || ''),
+        status: 'Menunggu TTD Basah',
+        createdBy: session.namaLengkap,
+      },
+    });
+
+    await appendAuditLog(
+      session.kodeUser,
+      session.nama,
+      'Create Laporan',
+      kodeLaporan,
+      `Laporan perjalanan diajukan untuk ${pengajuanCodes.join(', ')}`
+    );
+
+    return NextResponse.json({
+      ok: true,
+      message: `Laporan ${kodeLaporan} berhasil dibuat. Silakan cetak draft & unggah scan TTD basah.`,
+      kodeLaporan,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, message: 'Gagal memproses laporan: ' + (error instanceof Error ? error.message : String(error)) },
+      { status: 500 }
+    );
+  }
+}

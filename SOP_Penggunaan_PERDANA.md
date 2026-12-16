@@ -1,0 +1,25 @@
+# SOP Penggunaan Aplikasi PERDANA — KPU Kabupaten Sukabumi
+
+## 1. Alur Operasional Utama
+
+1. **Login**: Masuk menggunakan nama panggilan / NIP / email dan kata sandi melalui sesi aman HttpOnly Cookie.
+2. **Pengajuan Perjalanan Dinas**:
+   - Pegawai/Operator mengisi formulir pada menu **Pengajuan → Buat Pengajuan**.
+   - Sistem memeriksa **bentrok jadwal** secara real-time untuk seluruh peserta terpilih.
+   - Kategori **Sekretariat** masuk antrean *Menunggu Sekretaris* (dapat disetujui Sekretaris atau Admin); kategori **Komisioner** masuk antrean *Menunggu Admin*.
+   - Setelah disetujui, sistem menerbitkan **Nomor ST & SPPD otomatis** dan dokumen **ST** serta **SPPD** per peserta siap dicetak/simpan PDF.
+3. **Laporan Perjalanan Dinas**:
+   - Setelah kegiatan selesai, pilih 1–2 perjalanan disetujui pada menu **Laporan Perjalanan → Buat Laporan Baru**.
+   - Lengkapi uraian kegiatan dan unggah foto dokumentasi (wajib) beserta bukti hotel/BBM (opsional).
+   - Cetak **Draft Laporan**, tanda tangani basah, lalu unggah hasil pindai melalui tombol **Upload Scan TTD Basah** agar status berubah menjadi **Selesai (Telah di-TTD)**.
+4. **Pembayaran (RPD & Kuitansi PMK SBM)**:
+   - Hanya perjalanan dengan Laporan **Selesai (Telah di-TTD)** yang muncul di menu **Pembayaran → Ajukan Pembayaran Baru**.
+   - Pilih Sumber Dana (APBN / Hibah Pilkada / Hibah Pemprov), MAK, dan isi 5 komponen biaya PMK per peserta.
+   - Setelah disetujui Admin, dokumen **RPD** dan **Kuitansi** per peserta siap dicetak.
+5. **Analitik & Rekapitulasi BPK**:
+   - Pilih periode (Semua / Bulanan / Tahunan) lalu klik **Excel (.xlsx)** untuk mengunduh format 21 kolom standar pemeriksaan BPK atau **Cetak PDF**.
+
+## 2. Pengelolaan RBAC & Keamanan
+
+- Admin dapat mengatur menu yang dapat diakses oleh peran `Admin`, `Sekretaris`, dan `Pegawai` melalui menu **Pengaturan**.
+- Seluruh kata sandi dienkripsi menggunakan **bcrypt** dan setiap aksi penting tercatat di **Audit Log**.

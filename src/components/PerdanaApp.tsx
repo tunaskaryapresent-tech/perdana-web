@@ -1,0 +1,401 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  BarChart3,
+  CheckCircle2,
+  ClipboardList,
+  DollarSign,
+  FileText,
+  Home,
+  Loader2,
+  LogOut,
+  Menu,
+  Search,
+  Settings,
+  User,
+  Users,
+  X,
+} from 'lucide-react';
+import { DEFAULT_ROLE_MAP } from '@/lib/perdana';
+import type { AppDataPayload, MenuId, SessionUser } from '@/lib/types';
+import { PerdanaLogo } from './PerdanaLogo';
+import AuthOverlay from './AuthOverlay';
+import DashboardPage from './DashboardPage';
+import PegawaiPage from './PegawaiPage';
+import PengajuanPage from './PengajuanPage';
+import PembayaranPage from './PembayaranPage';
+import LaporanPage from './LaporanPage';
+import AnalitikPage from './AnalitikPage';
+import LacakPage from './LacakPage';
+import PengaturanPage from './PengaturanPage';
+import ProfilPage from './ProfilPage';
+import PrintDocumentsModal, { type PrintRequest } from './PrintDocumentsModal';
+
+interface ToastItem {
+  id: number;
+  message: string;
+  type: 'success' | 'error';
+}
+
+const NAV_ITEMS: { id: MenuId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'dasbor', label: 'Dasbor', icon: Home },
+  { id: 'pegawai', label: 'Data Pegawai', icon: Users },
+  { id: 'pengajuan', label: 'Pengajuan', icon: FileText },
+  { id: 'pembayaran', label: 'Pembayaran', icon: DollarSign },
+  { id: 'laporan', label: 'Laporan Perjalanan', icon: ClipboardList },
+  { id: 'analitik', label: 'Analitik', icon: BarChart3 },
+  { id: 'lacak', label: 'Lacak Pengajuan', icon: Search },
+  { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
+  { id: 'profil', label: 'Profil', icon: User },
+];
+
+export default function PerdanaApp({ initialSession }: { initialSession: SessionUser | null }) {
+  const [session, setSession] = useState<SessionUser | null>(initialSession);
+  const [appData, setAppData] = useState<AppDataPayload | null>(null);
+  const [loadingData, setLoadingData] = useState<boolean>(Boolean(initialSession));
+  const [activePage, setActivePage] = useState<MenuId>('dasbor');
+  const [pengajuanInitialMode, setPengajuanInitialMode] = useState<'list' | 'create'>('list');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [printRequest, setPrintRequest] = useState<PrintRequest | null>(null);
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3800);
+  }, []);
+
+  const fetchAppData = useCallback(async () => {
+    setLoadingData(true);
+    try {
+      const res = await fetch('/api/app-data', { cache: 'no-store' });
+      if (res.status === 401) {
+        setSession(null);
+        setAppData(null);
+        return;
+      }
+      const json = await res.json();
+      if (res.ok && json.ok && json.data) {
+        setAppData(json.data);
+      } else {
+        showToast(json.message || 'Gagal memuat data PERDANA.', 'error');
+      }
+    } catch {
+      showToast('Gagal terhubung ke server PERDANA.', 'error');
+    } finally {
+      setLoadingData(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (session) {
+      fetchAppData();
+    }
+  }, [session, fetchAppData]);
+
+  async function handleLogout() {
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {
+      // ignore
+    }
+    setSession(null);
+    setAppData(null);
+    setActivePage('dasbor');
+    showToast('Anda telah keluar dari sistem.');
+  }
+
+  function handleNavigate(page: MenuId) {
+    if (!session) return;
+    const allowed = appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || ['dasbor', 'profil'];
+    if (session.role !== 'Admin' && !allowed.includes(page)) {
+      showToast('Akses ditolak: Anda tidak memiliki izin untuk membuka menu ini.', 'error');
+      return;
+    }
+    setActivePage(page);
+    setSidebarOpen(false);
+  }
+
+  function handleQuickCreatePengajuan() {
+    setPengajuanInitialMode('create');
+    handleNavigate('pengajuan');
+  }
+
+  // Toast overlay (always rendered)
+  const toastContainer = (
+    <div className="no-print fixed top-4 right-4 z-[200] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl text-white shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium ${
+            t.type === 'success' ? 'bg-emerald-600/95' : 'bg-red-600/95'
+          }`}
+        >
+          {t.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+          ) : (
+            <AlertCircle className="w-5 h-5 shrink-0" />
+          )}
+          <span>{t.message}</span>
+        </div>
+      ))}
+    </div>
+  );
+
+  if (!session) {
+    return (
+      <>
+        {toastContainer}
+        <AuthOverlay
+          onLoginSuccess={(user, msg) => {
+            setSession(user);
+            showToast(msg);
+          }}
+          onToast={showToast}
+        />
+      </>
+    );
+  }
+
+  const allowedMenus =
+    appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || (['dasbor', 'profil'] as MenuId[]);
+
+  return (
+    <div className="h-screen w-full flex overflow-hidden bg-gradient-to-br from-[#FFF5F5] to-white text-slate-800">
+      {toastContainer}
+
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="no-print fixed inset-0 bg-black/40 backdrop-blur-[2px] z-40 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`no-print fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-100 flex flex-col h-full shadow-[4px_0_24px_rgba(0,0,0,0.03)] shrink-0 transition-transform duration-300 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+      >
+        <div className="flex items-center justify-between px-5 py-5 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <PerdanaLogo size="sm" />
+            <div>
+              <h2 className="font-extrabold text-[#7C1A1D] text-sm tracking-wide leading-tight">PERDANA</h2>
+              <p className="text-[10px] text-slate-500 leading-tight">KPU Kab. Sukabumi</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden w-8 h-8 flex items-center justify-center text-slate-400 hover:bg-slate-100 rounded-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto flex flex-col">
+          <nav className="py-5 px-3.5 flex flex-col gap-1 flex-1">
+            {NAV_ITEMS.filter((item) => session.role === 'Admin' || allowedMenus.includes(item.id)).map(
+              (item) => {
+                const Icon = item.icon;
+                const active = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavigate(item.id)}
+                    className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm transition-all text-left w-full ${
+                      active
+                        ? 'bg-[#811317] text-white font-bold shadow-sm'
+                        : 'text-slate-600 font-medium hover:bg-[#FDE8E8] hover:text-[#811317]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              }
+            )}
+          </nav>
+
+          <div className="p-4 border-t border-slate-100 bg-white mt-auto">
+            <button
+              type="button"
+              onClick={() => handleNavigate('profil')}
+              className="w-full flex items-center gap-3 bg-[#FDE8E8]/60 hover:bg-[#FDE8E8] p-3 rounded-xl mb-3 border border-red-100 text-left transition-colors"
+            >
+              <div className="w-9 h-9 bg-[#E5484D] rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm">
+                {(session.nama || 'U').charAt(0).toUpperCase()}
+              </div>
+              <div className="overflow-hidden">
+                <p className="text-xs font-bold text-slate-800 truncate">{session.nama}</p>
+                <p className="text-[10px] text-slate-500 truncate">{session.role}</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center justify-center gap-2 text-red-600 text-sm font-semibold px-4 py-2.5 hover:bg-red-50 w-full rounded-xl transition-colors"
+            >
+              <LogOut className="w-4 h-4" /> Keluar
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+        <header className="no-print h-16 bg-white/70 backdrop-blur-md border-b border-slate-100 flex items-center justify-between px-4 md:px-6 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="md:hidden w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-700"
+            aria-label="Buka menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="hidden md:block text-xs text-slate-500 font-medium">
+            Sistem Pengajuan &amp; Manajemen Perjalanan Dinas — Satker 657012
+          </div>
+          <button
+            type="button"
+            onClick={() => handleNavigate('profil')}
+            className="flex items-center gap-3 text-right group"
+          >
+            <div className="hidden sm:block">
+              <p className="text-xs font-bold text-slate-800 group-hover:text-[#811317] transition-colors">
+                {session.namaLengkap}
+              </p>
+              <p className="text-[10px] text-slate-500">{session.role}</p>
+            </div>
+            <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600">
+              <User className="w-4 h-4" />
+            </div>
+          </button>
+        </header>
+
+        <div className="no-print flex-1 overflow-y-auto p-4 md:p-8">
+          {loadingData && !appData ? (
+            <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-3">
+              <Loader2 className="w-8 h-8 animate-spin text-[#811317]" />
+              <p className="text-sm font-medium">Memuat data PERDANA...</p>
+            </div>
+          ) : appData ? (
+            <>
+              {activePage === 'dasbor' && (
+                <DashboardPage
+                  userName={session.nama}
+                  stats={appData.stats}
+                  onNavigate={handleNavigate}
+                  onCreatePengajuan={handleQuickCreatePengajuan}
+                />
+              )}
+
+              {activePage === 'pegawai' && (
+                <PegawaiPage
+                  pegawai={appData.pegawai}
+                  isAdmin={session.role === 'Admin'}
+                  onRefresh={fetchAppData}
+                  onToast={showToast}
+                />
+              )}
+
+              {activePage === 'pengajuan' && (
+                <PengajuanPage
+                  pengajuan={appData.pengajuan}
+                  pegawai={appData.pegawai}
+                  userRole={session.role}
+                  initialMode={pengajuanInitialMode}
+                  onModeConsumed={() => setPengajuanInitialMode('list')}
+                  onRefresh={fetchAppData}
+                  onToast={showToast}
+                  onPrintDocument={(type, item) => setPrintRequest({ type, pengajuan: item })}
+                />
+              )}
+
+              {activePage === 'pembayaran' && (
+                <PembayaranPage
+                  pembayaran={appData.pembayaran}
+                  pengajuan={appData.pengajuan}
+                  laporan={appData.laporan}
+                  pegawai={appData.pegawai}
+                  satker={appData.satker}
+                  userRole={session.role}
+                  onRefresh={fetchAppData}
+                  onToast={showToast}
+                  onPrintDocument={(type, item) => setPrintRequest({ type, pembayaran: item })}
+                />
+              )}
+
+              {activePage === 'laporan' && (
+                <LaporanPage
+                  laporan={appData.laporan}
+                  pengajuan={appData.pengajuan}
+                  onRefresh={fetchAppData}
+                  onToast={showToast}
+                  onPrintLaporan={(item) => setPrintRequest({ type: 'laporan', laporan: item })}
+                />
+              )}
+
+              {activePage === 'analitik' && (
+                <AnalitikPage
+                  stats={appData.stats}
+                  pembayaran={appData.pembayaran}
+                  onToast={showToast}
+                  onPrintBpk={(rows, meta) => setPrintRequest({ type: 'bpk', rows, meta })}
+                />
+              )}
+
+              {activePage === 'lacak' && (
+                <LacakPage
+                  pengajuan={appData.pengajuan}
+                  laporan={appData.laporan}
+                  pembayaran={appData.pembayaran}
+                />
+              )}
+
+              {activePage === 'pengaturan' && (
+                <PengaturanPage
+                  roleMap={appData.roleMap}
+                  isAdmin={session.role === 'Admin'}
+                  onRefresh={fetchAppData}
+                  onToast={showToast}
+                />
+              )}
+
+              {activePage === 'profil' && (
+                <ProfilPage
+                  user={appData.currentUser}
+                  pengajuan={appData.pengajuan}
+                  logs={appData.logs}
+                  onRefresh={fetchAppData}
+                  onToast={showToast}
+                />
+              )}
+            </>
+          ) : null}
+        </div>
+      </main>
+
+      {appData && (
+        <PrintDocumentsModal
+          request={printRequest}
+          satker={appData.satker}
+          pegawai={appData.pegawai}
+          allPengajuan={appData.pengajuan}
+          onClose={() => setPrintRequest(null)}
+        />
+      )}
+    </div>
+  );
+}

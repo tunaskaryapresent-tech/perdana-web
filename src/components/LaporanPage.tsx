@@ -1,0 +1,553 @@
+'use client';
+
+import { useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardList,
+  ExternalLink,
+  FileCheck2,
+  Loader2,
+  Printer,
+  Save,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import { formatTanggalIndo } from '@/lib/perdana';
+import type { LaporanItem, PengajuanItem } from '@/lib/types';
+
+interface Props {
+  laporan: LaporanItem[];
+  pengajuan: PengajuanItem[];
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string, type?: 'success' | 'error') => void;
+  onPrintLaporan: (item: LaporanItem) => void;
+}
+
+export default function LaporanPage({
+  laporan,
+  pengajuan,
+  onRefresh,
+  onToast,
+  onPrintLaporan,
+}: Props) {
+  const [tab, setTab] = useState<'daftar' | 'buat'>('daftar');
+  const [step, setStep] = useState<1 | 2>(1);
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [deskripsi, setDeskripsi] = useState('');
+  const [fileFoto, setFileFoto] = useState<File | null>(null);
+  const [fileHotel, setFileHotel] = useState<File | null>(null);
+  const [fileBensin, setFileBensin] = useState<File | null>(null);
+  const [fileLain, setFileLain] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const scanInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadTargetLaporanId, setUploadTargetLaporanId] = useState<number | null>(null);
+  const [uploadingTtd, setUploadingTtd] = useState(false);
+
+  const approvedTrips = useMemo(
+    () => pengajuan.filter((p) => p.status === 'Disetujui'),
+    [pengajuan]
+  );
+
+  const selectedTrips = useMemo(
+    () => approvedTrips.filter((p) => selectedCodes.includes(p.kodePengajuan)),
+    [approvedTrips, selectedCodes]
+  );
+
+  function toggleTrip(kode: string) {
+    setSelectedCodes((prev) => {
+      if (prev.includes(kode)) return prev.filter((c) => c !== kode);
+      if (prev.length >= 2) {
+        onToast('Maksimal 2 perjalanan dinas yang dapat digabungkan dalam 1 laporan.', 'error');
+        return prev;
+      }
+      return [...prev, kode];
+    });
+  }
+
+  function handleExpandDescription() {
+    if (selectedTrips.length === 0) return;
+    const judulList = selectedTrips.map((t) => t.judul).join(' dan ');
+    const tujuanList = [...new Set(selectedTrips.map((t) => t.tujuan))].join(' serta ');
+    const baseNote = deskripsi.trim();
+
+    const template = [
+      `I. PENDAHULUAN`,
+      `Sebagai tindak lanjut atas penugasan resmi Komisi Pemilihan Umum Kabupaten Sukabumi, telah dilaksanakan kegiatan perjalanan dinas dalam rangka ${judulList} bertempat di ${tujuanList}. Pelaksanaan kegiatan ini bertujuan untuk memastikan sinkronisasi kebijakan, tertib administrasi, serta penguatan koordinasi kelembagaan sesuai ketentuan peraturan perundang-undangan yang berlaku.`,
+      ``,
+      `II. PELAKSANAAN & POKOK-POKOK KEGIATAN`,
+      baseNote
+        ? baseNote
+        : `Selama kegiatan berlangsung, delegasi KPU Kabupaten Sukabumi mengikuti seluruh sesi pemaparan materi, diskusi teknis, serta koordinasi lintas satuan kerja. Pembahasan difokuskan pada evaluasi capaian program, pemenuhan standar operasional prosedur, serta mitigasi kendala administratif maupun teknis di lapangan.`,
+      ``,
+      `III. HASIL YANG DICAPAI & TINDAK LANJUT`,
+      `1. Diperoleh keselarasan pemahaman terhadap pedoman teknis terbaru serta jadwal tindak lanjut di tingkat satuan kerja KPU Kabupaten Sukabumi.`,
+      `2. Terinventarisasinya dokumen pendukung, bahan evaluasi, dan rekomendasi operasional untuk segera ditindaklanjuti bersama subbagian terkait.`,
+      `3. Seluruh rangkaian kegiatan berjalan tertib, lancar, dan akuntabel sebagaimana dibuktikan pada lampiran dokumentasi kegiatan.`,
+      ``,
+      `IV. PENUTUP`,
+      `Demikian laporan perjalanan dinas ini disusun sebagai bentuk pertanggungjawaban pelaksanaan tugas dan bahan pertimbangan pimpinan lebih lanjut.`,
+    ].join('\n');
+
+    setDeskripsi(template);
+    onToast('Kerangka deskripsi formal laporan dinas berhasil disusun.');
+  }
+
+  async function uploadDoc(file: File, category: string): Promise<{ id: number; fileName: string }> {
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error(`Berkas "${file.name}" melebihi batas 5 MB.`);
+    }
+    const base64Data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Gagal membaca berkas.'));
+      reader.readAsDataURL(file);
+    });
+    const res = await fetch('/api/documents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        base64Data,
+        category,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) {
+      throw new Error(json.message || 'Gagal mengunggah dokumen.');
+    }
+    return { id: json.data.id, fileName: json.data.fileName };
+  }
+
+  async function handleSubmitLaporan(e: React.FormEvent) {
+    e.preventDefault();
+    if (selectedTrips.length === 0) {
+      onToast('Pilih minimal 1 perjalanan dinas.', 'error');
+      return;
+    }
+    if (!fileFoto) {
+      onToast('Dokumentasi kegiatan wajib diunggah.', 'error');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const foto = await uploadDoc(fileFoto, 'DOKUMENTASI');
+      const hotel = fileHotel ? await uploadDoc(fileHotel, 'HOTEL') : null;
+      const bensin = fileBensin ? await uploadDoc(fileBensin, 'BENSIN') : null;
+      const lain = fileLain ? await uploadDoc(fileLain, 'LAINNYA') : null;
+
+      const res = await fetch('/api/laporan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          pengajuanIds: selectedCodes,
+          judulGabungan: selectedTrips.map((t) => t.judul).join(' & '),
+          deskripsi,
+          fotoDocId: foto.id,
+          fotoFileName: foto.fileName,
+          hotelDocId: hotel?.id || null,
+          hotelFileName: hotel?.fileName || '',
+          bensinDocId: bensin?.id || null,
+          bensinFileName: bensin?.fileName || '',
+          lainDocId: lain?.id || null,
+          lainFileName: lain?.fileName || '',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal menyimpan laporan.', 'error');
+        return;
+      }
+
+      onToast(json.message);
+      setSelectedCodes([]);
+      setDeskripsi('');
+      setFileFoto(null);
+      setFileHotel(null);
+      setFileBensin(null);
+      setFileLain(null);
+      setStep(1);
+      await onRefresh();
+      setTab('daftar');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal menyimpan laporan.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function triggerUploadScanTtd(laporanId: number) {
+    setUploadTargetLaporanId(laporanId);
+    scanInputRef.current?.click();
+  }
+
+  async function handleFileScanChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !uploadTargetLaporanId) return;
+
+    setUploadingTtd(true);
+    try {
+      const uploaded = await uploadDoc(file, 'SCAN_TTD');
+      const res = await fetch('/api/laporan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'uploadTtd',
+          id: uploadTargetLaporanId,
+          finalTtdDocId: uploaded.id,
+          finalTtdFileName: uploaded.fileName,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal mengunggah scan TTD basah.', 'error');
+        return;
+      }
+      onToast(json.message);
+      await onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal mengunggah berkas TTD.', 'error');
+    } finally {
+      setUploadingTtd(false);
+      setUploadTargetLaporanId(null);
+    }
+  }
+
+  return (
+    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
+      <input
+        ref={scanInputRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        className="hidden"
+        onChange={handleFileScanChange}
+      />
+
+      <div className="text-center">
+        <h2 className="text-xl md:text-2xl font-bold text-[#811317]">Laporan Perjalanan Dinas</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          Susun laporan kegiatan, cetak draft resmi, dan unggah dokumen final bertanda tangan basah
+        </p>
+      </div>
+
+      <div className="flex justify-center">
+        <div className="bg-white p-1 rounded-full border border-slate-100 shadow-sm inline-flex w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setTab('daftar')}
+            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
+              tab === 'daftar' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Daftar Laporan ({laporan.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('buat')}
+            className={`flex-1 sm:flex-none px-6 py-2.5 rounded-full text-xs sm:text-sm transition-all ${
+              tab === 'buat' ? 'font-bold bg-[#F4EBEB] text-[#811317]' : 'font-medium text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Buat Laporan Baru
+          </button>
+        </div>
+      </div>
+
+      {tab === 'daftar' ? (
+        <div className="space-y-4">
+          {laporan.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400">
+              <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-40" />
+              <p className="text-sm font-semibold text-slate-500">Belum ada laporan perjalanan dinas.</p>
+            </div>
+          ) : (
+            laporan.map((l) => {
+              const selesai = l.status.includes('Selesai');
+              return (
+                <div
+                  key={l.id}
+                  className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {l.kodeLaporan}
+                      </span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-red-50 text-[#811317] font-semibold">
+                        Ref: {l.pengajuanIds}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                          selesai
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {l.status}
+                      </span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900">{l.judulGabungan}</h3>
+                    <p className="text-xs text-slate-500 line-clamp-2">{l.deskripsi}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {l.fotoDocId && (
+                        <a
+                          href={`/api/documents/${l.fotoDocId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3 h-3" /> Foto Kegiatan
+                        </a>
+                      )}
+                      {l.hotelDocId && (
+                        <a
+                          href={`/api/documents/${l.hotelDocId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3 h-3" /> Bukti Hotel
+                        </a>
+                      )}
+                      {l.bensinDocId && (
+                        <a
+                          href={`/api/documents/${l.bensinDocId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3 h-3" /> Bukti Transport
+                        </a>
+                      )}
+                      {l.finalTtdDocId && (
+                        <a
+                          href={`/api/documents/${l.finalTtdDocId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <FileCheck2 className="w-3.5 h-3.5" /> Dokumen Final TTD Basah
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onPrintLaporan(l)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" /> Cetak Draft
+                    </button>
+                    {!selesai && (
+                      <button
+                        type="button"
+                        disabled={uploadingTtd}
+                        onClick={() => triggerUploadScanTtd(l.id)}
+                        className="px-3.5 py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                      >
+                        {uploadingTtd && uploadTargetLaporanId === l.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        Upload Scan TTD Basah
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <div className="max-w-3xl mx-auto">
+          {step === 1 ? (
+            <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-5">
+              <div>
+                <h3 className="font-bold text-slate-800">Langkah 1: Pilih Pengajuan Perjalanan</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pilih 1 atau maksimal 2 perjalanan dinas (berstatus Disetujui) untuk digabungkan ke dalam laporan.
+                </p>
+              </div>
+
+              <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                {approvedTrips.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-400 border border-dashed rounded-xl">
+                    Belum ada pengajuan perjalanan dinas yang berstatus Disetujui.
+                  </div>
+                ) : (
+                  approvedTrips.map((p) => {
+                    const checked = selectedCodes.includes(p.kodePengajuan);
+                    return (
+                      <label
+                        key={p.id}
+                        className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                          checked
+                            ? 'border-[#811317] bg-[#FDE8E8]/60'
+                            : 'border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleTrip(p.kodePengajuan)}
+                          className="mt-0.5 w-4 h-4 accent-[#811317]"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900">{p.judul}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {p.kodePengajuan} • {p.tujuan} • {formatTanggalIndo(p.tglBerangkat)}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={selectedCodes.length === 0}
+                onClick={() => setStep(2)}
+                className="w-full bg-[#811317] hover:bg-[#681014] text-white font-bold py-3.5 rounded-xl text-sm shadow-md disabled:opacity-50"
+              >
+                Lanjutkan Mengisi Form ({selectedCodes.length} Terpilih)
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="bg-[#FDE8E8] p-5 rounded-2xl border border-[#F4EBEB] space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#811317]">
+                    Pengajuan Terpilih: {selectedTrips.length} perjalanan dinas
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="text-xs text-red-700 font-semibold hover:underline"
+                  >
+                    ← Ubah pilihan
+                  </button>
+                </div>
+                <div className="bg-white p-3.5 rounded-xl space-y-1.5 text-xs">
+                  {selectedTrips.map((t) => (
+                    <div key={t.id} className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="font-bold text-slate-800">{t.judul}</span>
+                      <span className="text-slate-400">({t.nomorSt || t.kodePengajuan})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleSubmitLaporan}
+                className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-5"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <label className="text-xs font-bold text-slate-700">
+                      Deskripsi Hasil Kegiatan <span className="text-red-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleExpandDescription}
+                      className="bg-purple-100 hover:bg-purple-200 text-purple-800 text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> Susun Format Laporan Resmi
+                    </button>
+                  </div>
+                  <textarea
+                    required
+                    rows={8}
+                    value={deskripsi}
+                    onChange={(e) => setDeskripsi(e.target.value)}
+                    placeholder="Uraikan jalannya kegiatan, pokok pembahasan, dan hasil tindak lanjut..."
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Panjang saat ini: {deskripsi.length} karakter
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="block border-2 border-dashed border-red-200 rounded-xl p-4 text-center hover:bg-red-50/40 cursor-pointer">
+                    <input
+                      type="file"
+                      required
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      className="hidden"
+                      onChange={(e) => setFileFoto(e.target.files?.[0] || null)}
+                    />
+                    <Upload className="w-5 h-5 text-[#811317] mx-auto mb-1" />
+                    <p className="text-xs font-bold text-slate-700">Dokumentasi Kegiatan *</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      {fileFoto ? fileFoto.name : 'JPG / PNG / PDF (Maks. 5MB)'}
+                    </p>
+                  </label>
+
+                  <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      className="hidden"
+                      onChange={(e) => setFileHotel(e.target.files?.[0] || null)}
+                    />
+                    <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
+                    <p className="text-xs font-semibold text-slate-700">Bukti Hotel (Opsional)</p>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {fileHotel ? fileHotel.name : 'Klik untuk unggah'}
+                    </p>
+                  </label>
+
+                  <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      className="hidden"
+                      onChange={(e) => setFileBensin(e.target.files?.[0] || null)}
+                    />
+                    <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
+                    <p className="text-xs font-semibold text-slate-700">Bukti BBM/Transport (Opsional)</p>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {fileBensin ? fileBensin.name : 'Klik untuk unggah'}
+                    </p>
+                  </label>
+
+                  <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.pdf"
+                      className="hidden"
+                      onChange={(e) => setFileLain(e.target.files?.[0] || null)}
+                    />
+                    <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
+                    <p className="text-xs font-semibold text-slate-700">Bukti Lainnya (Opsional)</p>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {fileLain ? fileLain.name : 'Klik untuk unggah'}
+                    </p>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full bg-[#811317] hover:bg-[#681014] text-white py-3.5 rounded-xl text-sm font-bold shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  <span>{submitting ? 'Menyimpan Laporan...' : 'Simpan Laporan Perjalanan'}</span>
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

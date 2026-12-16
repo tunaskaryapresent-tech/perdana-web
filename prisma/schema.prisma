@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                Int      @id @default(autoincrement())
+  kodeUser          String   @unique
+  namaBelakang      String
+  namaLengkap       String
+  passwordHash      String
+  gigit             String   @default("-")
+  jabatan           String   @default("Pelaksana")
+  tingkatJabatan    String   @default("-")
+  golongan          String   @default("-")
+  statusKepegawaian String   @default("PNS")
+  subbagian         String   @default("-")
+  email             String   @default("-")
+  telepon           String   @default("-")
+  peranSistem       String   @default("Pegawai")
+  isKomisaris       Boolean  @default(false)
+  statusData        String   @default("ACTIVE")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([namaBelakang])
+  @@index([statusData])
+}
+
+model Pengajuan {
+  id               Int       @id @default(autoincrement())
+  kodePengajuan    String    @unique
+  judul            String
+  kategori         String    @default("Sekretariat")
+  tujuan           String
+  deskripsi        String
+  tglBerangkat     String
+  tglKembali       String
+  transportasi     String    @default("Kendaraan Dinas")
+  paket            String    @default("Perjalanan Dinas Biasa")
+  alamat           String    @default("-")
+  peserta          String
+  status           String    @default("Menunggu Sekretaris")
+  nomorSt          String    @default("")
+  nomorSppd        String    @default("")
+  undanganDocId    Int?
+  undanganFileName String    @default("")
+  createdBy        String    @default("")
+  approvedBy       String    @default("")
+  approvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([tglBerangkat, tglKembali])
+}
+
+model Laporan {
+  id               Int      @id @default(autoincrement())
+  kodeLaporan      String   @unique
+  pengajuanIds     String
+  judulGabungan    String
+  deskripsi        String
+  fotoDocId        Int?
+  fotoFileName     String   @default("")
+  hotelDocId       Int?
+  hotelFileName    String   @default("")
+  bensinDocId      Int?
+  bensinFileName   String   @default("")
+  lainDocId        Int?
+  lainFileName     String   @default("")
+  finalTtdDocId    Int?
+  finalTtdFileName String   @default("")
+  status           String   @default("Menunggu TTD Basah")
+  createdBy        String   @default("")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status])
+}
+
+model Pembayaran {
+  id               Int       @id @default(autoincrement())
+  kodePembayaran   String    @unique
+  kodePengajuan    String
+  detailBiayaJson  String    @default("[]")
+  totalKeseluruhan Float     @default(0)
+  sumberDana       String    @default("APBN (DIPA KPU)")
+  akunBelanja      String    @default("524111")
+  kodeKegiatan     String    @default("-")
+  namaPpk          String    @default("NANANG SETIADI, S.Sos")
+  nipPpk           String    @default("19740210 200212 1 005")
+  namaBendahara    String    @default("ERI SOPYAN")
+  nipBendahara     String    @default("19740705 201407 1 003")
+  status           String    @default("Menunggu Admin")
+  createdBy        String    @default("")
+  approvedBy       String    @default("")
+  approvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([kodePengajuan])
+  @@index([status])
+}
+
+model RoleAccess {
+  role      String   @id
+  menus     String
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  timestamp  DateTime @default(now())
+  userId     String   @default("SYSTEM")
+  userName   String   @default("Sistem")
+  action     String
+  targetId   String   @default("-")
+  keterangan String   @default("")
+
+  @@index([userId])
+  @@index([timestamp])
+}
+
+model Document {
+  id            Int      @id @default(autoincrement())
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  contentBase64 String
+  category      String   @default("LAMPIRAN")
+  refCode       String   @default("")
+  uploadedBy    String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([refCode])
+}
