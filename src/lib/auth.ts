@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
-import type { RoleName, SessionUser } from './types';
+import type { SessionUser } from './types';
+import { normalizeRoleName } from './perdana';
 
 const COOKIE_NAME = 'perdana_session';
 
@@ -42,9 +43,7 @@ export async function verifySessionToken(token: string): Promise<SessionUser | n
   try {
     const { payload } = await jwtVerify(token, getSecretKey());
     if (!payload.kodeUser || !payload.nama) return null;
-    const rawRole = String(payload.role || 'Pegawai');
-    const role: RoleName =
-      rawRole === 'Admin' || rawRole === 'Sekretaris' || rawRole === 'Pegawai' ? rawRole : 'Pegawai';
+    const role = normalizeRoleName(payload.role);
     return {
       id: Number(payload.id || 0),
       kodeUser: String(payload.kodeUser),

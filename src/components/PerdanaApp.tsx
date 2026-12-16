@@ -19,7 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { DEFAULT_ROLE_MAP } from '@/lib/perdana';
+import { DEFAULT_ROLE_MAP, isBendaharaUser, isPpkUser } from '@/lib/perdana';
 import type { AppDataPayload, MenuId, SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
 import AuthOverlay from './AuthOverlay';
@@ -299,9 +299,23 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     showToast('Anda telah keluar dari sistem.');
   }
 
+  function getEffectiveAllowedMenus(): MenuId[] {
+    if (!session) return ['dasbor', 'profil'];
+    const base = [
+      ...(appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || (['dasbor', 'profil'] as MenuId[])),
+    ];
+    if (
+      (isPpkUser(appData?.currentUser) || isBendaharaUser(appData?.currentUser)) &&
+      !base.includes('pembayaran')
+    ) {
+      base.push('pembayaran');
+    }
+    return base;
+  }
+
   function handleNavigate(page: MenuId) {
     if (!session) return;
-    const allowed = appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || ['dasbor', 'profil'];
+    const allowed = getEffectiveAllowedMenus();
     if (session.role !== 'Admin' && !allowed.includes(page)) {
       showToast('Akses ditolak: Anda tidak memiliki izin untuk membuka menu ini.', 'error');
       return;
@@ -358,8 +372,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     );
   }
 
-  const allowedMenus =
-    appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || (['dasbor', 'profil'] as MenuId[]);
+  const allowedMenus = getEffectiveAllowedMenus();
 
   const activeNavTitle = NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dasbor';
 
@@ -618,6 +631,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   pengajuan={appData.pengajuan}
                   pegawai={appData.pegawai}
                   userRole={session.role}
+                  currentUser={appData.currentUser}
                   currentUserName={session.namaLengkap}
                   initialMode={pengajuanInitialMode}
                   onModeConsumed={() => setPengajuanInitialMode('list')}
@@ -635,6 +649,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   pegawai={appData.pegawai}
                   satker={appData.satker}
                   userRole={session.role}
+                  currentUser={appData.currentUser}
                   onRefresh={fetchAppData}
                   onToast={showToast}
                   onPrintDocument={(type, item) => setPrintRequest({ type, pembayaran: item })}

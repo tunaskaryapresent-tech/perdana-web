@@ -26,7 +26,9 @@ import {
   formatLamaHari,
   formatTanggalIndo,
   hitungBobotHierarkiPegawai,
+  isKetuaUser,
   isKomisionerUser,
+  isSekretarisUser,
   parseDaftarPeserta,
   sortPesertaByHierarki,
 } from '@/lib/perdana';
@@ -37,6 +39,7 @@ interface Props {
   pengajuan: PengajuanItem[];
   pegawai: PegawaiItem[];
   userRole: RoleName;
+  currentUser?: PegawaiItem | null;
   currentUserName?: string;
   initialMode?: 'list' | 'create';
   onModeConsumed?: () => void;
@@ -51,6 +54,7 @@ export default function PengajuanPage({
   pengajuan,
   pegawai,
   userRole,
+  currentUser = null,
   currentUserName = '',
   initialMode = 'list',
   onModeConsumed,
@@ -709,7 +713,10 @@ export default function PengajuanPage({
     const pesertaSorted = sortPesertaByHierarki(parseDaftarPeserta(activeDetail.peserta, pegawai), pegawai);
     const canAct =
       activeDetail.status.startsWith('Menunggu') &&
-      (userRole === 'Admin' || (userRole === 'Sekretaris' && activeDetail.kategori === 'Sekretariat'));
+      (userRole === 'Admin' ||
+        (isSekretarisUser(currentUser || { role: userRole }) && activeDetail.kategori === 'Sekretariat') ||
+        (isKetuaUser(currentUser || { role: userRole }) &&
+          activeDetail.kategori.toLowerCase().includes('komisioner')));
 
     return (
       <div className="fade-in w-full max-w-4xl mx-auto pb-10 space-y-5">

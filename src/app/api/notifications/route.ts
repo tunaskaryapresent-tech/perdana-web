@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import {
+  isPejabatNotifReceiver,
+  isPpkUser,
+  isUserParticipantInTrip,
+} from '@/lib/perdana';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,48 +33,167 @@ export async function GET() {
       return NextResponse.json({ ok: false, message: 'Unauthorized' }, { status: 401 });
     }
 
-    const logs = await prisma.auditLog.findMany({
-      where: { action: { in: RELEVANT_ACTIONS } },
-      orderBy: { id: 'desc' },
-      take: 20,
-    });
+    const [actorDb, logs, allUsers] = await Promise.all([
+      prisma.user.findUnique({ where: { id: session.id } }),
+      prisma.auditLog.findMany({
+        where: { action: { in: RELEVANT_ACTIONS } },
+        orderBy: { id: 'desc' },
+        take: 80,
+      }),
+      prisma.user.findMany({
+        where: { statusData: { not: 'DELETED' } },
+        select: { id: true, kodeUser: true, namaBelakang: true, namaLengkap: true },
+      }),
+    ]);
 
-    const items: PerdanaNotificationItem[] = logs.map((log) => {
-      let category: 'pengajuan' | 'laporan' | 'pembayaran' = 'pengajuan';
-      let title = log.action;
+    const currentUser = actorDb || {
+      id: session.id,
+      kodeUser: session.kodeUser,
+      namaBelakang: session.nama,
+      namaLengkap: session.namaLengkap,
+      peranSistem: session.role,
+    };
 
-      if (log.action === 'Create Pengajuan') {
-        category = 'pengajuan';
-        title = `Usulan Baru (${log.targetId})`;
-      } else if (log.action === 'Update Status Pengajuan') {
-        category = 'pengajuan';
-        title = log.keterangan.includes('Disetujui')
-          ? `Perjalanan Dinas Disetujui (${log.targetId})`
-          : `Status Pengajuan Diperbarui (${log.targetId})`;
-      } else if (log.action === 'Create Laporan') {
-        category = 'laporan';
-        title = `Laporan Perjalanan Dibuat (${log.targetId})`;
-      } else if (log.action === 'Upload TTD Laporan') {
-        category = 'laporan';
-        title = `Laporan TTD Basah Selesai (${log.targetId})`;
-      } else if (log.action === 'Create Pembayaran') {
-        category = 'pembayaran';
-        title = `Pengajuan Pembayaran (${log.targetId})`;
-      } else if (log.action === 'Update Pembayaran') {
-        category = 'pembayaran';
-        title = log.keterangan.includes('Disetujui')
-          ? `Pembayaran Disetujui (${log.targetId})`
-          : `Status Pembayaran Diperbarui (${log.targetId})`;
+    // Pejabat penerima notifikasi masuk: Sekretaris, Ketua, Admin, Bendahara, dan PPK
+    const isPejabat = isPejabatNotifReceiver(currentUser);
+
+    // Kumpulkan target kode untuk batch-query relasi peserta
+    const pjnCodes = new Set<string>();
+    const lprCodes = new Set<string>();
+    const pmbCodes = new Set<string>();
+
+    for (const log of logs) {
+      if (log.action === 'Create Pengajuan' || log.action === 'Update Status Pengajuan') {
+        if (log.targetId) pjnCodes.add(log.targetId);
+      } else if (log.action === 'Create Laporan' || log.action === 'Upload TTD Laporan') {
+        if (log.targetId) lprCodes.add(log.targetId);
+      } else if (log.action === 'Create Pembayaran' || log.action === 'Update Pembayaran') {
+        if (log.targetId) pmbCodes.add(log.targetId);
       }
+    }
 
-      return {
-        id: log.id,
-        title,
-        body: log.keterangan || `Oleh ${log.userName}`,
-        category,
-        timestamp: log.timestamp.toISOString(),
-      };
-    });
+    const [laporanRows, pembayaranRows] = await Promise.all([
+      lprCodes.size > 0
+        ? prisma.laporan.findMany({
+            where: { kodeLaporan: { in: [...lprCodes] } },
+            select: { kodeLaporan: true, pengajuanIds: true, judulGabungan: true },
+          })
+        : Promise.resolve([]),
+      pmbCodes.size > 0
+        ? prisma.pembayaran.findMany({
+            where: { kodePembayaran: { in: [...pmbCodes] } },
+            select: {
+              kodePembayaran: true,
+              kodePengajuan: true,
+              namaPpk: true,
+              nipPpk: true,
+              totalKeseluruhan: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    for (const l of laporanRows) {
+      l.pengajuanIds
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((c) => pjnCodes.add(c));
+    }
+    for (const m of pembayaranRows) {
+      if (m.kodePengajuan) pjnCodes.add(m.kodePengajuan);
+    }
+
+    const pengajuanRows =
+      pjnCodes.size > 0
+        ? await prisma.pengajuan.findMany({
+            where: { kodePengajuan: { in: [...pjnCodes] } },
+            select: { kodePengajuan: true, judul: true, peserta: true, status: true },
+          })
+        : [];
+
+    const pjnMap = new Map(pengajuanRows.map((p) => [p.kodePengajuan, p]));
+    const lprMap = new Map(laporanRows.map((l) => [l.kodeLaporan, l]));
+    const pmbMap = new Map(pembayaranRows.map((m) => [m.kodePembayaran, m]));
+
+    const items: PerdanaNotificationItem[] = [];
+
+    for (const log of logs) {
+      if (items.length >= 20) break;
+
+      if (log.action === 'Create Pengajuan' || log.action === 'Update Status Pengajuan') {
+        const trip = pjnMap.get(log.targetId);
+        const isParticipant = trip ? isUserParticipantInTrip(currentUser, trip.peserta, allUsers) : false;
+
+        // Hanya pejabat (Sekretaris/Ketua/Admin/Bendahara/PPK) atau peserta kegiatan terkait
+        if (!isPejabat && !isParticipant) continue;
+
+        const title =
+          log.action === 'Create Pengajuan'
+            ? `Pengajuan Baru (${log.targetId})`
+            : log.keterangan.includes('Disetujui')
+              ? `Perjalanan Dinas Disetujui (${log.targetId})`
+              : `Status Pengajuan Diperbarui (${log.targetId})`;
+
+        items.push({
+          id: log.id,
+          title,
+          body: log.keterangan || trip?.judul || `Oleh ${log.userName}`,
+          category: 'pengajuan',
+          timestamp: log.timestamp.toISOString(),
+        });
+      } else if (log.action === 'Create Laporan' || log.action === 'Upload TTD Laporan') {
+        const lap = lprMap.get(log.targetId);
+        const linkedTrips = lap
+          ? lap.pengajuanIds
+              .split(',')
+              .map((s) => pjnMap.get(s.trim()))
+              .filter((t): t is NonNullable<typeof t> => Boolean(t))
+          : [];
+        const isParticipant = linkedTrips.some((t) => isUserParticipantInTrip(currentUser, t.peserta, allUsers));
+
+        if (!isPejabat && !isParticipant) continue;
+
+        const title =
+          log.action === 'Create Laporan'
+            ? `Laporan Perjalanan Dibuat (${log.targetId})`
+            : `Laporan TTD Basah Selesai (${log.targetId})`;
+
+        items.push({
+          id: log.id,
+          title,
+          body: log.keterangan || lap?.judulGabungan || `Oleh ${log.userName}`,
+          category: 'laporan',
+          timestamp: log.timestamp.toISOString(),
+        });
+      } else if (log.action === 'Create Pembayaran' || log.action === 'Update Pembayaran') {
+        const pay = pmbMap.get(log.targetId);
+        const trip = pay ? pjnMap.get(pay.kodePengajuan) : undefined;
+        const isParticipant = trip ? isUserParticipantInTrip(currentUser, trip.peserta, allUsers) : false;
+        const isDesignatedPpk = pay ? isPpkUser(currentUser, pay) : isPpkUser(currentUser);
+
+        if (!isPejabat && !isDesignatedPpk && !isParticipant) continue;
+
+        let title = `Pengajuan Pembayaran (${log.targetId})`;
+        if (log.action === 'Create Pembayaran') {
+          title = isDesignatedPpk
+            ? `Menunggu Persetujuan Nominal PPK (${log.targetId})`
+            : `Pengajuan Pembayaran Masuk (${log.targetId})`;
+        } else if (log.action === 'Update Pembayaran') {
+          title = log.keterangan.includes('Disetujui')
+            ? `Nominal Pembayaran Disetujui PPK (${log.targetId})`
+            : `Pembayaran Ditolak PPK (${log.targetId})`;
+        }
+
+        items.push({
+          id: log.id,
+          title,
+          body: log.keterangan || trip?.judul || `Oleh ${log.userName}`,
+          category: 'pembayaran',
+          timestamp: log.timestamp.toISOString(),
+        });
+      }
+    }
 
     return NextResponse.json({ ok: true, items });
   } catch (error) {

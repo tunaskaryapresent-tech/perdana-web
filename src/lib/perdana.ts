@@ -23,9 +23,20 @@ export const ALL_MENUS: { id: MenuId; name: string }[] = [
   { id: 'profil', name: 'Profil' },
 ];
 
+export const VALID_ROLES: RoleName[] = ['Admin', 'Ketua', 'Sekretaris', 'PPK', 'Bendahara', 'Pegawai'];
+
+export function normalizeRoleName(raw: unknown): RoleName {
+  const s = String(raw || '').trim();
+  if (VALID_ROLES.includes(s as RoleName)) return s as RoleName;
+  return 'Pegawai';
+}
+
 export const DEFAULT_ROLE_MAP: Record<RoleName, MenuId[]> = {
   Admin: ['dasbor', 'pegawai', 'pengajuan', 'pembayaran', 'laporan', 'analitik', 'lacak', 'pengaturan', 'profil'],
+  Ketua: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'profil'],
   Sekretaris: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'profil'],
+  PPK: ['dasbor', 'pengajuan', 'pembayaran', 'laporan', 'lacak', 'analitik', 'profil'],
+  Bendahara: ['dasbor', 'pengajuan', 'pembayaran', 'laporan', 'lacak', 'analitik', 'profil'],
   Pegawai: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'profil'],
 };
 
@@ -464,6 +475,153 @@ function normalizeNamaCompare(nama: string): string {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function normalizeIdentityClean(str: string): string {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[.,\s-]+/g, '')
+    .trim();
+}
+
+function normalizeNipClean(nip?: string | null): string {
+  const digits = String(nip || '').replace(/[^0-9]/g, '');
+  return digits.length >= 8 ? digits : '';
+}
+
+export type OfficialCheckUser = {
+  id?: number;
+  kodeUser?: string;
+  nama?: string;
+  namaBelakang?: string;
+  namaLengkap?: string;
+  gigit?: string;
+  jabatan?: string;
+  tingkatJabatan?: string;
+  role?: string;
+  peranSistem?: string;
+};
+
+export function isAdminUser(user: OfficialCheckUser | null | undefined): boolean {
+  if (!user) return false;
+  return user.peranSistem === 'Admin' || user.role === 'Admin';
+}
+
+export function isKetuaUser(user: OfficialCheckUser | null | undefined): boolean {
+  if (!user) return false;
+  if (user.peranSistem === 'Ketua' || user.role === 'Ketua') return true;
+  const jab = String(user.jabatan || '').toUpperCase();
+  const tk = String(user.tingkatJabatan || '').toUpperCase();
+  return jab.includes('KETUA') || tk.includes('KETUA');
+}
+
+export function isSekretarisUser(user: OfficialCheckUser | null | undefined): boolean {
+  if (!user) return false;
+  if (user.peranSistem === 'Sekretaris' || user.role === 'Sekretaris') return true;
+  const jab = String(user.jabatan || '').toUpperCase();
+  const tk = String(user.tingkatJabatan || '').toUpperCase();
+  return jab.includes('SEKRETARIS') || tk.includes('SEKRETARIS');
+}
+
+export function isPpkUser(
+  user: OfficialCheckUser | null | undefined,
+  pembayaran?: { namaPpk?: string; nipPpk?: string } | null
+): boolean {
+  if (!user) return false;
+  if (user.peranSistem === 'PPK' || user.role === 'PPK') return true;
+  const jab = String(user.jabatan || '').toUpperCase();
+  const tk = String(user.tingkatJabatan || '').toUpperCase();
+  if (jab.includes('PPK') || tk.includes('PPK') || jab.includes('PEJABAT PEMBUAT KOMITMEN')) {
+    return true;
+  }
+  const userNip = normalizeNipClean(user.gigit);
+  const targetNip = normalizeNipClean(pembayaran?.nipPpk || SATKER_CONFIG.defaultPpkNip);
+  if (userNip && targetNip && userNip === targetNip) return true;
+
+  const defaultNip = normalizeNipClean(SATKER_CONFIG.defaultPpkNip);
+  if (userNip && defaultNip && userNip === defaultNip) return true;
+
+  const userName = normalizeIdentityClean(user.namaLengkap || '');
+  const targetName = normalizeIdentityClean(pembayaran?.namaPpk || SATKER_CONFIG.defaultPpkName);
+  const defaultName = normalizeIdentityClean(SATKER_CONFIG.defaultPpkName);
+  if (userName && ((targetName && userName === targetName) || (defaultName && userName === defaultName))) {
+    return true;
+  }
+  return false;
+}
+
+export function isBendaharaUser(
+  user: OfficialCheckUser | null | undefined,
+  pembayaran?: { namaBendahara?: string; nipBendahara?: string } | null
+): boolean {
+  if (!user) return false;
+  if (user.peranSistem === 'Bendahara' || user.role === 'Bendahara') return true;
+  const jab = String(user.jabatan || '').toUpperCase();
+  const tk = String(user.tingkatJabatan || '').toUpperCase();
+  if (jab.includes('BENDAHARA') || tk.includes('BENDAHARA')) return true;
+
+  const userNip = normalizeNipClean(user.gigit);
+  const targetNip = normalizeNipClean(pembayaran?.nipBendahara || SATKER_CONFIG.defaultBendaharaNip);
+  if (userNip && targetNip && userNip === targetNip) return true;
+
+  const defaultNip = normalizeNipClean(SATKER_CONFIG.defaultBendaharaNip);
+  if (userNip && defaultNip && userNip === defaultNip) return true;
+
+  const userName = normalizeIdentityClean(user.namaLengkap || '');
+  const targetName = normalizeIdentityClean(pembayaran?.namaBendahara || SATKER_CONFIG.defaultBendaharaName);
+  const defaultName = normalizeIdentityClean(SATKER_CONFIG.defaultBendaharaName);
+  if (userName && ((targetName && userName === targetName) || (defaultName && userName === defaultName))) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Pejabat yang menerima notifikasi masuk atas pengajuan perjalanan dinas:
+ * Sekretaris, Ketua, Admin, Bendahara, dan PPK.
+ */
+export function isPejabatNotifReceiver(user: OfficialCheckUser | null | undefined): boolean {
+  return (
+    isAdminUser(user) ||
+    isKetuaUser(user) ||
+    isSekretarisUser(user) ||
+    isPpkUser(user) ||
+    isBendaharaUser(user)
+  );
+}
+
+/**
+ * Pemeriksaan ketat apakah user termasuk dalam daftar peserta perjalanan dinas.
+ * Mencegah salah kirim notifikasi ke pegawai lain yang memiliki nama depan serupa.
+ */
+export function isUserParticipantInTrip(
+  user: OfficialCheckUser | null | undefined,
+  rawPeserta: string | string[] | null | undefined,
+  dbUsers: Partial<PegawaiItem>[] = []
+): boolean {
+  if (!user || !rawPeserta) return false;
+  const parsed = parseDaftarPeserta(rawPeserta, dbUsers);
+  if (parsed.length === 0) return false;
+
+  const userFullClean = normalizeIdentityClean(user.namaLengkap || '');
+  const userNickClean = normalizeIdentityClean(user.namaBelakang || user.nama || '');
+
+  for (const entry of parsed) {
+    const entryClean = normalizeIdentityClean(entry);
+    if (!entryClean) continue;
+    if (userFullClean && entryClean === userFullClean) return true;
+    if (userNickClean && userNickClean.length >= 3 && entryClean === userNickClean) return true;
+    if (dbUsers.length > 0) {
+      const resolved = cariUserDiList(entry, dbUsers);
+      if (resolved) {
+        if (user.id && resolved.id && resolved.id === user.id) return true;
+        if (user.kodeUser && resolved.kodeUser && resolved.kodeUser === user.kodeUser) return true;
+        const resolvedClean = normalizeIdentityClean(resolved.namaLengkap || '');
+        if (userFullClean && resolvedClean && resolvedClean === userFullClean) return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function checkScheduleConflicts(

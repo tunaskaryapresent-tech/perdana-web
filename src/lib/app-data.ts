@@ -1,6 +1,6 @@
 import { prisma } from './prisma';
 import { runSeed } from '../../prisma/seed';
-import { DEFAULT_ROLE_MAP, SATKER_CONFIG } from './perdana';
+import { DEFAULT_ROLE_MAP, SATKER_CONFIG, normalizeRoleName } from './perdana';
 import type {
   AppDataPayload,
   DashboardStats,
@@ -175,9 +175,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
   ]);
 
   const pegawai: PegawaiItem[] = usersRaw.map((u) => {
-    const rawRole = u.peranSistem;
-    const peranSistem: RoleName =
-      rawRole === 'Admin' || rawRole === 'Sekretaris' || rawRole === 'Pegawai' ? rawRole : 'Pegawai';
+    const peranSistem: RoleName = normalizeRoleName(u.peranSistem);
     return {
       id: u.id,
       kodeUser: u.kodeUser,
@@ -282,7 +280,10 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
 
   const roleMap: Record<string, MenuId[]> = {
     Admin: [...DEFAULT_ROLE_MAP.Admin],
+    Ketua: [...DEFAULT_ROLE_MAP.Ketua],
     Sekretaris: [...DEFAULT_ROLE_MAP.Sekretaris],
+    PPK: [...DEFAULT_ROLE_MAP.PPK],
+    Bendahara: [...DEFAULT_ROLE_MAP.Bendahara],
     Pegawai: [...DEFAULT_ROLE_MAP.Pegawai],
   };
 

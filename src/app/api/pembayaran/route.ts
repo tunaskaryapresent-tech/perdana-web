@@ -3,8 +3,30 @@ import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
-import { cariUserDiList, formatRupiah, parseDaftarPeserta } from '@/lib/perdana';
+import { cariUserDiList, formatRupiah, isPpkUser, parseDaftarPeserta } from '@/lib/perdana';
 import type { PesertaBiayaItem } from '@/lib/types';
+
+function sanitizeBiayaList(raw: PesertaBiayaItem[]): PesertaBiayaItem[] {
+  return raw.map((item) => {
+    const harian = Math.max(0, Number(item.harian) || 0);
+    const transport = Math.max(0, Number(item.transport) || 0);
+    const bensin = Math.max(0, Number(item.bensin) || 0);
+    const hotel = Math.max(0, Number(item.hotel) || 0);
+    const representasi = Math.max(0, Number(item.representasi) || 0);
+    return {
+      nama: String(item.nama || '-'),
+      nip: String(item.nip || '-'),
+      golongan: String(item.golongan || '-'),
+      jabatan: String(item.jabatan || '-'),
+      harian,
+      transport,
+      bensin,
+      hotel,
+      representasi,
+      total: harian + transport + bensin + hotel + representasi,
+    };
+  });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,9 +39,6 @@ export async function POST(req: NextRequest) {
     const action = String(body.action || 'create');
 
     if (action === 'updateStatus') {
-      if (session.role !== 'Admin') {
-        return NextResponse.json({ ok: false, message: 'Hanya Admin yang dapat menyetujui pembayaran.' }, { status: 403 });
-      }
       const id = Number(body.id);
       const statusBaru = String(body.status || '');
       if (!id || !['Disetujui', 'Ditolak'].includes(statusBaru)) {
@@ -30,10 +49,40 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, message: 'Data pembayaran tidak ditemukan.' }, { status: 404 });
       }
 
+      // KHUSUS PPK: Persetujuan/penolakan nominal pembayaran wajib dilakukan oleh PPK
+      const actorDb = await prisma.user.findUnique({ where: { id: session.id } });
+      if (!isPpkUser(actorDb || session, existing)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: 'Persetujuan nominal pembayaran hanya dapat dilakukan oleh PPK.',
+          },
+          { status: 403 }
+        );
+      }
+
+      // PPK dapat memverifikasi sekaligus menyesuaikan rincian nominal sebelum menyetujui
+      let finalDetailJson = existing.detailBiayaJson;
+      let finalTotal = existing.totalKeseluruhan;
+      if (Array.isArray(body.detailBiaya) && body.detailBiaya.length > 0) {
+        const sanitized = sanitizeBiayaList(body.detailBiaya as PesertaBiayaItem[]);
+        finalDetailJson = JSON.stringify(sanitized);
+        finalTotal = sanitized.reduce((sum, item) => sum + item.total, 0);
+      }
+
+      if (statusBaru === 'Disetujui' && finalTotal <= 0) {
+        return NextResponse.json(
+          { ok: false, message: 'Nominal total pembayaran harus lebih besar dari Rp 0.' },
+          { status: 400 }
+        );
+      }
+
       await prisma.pembayaran.update({
         where: { id },
         data: {
           status: statusBaru,
+          detailBiayaJson: finalDetailJson,
+          totalKeseluruhan: finalTotal,
           approvedBy: session.namaLengkap,
           approvedAt: new Date(),
         },
@@ -42,7 +91,7 @@ export async function POST(req: NextRequest) {
       // Catatan: Pagu DIPA di SIMKAS TIDAK dikurangi otomatis oleh PERDANA.
       // Realisasi di SIMKAS hanya bertambah saat kuitansi dicatat langsung di aplikasi SIMKAS.
 
-      // Kirim notifikasi email otomatis ke peserta (non-blocking) saat pembayaran disetujui
+      // Kirim notifikasi email otomatis KHUSUS ke peserta perjalanan (non-blocking) saat disetujui PPK
       if (statusBaru === 'Disetujui') {
         try {
           const trip = await prisma.pengajuan.findUnique({
@@ -57,21 +106,21 @@ export async function POST(req: NextRequest) {
             const emails: string[] = [];
             for (const nama of pesertaNames) {
               const matched = cariUserDiList(nama, allUsers);
-              if (matched?.email) emails.push(matched.email);
+              if (matched?.email && matched.email.includes('@')) emails.push(matched.email);
             }
             if (emails.length > 0) {
               await sendPerdanaNotificationEmail({
                 to: emails,
-                badge: 'Pembayaran Disetujui',
+                badge: 'Disetujui PPK',
                 badgeColor: '#059669',
-                title: `Pembayaran Disetujui: ${trip.judul}`,
-                subject: `[PERDANA] Pembayaran Disetujui — ${existing.kodePembayaran}`,
+                title: `Nominal Pembayaran Disetujui PPK: ${trip.judul}`,
+                subject: `[PERDANA] Pembayaran Disetujui PPK — ${existing.kodePembayaran}`,
                 rows: [
                   ['Kode Pembayaran', existing.kodePembayaran],
                   ['Nomor ST', trip.nomorSt || existing.kodePengajuan],
                   ['MAK / Sumber Dana', `${existing.akunBelanja} (${existing.sumberDana})`],
-                  ['Total Pembayaran', formatRupiah(existing.totalKeseluruhan)],
-                  ['Disetujui Oleh', session.namaLengkap],
+                  ['Nominal Disetujui', formatRupiah(finalTotal)],
+                  ['Disetujui PPK', session.namaLengkap],
                 ],
                 actionUrl: 'https://perdana-web.vercel.app/',
                 actionLabel: 'Buka Aplikasi PERDANA',
@@ -89,19 +138,19 @@ export async function POST(req: NextRequest) {
         session.nama,
         'Update Pembayaran',
         existing.kodePembayaran,
-        `Status pembayaran menjadi ${statusBaru} (Rp ${existing.totalKeseluruhan.toLocaleString('id-ID')})`
+        `Status pembayaran ${statusBaru} oleh PPK (Rp ${finalTotal.toLocaleString('id-ID')})`
       );
 
       return NextResponse.json({
         ok: true,
         message:
           statusBaru === 'Disetujui'
-            ? 'Pembayaran disetujui! Dokumen RPD & Kuitansi resmi siap dicetak.'
-            : 'Pengajuan pembayaran ditolak.',
+            ? `Nominal pembayaran ${formatRupiah(finalTotal)} disetujui PPK! RPD & Kuitansi siap dicetak.`
+            : 'Pengajuan pembayaran ditolak oleh PPK.',
       });
     }
 
-    // Create new PMK payment submission
+    // Create new PMK payment submission -> Menunggu PPK
     const kodePengajuan = String(body.kodePengajuan || '').trim();
     const detailBiayaRaw: PesertaBiayaItem[] = Array.isArray(body.detailBiaya) ? body.detailBiaya : [];
 
@@ -143,28 +192,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const sanitized: PesertaBiayaItem[] = detailBiayaRaw.map((item) => {
-      const harian = Math.max(0, Number(item.harian) || 0);
-      const transport = Math.max(0, Number(item.transport) || 0);
-      const bensin = Math.max(0, Number(item.bensin) || 0);
-      const hotel = Math.max(0, Number(item.hotel) || 0);
-      const representasi = Math.max(0, Number(item.representasi) || 0);
-      return {
-        nama: String(item.nama || '-'),
-        nip: String(item.nip || '-'),
-        golongan: String(item.golongan || '-'),
-        jabatan: String(item.jabatan || '-'),
-        harian,
-        transport,
-        bensin,
-        hotel,
-        representasi,
-        total: harian + transport + bensin + hotel + representasi,
-      };
-    });
-
+    const sanitized = sanitizeBiayaList(detailBiayaRaw);
     const totalKeseluruhan = sanitized.reduce((sum, item) => sum + item.total, 0);
     const kodePembayaran = await generateNextCode('pembayaran', 'PMB');
+    const namaPpkVal = String(body.namaPpk || 'NANANG SETIADI, S.Sos');
+    const nipPpkVal = String(body.nipPpk || '19740210 200212 1 005');
 
     await prisma.pembayaran.create({
       data: {
@@ -175,26 +207,58 @@ export async function POST(req: NextRequest) {
         sumberDana: String(body.sumberDana || 'APBN (DIPA KPU)'),
         akunBelanja: String(body.akunBelanja || '524111'),
         kodeKegiatan: String(body.kodeKegiatan || '-'),
-        namaPpk: String(body.namaPpk || 'NANANG SETIADI, S.Sos.'),
-        nipPpk: String(body.nipPpk || '19740210 200212 1 005'),
+        namaPpk: namaPpkVal,
+        nipPpk: nipPpkVal,
         namaBendahara: String(body.namaBendahara || 'ERI SOPYAN'),
         nipBendahara: String(body.nipBendahara || '19740705 201407 1 003'),
-        status: 'Menunggu Admin',
+        status: 'Menunggu PPK',
         createdBy: session.namaLengkap,
       },
     });
+
+    // Kirim notifikasi email non-blocking ke PPK agar segera memverifikasi nominal
+    try {
+      const [trip, allUsers] = await Promise.all([
+        prisma.pengajuan.findUnique({ where: { kodePengajuan } }),
+        prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } }),
+      ]);
+      const ppkEmails = allUsers
+        .filter((u) => isPpkUser(u, { namaPpk: namaPpkVal, nipPpk: nipPpkVal }) && u.email && u.email.includes('@'))
+        .map((u) => u.email);
+      if (ppkEmails.length > 0) {
+        await sendPerdanaNotificationEmail({
+          to: ppkEmails,
+          badge: 'Menunggu Persetujuan PPK',
+          badgeColor: '#D97706',
+          title: `Verifikasi Nominal Pembayaran: ${trip?.judul || kodePengajuan}`,
+          subject: `[PERDANA] Persetujuan Nominal PPK — ${kodePembayaran} (${formatRupiah(totalKeseluruhan)})`,
+          rows: [
+            ['Kode Pembayaran', kodePembayaran],
+            ['Nomor ST', trip?.nomorSt || kodePengajuan],
+            ['MAK / Sumber Dana', `${String(body.akunBelanja || '524111')} (${String(body.sumberDana || 'APBN')})`],
+            ['Nominal Diajukan', formatRupiah(totalKeseluruhan)],
+            ['Diajukan Oleh', session.namaLengkap],
+          ],
+          actionUrl: 'https://perdana-web.vercel.app/',
+          actionLabel: 'Buka Menu Pembayaran (PPK)',
+          footerNote: 'Silakan periksa dan setujui nominal pembayaran melalui akun PPK di aplikasi PERDANA.',
+        });
+      }
+    } catch {
+      // Non-blocking
+    }
 
     await appendAuditLog(
       session.kodeUser,
       session.nama,
       'Create Pembayaran',
       kodePembayaran,
-      `Pengajuan pembayaran PMK [${body.sumberDana} / MAK ${body.akunBelanja}]: Rp ${totalKeseluruhan.toLocaleString('id-ID')}`
+      `Usulan pembayaran menunggu persetujuan PPK [${body.sumberDana} / MAK ${body.akunBelanja}]: Rp ${totalKeseluruhan.toLocaleString('id-ID')}`
     );
 
     return NextResponse.json({
       ok: true,
-      message: `Pengajuan pembayaran ${kodePembayaran} berhasil dikirim.`,
+      message: `Pengajuan pembayaran ${kodePembayaran} berhasil dikirim (Menunggu Persetujuan PPK).`,
       kodePembayaran,
     });
   } catch (error) {

@@ -5,6 +5,7 @@ import {
   cariUserDiList,
   formatLamaHari,
   formatTanggalIndo,
+  normalizeRoleName,
   parseDaftarPeserta,
   resolveSignatory,
   sortPesertaByHierarki,
@@ -79,7 +80,7 @@ export default async function VerifikasiDokumenPage({
     subbagian: u.subbagian,
     email: u.email,
     telepon: u.telepon,
-    peranSistem: u.peranSistem as 'Admin' | 'Sekretaris' | 'Pegawai',
+    peranSistem: normalizeRoleName(u.peranSistem),
     isKomisaris: u.isKomisaris,
   }));
 

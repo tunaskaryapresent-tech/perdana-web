@@ -24,6 +24,7 @@ import {
   formatLamaHari,
   formatRupiah,
   formatTanggalSingkat,
+  isPpkUser,
   parseDaftarPeserta,
   sortPesertaByHierarki,
   terbilang,
@@ -45,6 +46,7 @@ interface Props {
   pegawai: PegawaiItem[];
   satker: SatkerConfig;
   userRole: RoleName;
+  currentUser: PegawaiItem | null;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error') => void;
   onPrintDocument: (type: 'rpd' | 'kuitansi' | 'bundel', item: PembayaranItem) => void;
@@ -57,6 +59,7 @@ export default function PembayaranPage({
   pegawai,
   satker,
   userRole,
+  currentUser,
   onRefresh,
   onToast,
   onPrintDocument,
@@ -78,6 +81,8 @@ export default function PembayaranPage({
   const [biayaList, setBiayaList] = useState<PesertaBiayaItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [detailModal, setDetailModal] = useState<PembayaranItem | null>(null);
+  const [ppkReviewModal, setPpkReviewModal] = useState<PembayaranItem | null>(null);
+  const [ppkDraftBiaya, setPpkDraftBiaya] = useState<PesertaBiayaItem[]>([]);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [paguInfo, setPaguInfo] = useState<{
     connected: boolean;
@@ -151,7 +156,9 @@ export default function PembayaranPage({
     const q = searchPay.trim().toLowerCase();
     return pembayaran.filter((m) => {
       const okMonth = filterMonthPay === 'Semua' || (m.tglBerangkat || '').startsWith(filterMonthPay);
-      const okStatus = filterStatusPay === 'Semua' || m.status === filterStatusPay;
+      const okStatus =
+        filterStatusPay === 'Semua' ||
+        (filterStatusPay === 'Menunggu PPK' ? m.status.startsWith('Menunggu') : m.status === filterStatusPay);
       const okSearch =
         !q ||
         m.judulPengajuan.toLowerCase().includes(q) ||
@@ -274,13 +281,48 @@ export default function PembayaranPage({
     }
   }
 
-  async function handleUpdateStatus(item: PembayaranItem, statusBaru: 'Disetujui' | 'Ditolak') {
+  function openPpkReview(item: PembayaranItem) {
+    setPpkReviewModal(item);
+    setPpkDraftBiaya(item.detailBiaya.map((d) => ({ ...d })));
+  }
+
+  function updatePpkDraftField(
+    index: number,
+    field: 'harian' | 'transport' | 'bensin' | 'hotel' | 'representasi',
+    val: string
+  ) {
+    const num = Math.max(0, parseInt(val.replace(/[^\d]/g, ''), 10) || 0);
+    setPpkDraftBiaya((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        const next = { ...item, [field]: num };
+        next.total = next.harian + next.transport + next.bensin + next.hotel + next.representasi;
+        return next;
+      })
+    );
+  }
+
+  const ppkDraftTotal = useMemo(
+    () => ppkDraftBiaya.reduce((sum, item) => sum + item.total, 0),
+    [ppkDraftBiaya]
+  );
+
+  async function handleUpdateStatus(
+    item: PembayaranItem,
+    statusBaru: 'Disetujui' | 'Ditolak',
+    customDetailBiaya?: PesertaBiayaItem[]
+  ) {
     setUpdatingId(item.id);
     try {
       const res = await fetch('/api/pembayaran', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'updateStatus', id: item.id, status: statusBaru }),
+        body: JSON.stringify({
+          action: 'updateStatus',
+          id: item.id,
+          status: statusBaru,
+          ...(customDetailBiaya ? { detailBiaya: customDetailBiaya } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
@@ -288,6 +330,7 @@ export default function PembayaranPage({
         return;
       }
       onToast(json.message);
+      setPpkReviewModal(null);
       await onRefresh();
     } catch {
       onToast('Gagal menghubungi server.', 'error');
@@ -484,8 +527,8 @@ export default function PembayaranPage({
               className="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
             >
               <option value="Semua">Semua Status</option>
-              <option value="Disetujui">Disetujui</option>
-              <option value="Menunggu Admin">Menunggu Admin</option>
+              <option value="Disetujui">Disetujui PPK</option>
+              <option value="Menunggu PPK">Menunggu PPK</option>
               <option value="Ditolak">Ditolak</option>
             </select>
           </div>
@@ -517,7 +560,7 @@ export default function PembayaranPage({
                         {item.sumberDana} • MAK {item.akunBelanja}
                       </span>
                       <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badge}`}>
-                        {item.status}
+                        {item.status.startsWith('Menunggu') ? 'Menunggu PPK' : item.status}
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
@@ -541,26 +584,26 @@ export default function PembayaranPage({
                       <Eye className="w-3.5 h-3.5" /> Rincian
                     </button>
 
-                    {userRole === 'Admin' && item.status.startsWith('Menunggu') && (
+                    {isPpkUser(currentUser || { role: userRole }, item) && item.status.startsWith('Menunggu') && (
                       <>
                         <button
                           type="button"
                           disabled={updatingId === item.id}
-                          onClick={() => handleUpdateStatus(item, 'Disetujui')}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                          onClick={() => openPpkReview(item)}
+                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
                         >
                           {updatingId === item.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <ShieldCheck className="w-3.5 h-3.5" />
                           )}
-                          Setujui
+                          Setujui Nominal (PPK)
                         </button>
                         <button
                           type="button"
                           disabled={updatingId === item.id}
                           onClick={() => handleUpdateStatus(item, 'Ditolak')}
-                          className="px-3 py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1"
+                          className="px-3 py-2.5 md:py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center gap-1"
                         >
                           <XCircle className="w-3.5 h-3.5" /> Tolak
                         </button>
@@ -856,6 +899,123 @@ export default function PembayaranPage({
             </button>
           </div>
         </form>
+      )}
+
+      {/* Modal Verifikasi & Persetujuan Nominal Khusus PPK */}
+      {ppkReviewModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            onClick={() => setPpkReviewModal(null)}
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-200">
+            <div className="p-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-700" />
+                  Persetujuan Nominal Pembayaran (PPK)
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {ppkReviewModal.kodePembayaran} • {ppkReviewModal.judulPengajuan}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPpkReviewModal(null)}
+                className="w-8 h-8 rounded-full hover:bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              <div className="space-y-3">
+                {ppkDraftBiaya.map((pst, idx) => (
+                  <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-slate-900">
+                          {idx + 1}. {pst.nama}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {pst.jabatan} • {pst.nip}
+                        </p>
+                      </div>
+                      <span className="text-sm font-bold text-[#811317] bg-red-50 px-3 py-1 rounded-lg border border-red-100 tabular-nums">
+                        {formatRupiah(pst.total)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      {(
+                        [
+                          ['harian', 'Uang Harian'],
+                          ['transport', 'Transport'],
+                          ['bensin', 'BBM / Lokal'],
+                          ['hotel', 'Hotel'],
+                          ['representasi', 'Representasi'],
+                        ] as const
+                      ).map(([field, label]) => (
+                        <div key={field}>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">{label}</label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={1000}
+                            value={pst[field] || ''}
+                            onChange={(e) => updatePpkDraftField(idx, field, e.target.value)}
+                            placeholder="0"
+                            className="w-full px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-[#811317]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                <div>
+                  <span className="text-xs font-bold text-emerald-900 block">Total Nominal Disetujui PPK</span>
+                  <span className="text-[11px] text-emerald-700 italic">{terbilang(ppkDraftTotal)} Rupiah</span>
+                </div>
+                <span className="text-xl font-black text-emerald-800 tabular-nums">
+                  {formatRupiah(ppkDraftTotal)}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPpkReviewModal(null)}
+                className="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === ppkReviewModal.id}
+                onClick={() => handleUpdateStatus(ppkReviewModal, 'Ditolak')}
+                className="px-4 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+              >
+                <XCircle className="w-4 h-4" /> Tolak
+              </button>
+              <button
+                type="button"
+                disabled={updatingId === ppkReviewModal.id || ppkDraftTotal <= 0}
+                onClick={() => handleUpdateStatus(ppkReviewModal, 'Disetujui', ppkDraftBiaya)}
+                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+              >
+                {updatingId === ppkReviewModal.id ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+                Setujui Nominal (PPK)
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Detail Breakdown Modal */}

@@ -1,4 +1,4 @@
-export type RoleName = 'Admin' | 'Sekretaris' | 'Pegawai';
+export type RoleName = 'Admin' | 'Ketua' | 'Sekretaris' | 'PPK' | 'Bendahara' | 'Pegawai';
 
 export type MenuId =
   | 'dasbor'

@@ -9,7 +9,8 @@ import {
 } from '@/lib/auth';
 import { appendAuditLog, ensureInitialized, generateNextCode } from '@/lib/app-data';
 import { sendPerdanaEmail } from '@/lib/mailer';
-import type { RoleName, SessionUser } from '@/lib/types';
+import { normalizeRoleName } from '@/lib/perdana';
+import type { SessionUser } from '@/lib/types';
 
 function generateOtp6(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -432,11 +433,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rawRole = matched.peranSistem;
-    const role: RoleName =
-      rawRole === 'Admin' || rawRole === 'Sekretaris' || rawRole === 'Pegawai'
-        ? rawRole
-        : 'Pegawai';
+    const role = normalizeRoleName(matched.peranSistem);
 
     const sessionUser: SessionUser = {
       id: matched.id,

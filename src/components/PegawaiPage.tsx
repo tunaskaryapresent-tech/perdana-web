@@ -249,9 +249,15 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
             const roleBadgeColor =
               p.peranSistem === 'Admin'
                 ? 'bg-red-50 text-red-700'
-                : p.peranSistem === 'Sekretaris'
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'bg-slate-100 text-slate-700';
+                : p.peranSistem === 'Ketua'
+                  ? 'bg-purple-50 text-purple-700'
+                  : p.peranSistem === 'Sekretaris'
+                    ? 'bg-blue-50 text-blue-700'
+                    : p.peranSistem === 'PPK'
+                      ? 'bg-amber-50 text-amber-800'
+                      : p.peranSistem === 'Bendahara'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-slate-100 text-slate-700';
 
             return (
               <div
@@ -349,9 +355,15 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                   const roleBadgeColor =
                     p.peranSistem === 'Admin'
                       ? 'bg-red-100 text-red-800'
-                      : p.peranSistem === 'Sekretaris'
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-slate-100 text-slate-700';
+                      : p.peranSistem === 'Ketua'
+                        ? 'bg-purple-100 text-purple-800'
+                        : p.peranSistem === 'Sekretaris'
+                          ? 'bg-blue-100 text-blue-800'
+                          : p.peranSistem === 'PPK'
+                            ? 'bg-amber-100 text-amber-800'
+                            : p.peranSistem === 'Bendahara'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-700';
 
                   return (
                     <tr key={p.id} className="even:bg-slate-50/40 hover:bg-[#FDE8E8]/40 transition-colors">
@@ -644,7 +656,10 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#881C1F]"
                   >
                     <option value="Admin">Admin</option>
+                    <option value="Ketua">Ketua</option>
                     <option value="Sekretaris">Sekretaris</option>
+                    <option value="PPK">PPK</option>
+                    <option value="Bendahara">Bendahara</option>
                     <option value="Pegawai">Pegawai</option>
                   </select>
                 </div>

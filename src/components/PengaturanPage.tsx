@@ -12,7 +12,7 @@ interface Props {
   onToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
-const ROLES: RoleName[] = ['Admin', 'Sekretaris', 'Pegawai'];
+const ROLES: RoleName[] = ['Admin', 'Ketua', 'Sekretaris', 'PPK', 'Bendahara', 'Pegawai'];
 
 export default function PengaturanPage({ roleMap, isAdmin, onRefresh, onToast }: Props) {
   const [draft, setDraft] = useState<Record<string, MenuId[]>>(roleMap);

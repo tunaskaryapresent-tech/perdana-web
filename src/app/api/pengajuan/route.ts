@@ -8,7 +8,9 @@ import {
   cariUserDiList,
   checkScheduleConflicts,
   formatTanggalIndo,
+  isKetuaUser,
   isKomisionerUser,
+  isSekretarisUser,
   parseDaftarPeserta,
   sortPesertaByHierarki,
 } from '@/lib/perdana';
@@ -283,9 +285,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, message: 'Pengajuan tidak ditemukan.' }, { status: 404 });
       }
 
+      const actorDb = await prisma.user.findUnique({ where: { id: session.id } });
       const canApprove =
         session.role === 'Admin' ||
-        (session.role === 'Sekretaris' && existing.kategori === 'Sekretariat');
+        (isSekretarisUser(actorDb || session) && existing.kategori === 'Sekretariat') ||
+        (isKetuaUser(actorDb || session) && existing.kategori.toLowerCase().includes('komisioner'));
       if (!canApprove) {
         return NextResponse.json(
           { ok: false, message: 'Anda tidak memiliki wewenang untuk menyetujui/menolak kategori ini.' },
