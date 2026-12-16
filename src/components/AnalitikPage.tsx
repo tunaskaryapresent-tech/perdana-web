@@ -110,7 +110,7 @@ export default function AnalitikPage({ stats, pembayaran, onToast, onPrintBpk }:
                   onClick={() => setPeriode(p)}
                   className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-colors ${
                     periode === p
-                      ? 'bg-[#811317] text-white shadow-sm'
+                      ? 'bg-[#e43a3b] text-white shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >

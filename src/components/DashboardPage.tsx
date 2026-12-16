@@ -205,7 +205,7 @@ export default function DashboardPage({ userName, stats, onNavigate, onCreatePen
             <PlaneTakeoff className="w-4 h-4" />
           </span>
         </h1>
-        <p className="text-xs text-slate-500 mt-1">Dashboard PERDANA — KPU Kabupaten Sukabumi</p>
+        <p className="text-[11px] md:text-xs text-gray-500 mt-1">Dashboard PERDANA - KPU Kabupaten Sukabumi</p>
       </div>
 
       {/* 4 KPI Cards */}
@@ -367,14 +367,14 @@ export default function DashboardPage({ userName, stats, onNavigate, onCreatePen
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-gradient-to-r from-[#811317] via-[#b91c1c] to-[#dc2626] rounded-2xl p-5 md:p-6 shadow-lg shadow-red-900/20 text-white">
-        <div className="flex items-center gap-3 mb-5">
+      <div className="bg-gradient-to-r from-[#e43a3b] to-[#dc2626] rounded-2xl p-5 md:p-6 shadow-lg shadow-red-900/20 text-white">
+        <div className="flex items-center gap-3 mb-5 md:mb-6">
           <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
             <h3 className="font-bold text-base md:text-lg leading-tight">Aksi Cepat</h3>
-            <p className="text-xs text-white/80">Kelola perjalanan dinas KPU Kabupaten Sukabumi dengan mudah</p>
+            <p className="text-[10px] md:text-xs text-white/80">Kelola perjalanan dinas dengan mudah</p>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
@@ -383,24 +383,24 @@ export default function DashboardPage({ userName, stats, onNavigate, onCreatePen
             onClick={onCreatePengajuan}
             className="bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-left p-4 rounded-xl flex items-center md:flex-col md:items-start gap-3 md:gap-2"
           >
-            <FilePlus2 className="w-6 h-6 text-white/90 shrink-0" />
-            <span className="font-semibold text-sm">Buat Pengajuan Baru</span>
+            <FilePlus2 className="w-6 h-6 text-white/80 shrink-0" />
+            <span className="font-semibold text-sm">Buat Pengajuan</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigate('pengajuan')}
             className="bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-left p-4 rounded-xl flex items-center md:flex-col md:items-start gap-3 md:gap-2"
           >
-            <CalendarDays className="w-6 h-6 text-white/90 shrink-0" />
-            <span className="font-semibold text-sm">Lihat Daftar Pengajuan</span>
+            <CalendarDays className="w-6 h-6 text-white/80 shrink-0" />
+            <span className="font-semibold text-sm">Lihat Pengajuan</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigate('analitik')}
             className="bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-left p-4 rounded-xl flex items-center md:flex-col md:items-start gap-3 md:gap-2"
           >
-            <MapPin className="w-6 h-6 text-white/90 shrink-0" />
-            <span className="font-semibold text-sm">Analitik &amp; Rekap BPK</span>
+            <MapPin className="w-6 h-6 text-white/80 shrink-0" />
+            <span className="font-semibold text-sm">Analitik</span>
           </button>
         </div>
       </div>
