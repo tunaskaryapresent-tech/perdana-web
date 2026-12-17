@@ -10,7 +10,6 @@ import {
   DollarSign,
   FileText,
   Home,
-  Loader2,
   LogOut,
   Menu,
   Search,
@@ -22,6 +21,7 @@ import {
 import { DEFAULT_ROLE_MAP, isBendaharaUser, isPpkUser } from '@/lib/perdana';
 import type { AppDataPayload, MenuId, SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
+import PerdanaLoadingScreen from './PerdanaLoadingScreen';
 import AuthOverlay from './AuthOverlay';
 import DashboardPage from './DashboardPage';
 import PegawaiPage from './PegawaiPage';
@@ -620,12 +620,14 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           </div>
         </header>
 
-        <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8">
-          {loadingData && !appData ? (
-            <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#811317]" />
-              <p className="text-sm font-medium">Memuat data PERDANA...</p>
+        <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative">
+          {loadingData && appData && (
+            <div className="fixed top-0 inset-x-0 z-50 h-0.5 bg-transparent overflow-hidden pointer-events-none">
+              <div className="h-full w-1/2 bg-gradient-to-r from-[#811317] via-[#d4a137] to-[#811317] animate-perdana-progress" />
             </div>
+          )}
+          {loadingData && !appData ? (
+            <PerdanaLoadingScreen label="Memuat data PERDANA..." />
           ) : appData ? (
             <>
               {activePage === 'dasbor' && (
