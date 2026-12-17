@@ -496,7 +496,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
       {/* Main Content */}
       <main className="no-print flex-1 flex flex-col h-full overflow-hidden min-w-0">
-        <header className="no-print h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-3.5 md:px-8 shrink-0">
+        <header className="no-print relative z-40 h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-3.5 md:px-8 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -541,10 +541,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               {notifOpen && (
                 <>
                   <div
-                    className="fixed inset-0 z-40"
+                    className="fixed inset-0 z-[110]"
                     onClick={() => setNotifOpen(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                  <div className="fixed top-[60px] md:top-[68px] right-3 md:right-8 w-[calc(100vw-1.5rem)] max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl z-[120] overflow-hidden">
                     <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-900">Notifikasi Terbaru</span>
                       <button
