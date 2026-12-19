@@ -258,16 +258,24 @@ export default function PrintDocumentsModal({
         ...pesertaList.map((n) => (cariUserDiList(n, pegawai)?.namaLengkap || n).length),
         0
       );
+      const maxGolLen = Math.max(
+        ...pesertaList.map((n) => (cariUserDiList(n, pegawai)?.golongan || '-').length),
+        0
+      );
       const maxJabLen = Math.max(
         ...pesertaList.map((n) => (cariUserDiList(n, pegawai)?.jabatan || '').length),
         0
       );
+      const totalRowChars = maxNamaLen + maxGolLen + maxJabLen;
+      const isUltraWideRow = totalRowChars >= 82;
       const kepadaFontClass =
-        maxNamaLen >= 30 || maxJabLen >= 32 || isVeryDense
-          ? 'text-[8.1pt] leading-[1.24]'
-          : maxNamaLen >= 25 || isDense
-            ? 'text-[8.6pt] leading-[1.28]'
-            : 'text-[9.1pt] leading-[1.34]';
+        isUltraWideRow
+          ? 'text-[7.4pt] leading-[1.24]'
+          : totalRowChars >= 70 || maxNamaLen >= 30 || maxJabLen >= 32 || isVeryDense
+            ? 'text-[8pt] leading-[1.24]'
+            : maxNamaLen >= 25 || isDense
+              ? 'text-[8.6pt] leading-[1.28]'
+              : 'text-[9.1pt] leading-[1.34]';
 
       return (
         <FitSinglePageSheet
@@ -391,27 +399,27 @@ export default function PrintDocumentsModal({
                 <td className={`align-top ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>Kepada</td>
                 <td className={`align-top text-center ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>:</td>
                 <td className={`align-top ${isDense ? 'pb-2.5' : 'pb-3.5'}`}>
-                  <table className={`w-full table-fixed border-collapse ${kepadaFontClass}`}>
-                    <colgroup>
-                      <col style={{ width: '18px' }} />
-                      <col style={{ width: '44%' }} />
-                      <col style={{ width: '23%' }} />
-                      <col />
-                    </colgroup>
+                  <table className={`w-full border-collapse ${kepadaFontClass}`}>
                     <tbody>
                       {pesertaList.map((nama, idx) => {
                         const u = cariUserDiList(nama, pegawai);
+                        const jabatanStr = u?.jabatan || '-';
+                        const gapClass = isUltraWideRow ? 'pr-2' : 'pr-2.5';
+                        const jabClass =
+                          jabatanStr.length <= 42 ? 'whitespace-nowrap' : 'doc-wrap-text';
                         return (
                           <tr key={idx}>
-                            <td className="align-top py-[1.5px]">{idx + 1}</td>
-                            <td className="align-top py-[1.5px] pr-2 whitespace-nowrap">
+                            <td className="align-top py-[1.5px] w-[1%] pr-2 whitespace-nowrap">
+                              {idx + 1}
+                            </td>
+                            <td className={`align-top py-[1.5px] w-[1%] ${gapClass} whitespace-nowrap`}>
                               {u?.namaLengkap || nama}
                             </td>
-                            <td className="align-top py-[1.5px] pr-1.5 doc-wrap-text">
+                            <td className={`align-top py-[1.5px] w-[1%] ${gapClass} whitespace-nowrap`}>
                               / {u?.golongan || '-'}
                             </td>
-                            <td className="align-top py-[1.5px] doc-wrap-text">
-                              / {u?.jabatan || '-'}
+                            <td className={`align-top py-[1.5px] ${jabClass}`}>
+                              / {jabatanStr}
                             </td>
                           </tr>
                         );
