@@ -4,19 +4,20 @@ import { useEffect, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import {
   AlertTriangle,
+  ArrowUpRight,
   BarChart3,
   CalendarCheck,
   CalendarDays,
   Car,
   CheckCircle2,
   ClipboardList,
+  Clock,
   FilePlus2,
   Files,
   MapPin,
   PieChart,
   PlaneTakeoff,
   TrendingUp,
-  UserCheck,
   Wallet,
 } from 'lucide-react';
 import {
@@ -270,31 +271,60 @@ export default function DashboardPage({
     .filter((p) => p.status === 'Disetujui' && p.tglBerangkat.startsWith(curYm))
     .reduce((sum, p) => sum + hitungLamaHari(p.tglBerangkat, p.tglKembali), 0);
 
-  return (
-    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-          <span>Selamat Datang, {userName}</span>
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-red-50 text-[#811317]">
-            <PlaneTakeoff className="w-4 h-4" />
-          </span>
-        </h1>
-        <button
-          type="button"
-          onClick={onCreatePengajuan}
-          className="bg-[#811317] hover:bg-[#681014] text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2 transition-colors"
-        >
-          <FilePlus2 className="w-4 h-4" /> Buat Pengajuan
-        </button>
-      </div>
+  // Metrik ringkas untuk kartu KPI modern
+  const pendingCount = pengajuan.filter((p) => p.status.toLowerCase().includes('menunggu')).length;
+  const pctBulanIni = stats.total > 0 ? Math.round((stats.bulanIni / stats.total) * 100) : 0;
+  const approvalRate = stats.total > 0 ? Math.round((stats.disetujui / stats.total) * 100) : 0;
+  const avgRealisasi = stats.disetujui > 0 ? Math.round(stats.pengeluaran / stats.disetujui) : 0;
+  const nowDate = new Date();
+  const hariTanggalLabel = nowDate.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const bulanTahunLabel = nowDate.toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+  });
 
-      {/* Kartu Ringkasan Personal ("Agenda Dinas Saya") */}
-      {currentUser && (
-        <div className="bg-gradient-to-r from-[#811317] to-[#5a0b0e] text-white rounded-2xl p-4 sm:p-5 shadow-md">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 rounded-full bg-white/15 border-2 border-white/40 flex items-center justify-center font-extrabold text-lg shrink-0 overflow-hidden">
-                {currentUser.avatarDocId ? (
+  return (
+    <div className="w-full max-w-6xl mx-auto pb-10 space-y-5 sm:space-y-6">
+      {/* Hero Banner Terpadu: Salam + Agenda Dinas Saya + Tombol Utama */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#8c161b] via-[#751015] to-[#46070a] text-white shadow-lg shadow-red-950/15 border border-white/10">
+        {/* Aksen dekoratif halus tanpa beban GPU */}
+        <div className="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full bg-amber-300/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/4 w-64 h-64 rounded-full bg-rose-400/10 blur-3xl" />
+
+        <div className="relative p-5 sm:p-6 md:p-7 space-y-5">
+          {/* Baris Atas: Badge Tanggal & CTA */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-amber-200 backdrop-blur-sm">
+                <PlaneTakeoff className="w-3.5 h-3.5" />
+                <span>PERDANA • KPU Kab. Sukabumi</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/15 text-[11px] font-medium text-white/80">
+                <Clock className="w-3 h-3" />
+                <span>{hariTanggalLabel}</span>
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onCreatePengajuan}
+              className="self-start sm:self-auto bg-white hover:bg-amber-50 text-[#811317] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-black/15 flex items-center gap-2 transition-all hover:-translate-y-0.5 shrink-0"
+            >
+              <FilePlus2 className="w-4 h-4" />
+              <span>Buat Pengajuan</span>
+            </button>
+          </div>
+
+          {/* Baris Utama: Profil Pengguna + Ringkasan Personal */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 ring-2 ring-white/30 shadow-inner flex items-center justify-center font-extrabold text-xl sm:text-2xl shrink-0 overflow-hidden">
+                {currentUser?.avatarDocId ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={`/api/documents/${currentUser.avatarDocId}`}
@@ -302,64 +332,98 @@ export default function DashboardPage({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  (currentUser.namaLengkap || 'U').charAt(0).toUpperCase()
+                  (currentUser?.namaLengkap || userName || 'U').charAt(0).toUpperCase()
                 )}
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-200 inline-flex items-center gap-1">
-                    <UserCheck className="w-3.5 h-3.5" /> Agenda Dinas Saya
-                  </span>
-                </div>
-                <p className="text-sm sm:text-base font-bold truncate mt-0.5">
-                  {currentUser.namaLengkap}
-                </p>
-                <p className="text-xs text-white/75 truncate">{currentUser.jabatan}</p>
+                <h1 className="text-xl sm:text-2xl md:text-[26px] font-extrabold tracking-tight leading-tight">
+                  Selamat Datang, {userName}
+                </h1>
+                {currentUser ? (
+                  <p className="text-xs sm:text-sm text-white/80 truncate mt-1">
+                    {currentUser.namaLengkap}
+                    {currentUser.jabatan ? ` · ${currentUser.jabatan}` : ''}
+                  </p>
+                ) : (
+                  <p className="text-xs sm:text-sm text-white/80 mt-1">
+                    Ringkasan pengajuan dan realisasi perjalanan dinas.
+                  </p>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0">
-              <div className="bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-center">
-                <p className="text-lg font-extrabold tabular-nums">{myUpcomingTrips.length}</p>
-                <p className="text-[10px] sm:text-[11px] text-white/80">Jadwal Aktif</p>
+            {currentUser && (
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 shrink-0 lg:min-w-[330px]">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('pengajuan')}
+                  className="bg-white/10 hover:bg-white/20 border border-white/15 backdrop-blur-sm rounded-2xl px-3 py-3 text-left transition-all group"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xl sm:text-2xl font-extrabold tabular-nums leading-none">
+                      {myUpcomingTrips.length}
+                    </p>
+                    <CalendarDays className="w-3.5 h-3.5 text-white/60 group-hover:text-white transition-colors" />
+                  </div>
+                  <p className="text-[10px] sm:text-[11px] font-medium text-white/80 mt-1.5 truncate">
+                    Jadwal Aktif
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('laporan')}
+                  className="bg-white/10 hover:bg-white/20 border border-white/15 backdrop-blur-sm rounded-2xl px-3 py-3 text-left transition-all group"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xl sm:text-2xl font-extrabold tabular-nums leading-none text-amber-200">
+                      {myPendingReports.length}
+                    </p>
+                    <ClipboardList className="w-3.5 h-3.5 text-amber-200/75 group-hover:text-amber-200 transition-colors" />
+                  </div>
+                  <p className="text-[10px] sm:text-[11px] font-medium text-white/80 mt-1.5 truncate">
+                    Perlu Laporan
+                  </p>
+                </button>
+
+                <div className="bg-white/10 border border-white/15 backdrop-blur-sm rounded-2xl px-3 py-3 text-left">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xl sm:text-2xl font-extrabold tabular-nums leading-none">
+                      {myDaysThisMonth}
+                    </p>
+                    <CalendarCheck className="w-3.5 h-3.5 text-white/60" />
+                  </div>
+                  <p className="text-[10px] sm:text-[11px] font-medium text-white/80 mt-1.5 truncate">
+                    Hari Bulan Ini
+                  </p>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('laporan')}
-                className="bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl px-3 py-2 text-center transition-colors"
-              >
-                <p className="text-lg font-extrabold tabular-nums text-amber-200">
-                  {myPendingReports.length}
-                </p>
-                <p className="text-[10px] sm:text-[11px] text-white/80">Perlu Laporan</p>
-              </button>
-              <div className="bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-center">
-                <p className="text-lg font-extrabold tabular-nums">{myDaysThisMonth}</p>
-                <p className="text-[10px] sm:text-[11px] text-white/80">Hari Bulan Ini</p>
-              </div>
-            </div>
+            )}
           </div>
 
-          {myUpcomingTrips.length > 0 && (
-            <div className="mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+          {currentUser && myUpcomingTrips.length > 0 && (
+            <div className="pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <ClipboardList className="w-4 h-4 text-amber-300 shrink-0" />
-                <span className="truncate">
-                  Terdekat: <strong>{myUpcomingTrips[0].judul}</strong> ({myUpcomingTrips[0].tujuan},{' '}
+                <span className="px-2 py-0.5 rounded-md bg-amber-300/20 text-amber-200 font-bold text-[10px] uppercase tracking-wider shrink-0">
+                  Terdekat
+                </span>
+                <span className="truncate text-white/95">
+                  <strong>{myUpcomingTrips[0].judul}</strong> ({myUpcomingTrips[0].tujuan},{' '}
                   {formatTanggalSingkat(myUpcomingTrips[0].tglBerangkat)})
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('pengajuan')}
-                className="text-[11px] font-bold text-amber-200 hover:underline shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-200 hover:text-white transition-colors shrink-0"
               >
-                Lihat Jadwal →
+                <span>Lihat Jadwal</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
         </div>
-      )}
+      </section>
 
       {/* Pengingat Batas Waktu Laporan Perjalanan Dinas (H+3 / H+5) */}
       {overdueReports.length > 0 && (
@@ -461,58 +525,130 @@ export default function DashboardPage({
         </div>
       )}
 
-      {/* 4 Executive KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <span className="text-xs font-semibold text-slate-500">Total Usulan</span>
-            <div className="w-10 h-10 rounded-xl bg-red-50 text-[#811317] flex items-center justify-center shrink-0">
+      {/* 4 Modern Executive KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 md:gap-5">
+        <button
+          type="button"
+          onClick={() => onNavigate('pengajuan')}
+          className="group relative overflow-hidden bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-[#811317]/30 hover:-translate-y-0.5 transition-all text-left flex flex-col justify-between gap-3"
+        >
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#811317] to-rose-400 opacity-85" />
+          <div className="flex items-start justify-between gap-2 w-full">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Total Usulan
+              </p>
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums mt-1.5">
+                {stats.total}
+              </h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-red-50 text-[#811317] ring-1 ring-red-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <Files className="w-5 h-5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {stats.total}
-          </h3>
-        </div>
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 w-full">
+            <span className="text-[11px] font-medium text-slate-500 truncate">
+              {pendingCount > 0 ? `${pendingCount} menunggu proses` : 'Semua usulan terdaftar'}
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#811317] shrink-0 transition-colors" />
+          </div>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <span className="text-xs font-semibold text-slate-500">Bulan Ini</span>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <button
+          type="button"
+          onClick={() => onNavigate('pengajuan')}
+          className="group relative overflow-hidden bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-amber-300/80 hover:-translate-y-0.5 transition-all text-left flex flex-col justify-between gap-3"
+        >
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-yellow-400 opacity-90" />
+          <div className="flex items-start justify-between gap-2 w-full">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Bulan Ini
+              </p>
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums mt-1.5">
+                {stats.bulanIni}
+              </h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <CalendarCheck className="w-5 h-5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {stats.bulanIni}
-          </h3>
-        </div>
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 w-full">
+            <span className="text-[11px] font-medium text-slate-500 truncate capitalize">
+              {bulanTahunLabel}
+            </span>
+            {stats.total > 0 && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 shrink-0 tabular-nums">
+                {pctBulanIni}%
+              </span>
+            )}
+          </div>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <span className="text-xs font-semibold text-slate-500">Disetujui</span>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+        <button
+          type="button"
+          onClick={() => onNavigate('pengajuan')}
+          className="group relative overflow-hidden bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-emerald-300/80 hover:-translate-y-0.5 transition-all text-left flex flex-col justify-between gap-3"
+        >
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400 opacity-90" />
+          <div className="flex items-start justify-between gap-2 w-full">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Disetujui
+              </p>
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums mt-1.5">
+                {stats.disetujui}
+              </h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-            {stats.disetujui}
-          </h3>
-        </div>
+          <div className="pt-2.5 border-t border-slate-100 w-full space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-medium text-slate-500">Rasio persetujuan</span>
+              <span className="font-bold text-emerald-700 tabular-nums">{approvalRate}%</span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, approvalRate))}%` }}
+              />
+            </div>
+          </div>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <span className="text-xs font-semibold text-slate-500">Total Realisasi</span>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <button
+          type="button"
+          onClick={() => onNavigate('pembayaran')}
+          className="group relative overflow-hidden bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-blue-300/80 hover:-translate-y-0.5 transition-all text-left flex flex-col justify-between gap-3"
+        >
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-600 to-indigo-400 opacity-90" />
+          <div className="flex items-start justify-between gap-2 w-full">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Total Realisasi
+              </p>
+              <h3
+                className="text-lg sm:text-xl xl:text-2xl font-extrabold tracking-tight text-slate-900 truncate tabular-nums mt-2"
+                title={formatRupiah(stats.pengeluaran)}
+              >
+                {formatRupiah(stats.pengeluaran)}
+              </h3>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
               <Wallet className="w-5 h-5" />
             </div>
           </div>
-          <h3
-            className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate tabular-nums"
-            title={formatRupiah(stats.pengeluaran)}
-          >
-            {formatRupiah(stats.pengeluaran)}
-          </h3>
-        </div>
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 w-full">
+            <span className="text-[11px] font-medium text-slate-500 truncate tabular-nums">
+              {stats.disetujui > 0
+                ? `Rata-rata ${formatRupiah(avgRealisasi)}/ST`
+                : 'Belum ada realisasi'}
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-600 shrink-0 transition-colors" />
+          </div>
+        </button>
       </div>
 
       {/* Kalender Jadwal Dinas Interaktif */}

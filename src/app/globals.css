@@ -75,7 +75,7 @@ h4 {
 }
 
 .fade-in {
-  animation: fadeIn 0.2s ease;
+  opacity: 1;
 }
 
 @keyframes loginFloat {

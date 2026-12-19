@@ -84,6 +84,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const [appData, setAppData] = useState<AppDataPayload | null>(null);
   const [loadingData, setLoadingData] = useState<boolean>(Boolean(initialSession));
   const [activePage, setActivePage] = useState<MenuId>('dasbor');
+  const [visitedPages, setVisitedPages] = useState<MenuId[]>(['dasbor']);
   const [pengajuanInitialMode, setPengajuanInitialMode] = useState<'list' | 'create'>('list');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -94,6 +95,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const seenNotifIdsRef = useRef<Set<number>>(new Set());
   const initializedNotifRef = useRef<boolean>(false);
   const lastActiveRef = useRef<number>(Date.now());
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
     const id = Date.now() + Math.random();
@@ -110,6 +112,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       if (res.status === 401) {
         setSession(null);
         setAppData(null);
+        setVisitedPages(['dasbor']);
         return;
       }
       const json = await res.json();
@@ -130,6 +133,23 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       fetchAppData();
     }
   }, [session, fetchAppData]);
+
+  // Preload chunk halaman menu secara diam-diam di background agar klik pertama langsung instan tanpa kedip
+  useEffect(() => {
+    if (!appData) return;
+    const timer = window.setTimeout(() => {
+      import('./PegawaiPage').catch(() => {});
+      import('./PengajuanPage').catch(() => {});
+      import('./PembayaranPage').catch(() => {});
+      import('./LaporanPage').catch(() => {});
+      import('./AnalitikPage').catch(() => {});
+      import('./LacakPage').catch(() => {});
+      import('./ChatPage').catch(() => {});
+      import('./PengaturanPage').catch(() => {});
+      import('./ProfilPage').catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [appData]);
 
   // Polling notifikasi real-time (Web Notification + Android Native Notification Bridge)
   useEffect(() => {
@@ -234,6 +254,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         setAppData(null);
         setPrintRequest(null);
         setActivePage('dasbor');
+        setVisitedPages(['dasbor']);
         return;
       }
       lastActiveRef.current = nowInit;
@@ -271,6 +292,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       setPrintRequest(null);
       setSidebarOpen(false);
       setActivePage('dasbor');
+      setVisitedPages(['dasbor']);
     };
 
     const checkIdle = () => {
@@ -325,6 +347,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     setSession(null);
     setAppData(null);
     setActivePage('dasbor');
+    setVisitedPages(['dasbor']);
     showToast('Anda telah keluar dari sistem.');
   }
 
@@ -352,8 +375,12 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       showToast('Akses ditolak: Anda tidak memiliki izin untuk membuka menu ini.', 'error');
       return;
     }
+    setVisitedPages((prev) => (prev.includes(page) ? prev : [...prev, page]));
     setActivePage(page);
     setSidebarOpen(false);
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
   }
 
   function handleQuickCreatePengajuan() {
@@ -643,7 +670,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           </div>
         </header>
 
-        <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative">
+        <div
+          ref={mainScrollRef}
+          className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative"
+        >
           {loadingData && !appData ? (
             <div className="w-full max-w-6xl mx-auto space-y-4">
               <div className="h-8 w-48 rounded-xl bg-slate-200/70" />
@@ -656,88 +686,102 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             </div>
           ) : appData ? (
             <>
-              {activePage === 'dasbor' && (
-                <DashboardPage
-                  userName={session.nama}
-                  currentUser={appData.currentUser}
-                  stats={appData.stats}
-                  pengajuan={appData.pengajuan}
-                  laporan={appData.laporan}
-                  pegawai={appData.pegawai}
-                  onNavigate={handleNavigate}
-                  onCreatePengajuan={handleQuickCreatePengajuan}
-                />
+              {visitedPages.includes('dasbor') && (
+                <div className={activePage === 'dasbor' ? 'block' : 'hidden'}>
+                  <DashboardPage
+                    userName={session.nama}
+                    currentUser={appData.currentUser}
+                    stats={appData.stats}
+                    pengajuan={appData.pengajuan}
+                    laporan={appData.laporan}
+                    pegawai={appData.pegawai}
+                    onNavigate={handleNavigate}
+                    onCreatePengajuan={handleQuickCreatePengajuan}
+                  />
+                </div>
               )}
 
-              {activePage === 'pegawai' && (
-                <PegawaiPage
-                  pegawai={appData.pegawai}
-                  isAdmin={session.role === 'Admin'}
-                  onRefresh={fetchAppData}
-                  onToast={showToast}
-                />
+              {visitedPages.includes('pegawai') && (
+                <div className={activePage === 'pegawai' ? 'block' : 'hidden'}>
+                  <PegawaiPage
+                    pegawai={appData.pegawai}
+                    isAdmin={session.role === 'Admin'}
+                    onRefresh={fetchAppData}
+                    onToast={showToast}
+                  />
+                </div>
               )}
 
-              {activePage === 'pengajuan' && (
-                <PengajuanPage
-                  pengajuan={appData.pengajuan}
-                  pegawai={appData.pegawai}
-                  userRole={session.role}
-                  currentUser={appData.currentUser}
-                  currentUserName={session.namaLengkap}
-                  initialMode={pengajuanInitialMode}
-                  onModeConsumed={() => setPengajuanInitialMode('list')}
-                  onRefresh={fetchAppData}
-                  onToast={showToast}
-                  onPrintDocument={(type, item) => setPrintRequest({ type, pengajuan: item })}
-                />
+              {visitedPages.includes('pengajuan') && (
+                <div className={activePage === 'pengajuan' ? 'block' : 'hidden'}>
+                  <PengajuanPage
+                    pengajuan={appData.pengajuan}
+                    pegawai={appData.pegawai}
+                    userRole={session.role}
+                    currentUser={appData.currentUser}
+                    currentUserName={session.namaLengkap}
+                    initialMode={pengajuanInitialMode}
+                    onModeConsumed={() => setPengajuanInitialMode('list')}
+                    onRefresh={fetchAppData}
+                    onToast={showToast}
+                    onPrintDocument={(type, item) => setPrintRequest({ type, pengajuan: item })}
+                  />
+                </div>
               )}
 
-              {activePage === 'pembayaran' && (
-                <PembayaranPage
-                  pembayaran={appData.pembayaran}
-                  pengajuan={appData.pengajuan}
-                  laporan={appData.laporan}
-                  pegawai={appData.pegawai}
-                  satker={appData.satker}
-                  userRole={session.role}
-                  currentUser={appData.currentUser}
-                  onRefresh={fetchAppData}
-                  onToast={showToast}
-                  onPrintDocument={(type, item) => setPrintRequest({ type, pembayaran: item })}
-                />
+              {visitedPages.includes('pembayaran') && (
+                <div className={activePage === 'pembayaran' ? 'block' : 'hidden'}>
+                  <PembayaranPage
+                    pembayaran={appData.pembayaran}
+                    pengajuan={appData.pengajuan}
+                    laporan={appData.laporan}
+                    pegawai={appData.pegawai}
+                    satker={appData.satker}
+                    userRole={session.role}
+                    currentUser={appData.currentUser}
+                    onRefresh={fetchAppData}
+                    onToast={showToast}
+                    onPrintDocument={(type, item) => setPrintRequest({ type, pembayaran: item })}
+                  />
+                </div>
               )}
 
-              {activePage === 'laporan' && (
-                <LaporanPage
-                  laporan={appData.laporan}
-                  pengajuan={appData.pengajuan}
-                  pembayaran={appData.pembayaran}
-                  onRefresh={fetchAppData}
-                  onToast={showToast}
-                  onPrintLaporan={(item) => setPrintRequest({ type: 'laporan', laporan: item })}
-                />
+              {visitedPages.includes('laporan') && (
+                <div className={activePage === 'laporan' ? 'block' : 'hidden'}>
+                  <LaporanPage
+                    laporan={appData.laporan}
+                    pengajuan={appData.pengajuan}
+                    pembayaran={appData.pembayaran}
+                    onRefresh={fetchAppData}
+                    onToast={showToast}
+                    onPrintLaporan={(item) => setPrintRequest({ type: 'laporan', laporan: item })}
+                  />
+                </div>
               )}
 
-              {activePage === 'analitik' && (
-                <AnalitikPage
-                  stats={appData.stats}
-                  pengajuan={appData.pengajuan}
-                  pembayaran={appData.pembayaran}
-                  pegawai={appData.pegawai}
-                  satker={appData.satker}
-                  onToast={showToast}
-                  onPrintSpip={(data) => setPrintRequest({ type: 'spip', data })}
-                  onPrintBpk={(rows, periodeLabel) => setPrintRequest({ type: 'bpk', rows, periodeLabel })}
-                />
+              {visitedPages.includes('analitik') && (
+                <div className={activePage === 'analitik' ? 'block' : 'hidden'}>
+                  <AnalitikPage
+                    stats={appData.stats}
+                    pengajuan={appData.pengajuan}
+                    pembayaran={appData.pembayaran}
+                    pegawai={appData.pegawai}
+                    satker={appData.satker}
+                    onToast={showToast}
+                    onPrintSpip={(data) => setPrintRequest({ type: 'spip', data })}
+                    onPrintBpk={(rows, periodeLabel) => setPrintRequest({ type: 'bpk', rows, periodeLabel })}
+                  />
+                </div>
               )}
 
-              {activePage === 'lacak' && (
-                <LacakPage
-                  pengajuan={appData.pengajuan}
-                  laporan={appData.laporan}
-                  pembayaran={appData.pembayaran}
-                />
+              {visitedPages.includes('lacak') && (
+                <div className={activePage === 'lacak' ? 'block' : 'hidden'}>
+                  <LacakPage
+                    pengajuan={appData.pengajuan}
+                    laporan={appData.laporan}
+                    pembayaran={appData.pembayaran}
+                  />
+                </div>
               )}
 
               {activePage === 'chat' && (
@@ -748,23 +792,27 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 />
               )}
 
-              {activePage === 'pengaturan' && (
-                <PengaturanPage
-                  roleMap={appData.roleMap}
-                  isAdmin={session.role === 'Admin'}
-                  onRefresh={fetchAppData}
-                  onToast={showToast}
-                />
+              {visitedPages.includes('pengaturan') && (
+                <div className={activePage === 'pengaturan' ? 'block' : 'hidden'}>
+                  <PengaturanPage
+                    roleMap={appData.roleMap}
+                    isAdmin={session.role === 'Admin'}
+                    onRefresh={fetchAppData}
+                    onToast={showToast}
+                  />
+                </div>
               )}
 
-              {activePage === 'profil' && (
-                <ProfilPage
-                  user={appData.currentUser}
-                  pengajuan={appData.pengajuan}
-                  logs={appData.logs}
-                  onRefresh={fetchAppData}
-                  onToast={showToast}
-                />
+              {visitedPages.includes('profil') && (
+                <div className={activePage === 'profil' ? 'block' : 'hidden'}>
+                  <ProfilPage
+                    user={appData.currentUser}
+                    pengajuan={appData.pengajuan}
+                    logs={appData.logs}
+                    onRefresh={fetchAppData}
+                    onToast={showToast}
+                  />
+                </div>
               )}
             </>
           ) : null}
