@@ -28,14 +28,12 @@ export async function POST(req: NextRequest) {
         const cleanNip = emp.gigit.replace(/\s+/g, '');
         const cleanName = emp.namaLengkap.trim().toLowerCase();
 
-        const match = existing.find((u) => {
-          const uNip = String(u.gigit || '').replace(/\s+/g, '');
-          const uName = String(u.namaLengkap || '').trim().toLowerCase();
-          if (cleanNip && cleanNip !== '-' && uNip && uNip !== '-') {
-            return uNip === cleanNip;
-          }
-          return uName === cleanName;
-        });
+        const match =
+          existing.find((u) => {
+            const uNip = String(u.gigit || '').replace(/\s+/g, '');
+            return Boolean(cleanNip && cleanNip !== '-' && uNip && uNip !== '-' && uNip === cleanNip);
+          }) ||
+          existing.find((u) => String(u.namaLengkap || '').trim().toLowerCase() === cleanName);
 
         const emailSlug = emp.namaBelakang.toLowerCase().replace(/[^a-z0-9]/g, '') || 'pegawai';
 
