@@ -349,8 +349,10 @@ export default function PrintDocumentsModal({
                       <tr>
                         <td className="align-top pb-0.5">2.</td>
                         <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
-                          Dalam Negeri Bagi Pejabat negara, Pegawai Negeri dan pegawai tidak Tetap;
+                          Undang-undang nomor 7 Tahun 2017 tentang Pemilihan Umum sebagaimana diubah
+                          dengan Peraturan Pemerintah Pengganti Undang-Undang Nomor 1 Tahun 2022
+                          tentang Perubahan Atas Undang-Undang Nomor 7 Tahun 2017 tentang Pemilihan
+                          Umum;
                         </td>
                       </tr>
                       <tr>
