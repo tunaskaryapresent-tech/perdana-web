@@ -349,30 +349,37 @@ export default function PrintDocumentsModal({
                       <tr>
                         <td className="align-top pb-0.5">2.</td>
                         <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan Menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
-                          Dalam Negeri Bagi Pejabat Negara, Pegawai Negeri dan Pegawai Tidak Tetap;
+                          Peraturan menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
+                          Dalam Negeri Bagi Pejabat negara, Pegawai Negeri dan pegawai tidak Tetap;
                         </td>
                       </tr>
                       <tr>
                         <td className="align-top pb-0.5">3.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
+                          Peraturan menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
+                          Dalam Negeri Bagi Pejabat negara, Pegawai Negeri dan pegawai tidak Tetap;
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="align-top pb-0.5">4.</td>
                         <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Peraturan Dirjen Perbendaharaan Nomor 22 Tahun 2013 tentang Ketentuan lebih
                           Lanjut Pelaksanaan Perjalanan Dinas;
                         </td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-0.5">4.</td>
+                        <td className="align-top pb-0.5">5.</td>
                         <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Peraturan Pemerintah Nomor 60 Tahun 2008 tentang Sistem Pengendalian Intern
                           Pemerintah;
                         </td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-0.5">5.</td>
+                        <td className="align-top pb-0.5">6.</td>
                         <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan KPU Nomor 14 Tahun 2020 tentang Tugas, Fungsi, Susunan Organisasi
-                          dan Tata Kerja Sekretariat Jenderal KPU, KPU Provinsi dan Sekretariat KPU
-                          Kabupaten/Kota;
+                          Peraturan KPU nomor 14 Tahun 2020 tentang Tugas, Fungsi, Susunan Organisasi
+                          dan Tata kerja Sekretariat Jenderal KPU, KPU Provinsi dan Sekretariat KPU
+                          Kabupaten Kota;
                         </td>
                       </tr>
                     </tbody>
@@ -450,7 +457,7 @@ export default function PrintDocumentsModal({
                   <tr>
                     <td className="py-0.5 align-top">Ditetapkan di</td>
                     <td className="py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top whitespace-nowrap">Cisaat</td>
+                    <td className="py-0.5 align-top whitespace-nowrap">Cisaat, Sukabumi</td>
                   </tr>
                   <tr>
                     <td className="py-0.5 align-top">Pada Tanggal</td>
