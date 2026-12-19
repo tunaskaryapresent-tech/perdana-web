@@ -68,17 +68,17 @@ jobs:
       - name: Publish Public GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1-android
-          name: PERDANA Android APK (v2.1)
+          tag_name: v2.2-android
+          name: PERDANA Android APK (v2.2)
           body: |
             ## PERDANA — KPU Kabupaten Sukabumi (Satker 657012) untuk Android
 
             Aplikasi Android resmi untuk mengakses **PERDANA** (`https://perdana-web.vercel.app/`).
 
-            ### Pembaruan v2.1
-            - Logo aplikasi diperbarui ke ikon resmi **PERDANA** (pesawat putih marun)
-            - Mendukung **Notifikasi Native Android** untuk perjalanan dinas disetujui, usulan baru, laporan TTD, dan pembayaran
-            - Mendukung upload foto profil, undangan PDF, foto kegiatan, & scan TTD basah
-            - Mendukung ekspor **Rekap SPIP & BPK Excel (.xlsx)** serta cetak **ST, SPD, Laporan, RPD, Kuitansi, & Bundel SPJ**
+            ### Pembaruan v2.2
+            - **Layar Pembuka (Splash Screen) Baru**: Tampilan masuk aplikasi lebih modern dan rapi
+            - **Fitur Chat Internal**: Mendukung **Chat Grup** & **Chat Pribadi** antar pegawai
+            - **Performa Lebih Ringan**: Memuat lebih cepat di HP maupun desktop tanpa animasi loading berat
+            - **Notifikasi Native Android** untuk perjalanan dinas, persetujuan nominal PPK, & pengingat H+3/H+5
           files: dist-apk/PERDANA-KPU-Sukabumi.apk
           make_latest: true

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertCircle,
   BarChart3,
@@ -12,6 +13,7 @@ import {
   Home,
   LogOut,
   Menu,
+  MessageSquare,
   Search,
   Settings,
   User,
@@ -21,18 +23,20 @@ import {
 import { DEFAULT_ROLE_MAP, isBendaharaUser, isPpkUser } from '@/lib/perdana';
 import type { AppDataPayload, MenuId, SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
-import PerdanaLoadingScreen from './PerdanaLoadingScreen';
 import AuthOverlay from './AuthOverlay';
 import DashboardPage from './DashboardPage';
-import PegawaiPage from './PegawaiPage';
-import PengajuanPage from './PengajuanPage';
-import PembayaranPage from './PembayaranPage';
-import LaporanPage from './LaporanPage';
-import AnalitikPage from './AnalitikPage';
-import LacakPage from './LacakPage';
-import PengaturanPage from './PengaturanPage';
-import ProfilPage from './ProfilPage';
-import PrintDocumentsModal, { type PrintRequest } from './PrintDocumentsModal';
+import type { PrintRequest } from './PrintDocumentsModal';
+
+const PegawaiPage = dynamic(() => import('./PegawaiPage'));
+const PengajuanPage = dynamic(() => import('./PengajuanPage'));
+const PembayaranPage = dynamic(() => import('./PembayaranPage'));
+const LaporanPage = dynamic(() => import('./LaporanPage'));
+const AnalitikPage = dynamic(() => import('./AnalitikPage'));
+const LacakPage = dynamic(() => import('./LacakPage'));
+const ChatPage = dynamic(() => import('./ChatPage'));
+const PengaturanPage = dynamic(() => import('./PengaturanPage'));
+const ProfilPage = dynamic(() => import('./ProfilPage'));
+const PrintDocumentsModal = dynamic(() => import('./PrintDocumentsModal'), { ssr: false });
 
 interface ToastItem {
   id: number;
@@ -67,6 +71,7 @@ const NAV_ITEMS: { id: MenuId; label: string; icon: React.ComponentType<{ classN
   { id: 'laporan', label: 'Laporan Perjalanan', icon: ClipboardList },
   { id: 'analitik', label: 'Analitik', icon: BarChart3 },
   { id: 'lacak', label: 'Lacak Pengajuan', icon: Search },
+  { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
   { id: 'profil', label: 'Profil', icon: User },
 ];
@@ -334,6 +339,9 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     ) {
       base.push('pembayaran');
     }
+    if (!base.includes('chat')) {
+      base.push('chat');
+    }
     return base;
   }
 
@@ -359,8 +367,8 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl text-white shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium ${
-            t.type === 'success' ? 'bg-emerald-600/95' : 'bg-red-600/95'
+          className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl text-white shadow-lg text-xs sm:text-sm font-medium ${
+            t.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'
           }`}
         >
           {t.type === 'success' ? (
@@ -407,7 +415,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
-          className="no-print fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-40 md:hidden"
+          className="no-print fixed inset-0 bg-slate-900/40 z-40 md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -496,7 +504,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
       {/* Main Content */}
       <main className="no-print flex-1 flex flex-col h-full overflow-hidden min-w-0">
-        <header className="no-print relative z-40 h-14 md:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-3.5 md:px-8 shrink-0">
+        <header className="no-print relative z-40 h-14 md:h-16 bg-white border-b border-slate-200/80 flex items-center justify-between px-3.5 md:px-8 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -511,6 +519,21 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             </span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
+            {/* Quick Chat Button */}
+            <button
+              type="button"
+              onClick={() => handleNavigate('chat')}
+              className={`w-9 h-9 border rounded-full flex items-center justify-center transition-colors ${
+                activePage === 'chat'
+                  ? 'bg-[#811317] text-white border-[#811317]'
+                  : 'bg-slate-100 hover:bg-red-50 hover:text-[#811317] border-slate-200 text-slate-600'
+              }`}
+              aria-label="Chat Internal"
+              title="Chat Grup & Pribadi"
+            >
+              <MessageSquare className="w-4 h-4" />
+            </button>
+
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -621,13 +644,16 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         </header>
 
         <div className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative">
-          {loadingData && appData && (
-            <div className="fixed top-0 inset-x-0 z-50 h-0.5 bg-transparent overflow-hidden pointer-events-none">
-              <div className="h-full w-1/2 bg-gradient-to-r from-[#811317] via-[#d4a137] to-[#811317] animate-perdana-progress" />
-            </div>
-          )}
           {loadingData && !appData ? (
-            <PerdanaLoadingScreen label="Memuat data PERDANA..." />
+            <div className="w-full max-w-6xl mx-auto space-y-4">
+              <div className="h-8 w-48 rounded-xl bg-slate-200/70" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map((k) => (
+                  <div key={k} className="h-28 rounded-2xl bg-white border border-slate-200/80" />
+                ))}
+              </div>
+              <div className="h-64 rounded-2xl bg-white border border-slate-200/80" />
+            </div>
           ) : appData ? (
             <>
               {activePage === 'dasbor' && (
@@ -714,6 +740,14 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 />
               )}
 
+              {activePage === 'chat' && (
+                <ChatPage
+                  currentUserId={appData.currentUser?.id || session.id}
+                  pegawai={appData.pegawai}
+                  onToast={showToast}
+                />
+              )}
+
               {activePage === 'pengaturan' && (
                 <PengaturanPage
                   roleMap={appData.roleMap}
@@ -739,7 +773,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         {/* Mobile Bottom Navigation Bar — navigasi 1 jempol yang nyaman di HP */}
         <nav
           aria-label="Navigasi cepat mobile"
-          className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
           <div className="grid grid-cols-5 gap-1">
             {(

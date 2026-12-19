@@ -144,3 +144,30 @@ model Document {
 
   @@index([refCode])
 }
+
+model ChatRoom {
+  id        Int           @id @default(autoincrement())
+  kodeRoom  String        @unique
+  type      String        @default("GROUP")
+  name      String
+  memberIds String        @default("")
+  createdBy String        @default("")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+
+  @@index([type])
+  @@index([updatedAt])
+}
+
+model ChatMessage {
+  id         Int      @id @default(autoincrement())
+  roomId     Int
+  senderId   Int
+  senderName String
+  content    String
+  createdAt  DateTime @default(now())
+  room       ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, id])
+}

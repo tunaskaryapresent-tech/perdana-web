@@ -19,6 +19,7 @@ export const ALL_MENUS: { id: MenuId; name: string }[] = [
   { id: 'laporan', name: 'Laporan Perjalanan' },
   { id: 'analitik', name: 'Analitik' },
   { id: 'lacak', name: 'Lacak Pengajuan' },
+  { id: 'chat', name: 'Chat' },
   { id: 'pengaturan', name: 'Pengaturan' },
   { id: 'profil', name: 'Profil' },
 ];
@@ -32,12 +33,12 @@ export function normalizeRoleName(raw: unknown): RoleName {
 }
 
 export const DEFAULT_ROLE_MAP: Record<RoleName, MenuId[]> = {
-  Admin: ['dasbor', 'pegawai', 'pengajuan', 'pembayaran', 'laporan', 'analitik', 'lacak', 'pengaturan', 'profil'],
-  Ketua: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'profil'],
-  Sekretaris: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'profil'],
-  PPK: ['dasbor', 'pengajuan', 'pembayaran', 'laporan', 'lacak', 'analitik', 'profil'],
-  Bendahara: ['dasbor', 'pengajuan', 'pembayaran', 'laporan', 'lacak', 'analitik', 'profil'],
-  Pegawai: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'profil'],
+  Admin: ['dasbor', 'pegawai', 'pengajuan', 'pembayaran', 'laporan', 'analitik', 'lacak', 'chat', 'pengaturan', 'profil'],
+  Ketua: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'chat', 'profil'],
+  Sekretaris: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'analitik', 'chat', 'profil'],
+  PPK: ['dasbor', 'pengajuan', 'pembayaran', 'laporan', 'lacak', 'analitik', 'chat', 'profil'],
+  Bendahara: ['dasbor', 'pengajuan', 'pembayaran', 'laporan', 'lacak', 'analitik', 'chat', 'profil'],
+  Pegawai: ['dasbor', 'pengajuan', 'laporan', 'lacak', 'chat', 'profil'],
 };
 
 export const PNS_RANKS = [

@@ -55,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var errorLayout: LinearLayout
+    private lateinit var splashOverlay: LinearLayout
+    private var splashDismissed = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime = 0L
 
@@ -93,6 +95,7 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.perdanaWebView)
         progressBar = findViewById(R.id.loadingProgress)
         errorLayout = findViewById(R.id.errorLayout)
+        splashOverlay = findViewById(R.id.splashOverlay)
         val btnRetry: Button = findViewById(R.id.btnRetry)
 
         btnRetry.setOnClickListener {
@@ -121,7 +124,7 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString = "$userAgentString PERDANA-Android/2.0"
+            userAgentString = "$userAgentString PERDANA-Android/2.2"
         }
 
         webView.addJavascriptInterface(PerdanaJsBridge(), "PerdanaAndroid")
@@ -151,6 +154,7 @@ class MainActivity : AppCompatActivity() {
                 progressBar.visibility = View.GONE
                 CookieManager.getInstance().flush()
                 injectAndroidBridges(view)
+                dismissSplash()
             }
 
             override fun onReceivedError(
@@ -159,6 +163,7 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
+                    dismissSplash()
                     progressBar.visibility = View.GONE
                     webView.visibility = View.GONE
                     errorLayout.visibility = View.VISIBLE
@@ -249,6 +254,16 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+    }
+
+    private fun dismissSplash() {
+        if (splashDismissed) return
+        splashDismissed = true
+        splashOverlay.animate()
+            .alpha(0f)
+            .setDuration(260)
+            .withEndAction { splashOverlay.visibility = View.GONE }
+            .start()
     }
 
     private fun setupNotificationChannel() {

@@ -8,6 +8,7 @@ export type MenuId =
   | 'laporan'
   | 'analitik'
   | 'lacak'
+  | 'chat'
   | 'pengaturan'
   | 'profil';
 
@@ -185,4 +186,28 @@ export interface AppDataPayload {
   roleMap: Record<string, MenuId[]>;
   logs: AuditLogItem[];
   stats: DashboardStats;
+}
+
+export interface ChatRoomItem {
+  id: number;
+  kodeRoom: string;
+  type: 'GROUP' | 'DIRECT';
+  name: string;
+  memberIds: number[];
+  peerId?: number | null;
+  peerJabatan?: string;
+  peerAvatarDocId?: number | null;
+  lastMessage?: string;
+  lastSenderName?: string;
+  lastMessageAt?: string | null;
+  updatedAt: string;
+}
+
+export interface ChatMessageItem {
+  id: number;
+  roomId: number;
+  senderId: number;
+  senderName: string;
+  content: string;
+  createdAt: string;
 }
