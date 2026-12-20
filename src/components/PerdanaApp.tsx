@@ -488,9 +488,9 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
       {/* Sidebar — Deep Maroon Institutional Theme (Adapted from Reference Image 2) */}
       <aside
-        className={`no-print fixed md:static inset-y-0 left-0 z-50 ${
+        className={`no-print fixed md:relative inset-y-0 left-0 z-50 ${
           sidebarCollapsed ? 'md:w-[80px]' : 'md:w-64'
-        } w-64 flex flex-col h-full shrink-0 text-white relative overflow-hidden transition-all duration-200 ease-out will-change-transform shadow-[4px_0_24px_rgba(69,5,8,0.18)] ${
+        } w-[272px] max-w-[82vw] md:max-w-none flex flex-col h-full shrink-0 text-white overflow-hidden transition-all duration-200 ease-out will-change-transform shadow-[4px_0_24px_rgba(69,5,8,0.18)] ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
         style={{
@@ -642,45 +642,46 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   'linear-gradient(120deg, rgba(255,255,255,0.94) 0%, rgba(244,246,249,0.78) 55%, rgba(241,245,249,0.52) 100%)',
               }}
             />
-            {/* Mobile-tailored architectural watermark + Merah-Putih ribbon */}
+            {/* Mobile-tailored architectural watermark + Merah-Putih ribbon (tucked cleanly top-right) */}
             <svg
               viewBox="0 0 430 280"
-              preserveAspectRatio="xMaxYMid slice"
-              className="md:hidden absolute right-0 top-0 h-full w-full opacity-90"
+              preserveAspectRatio="xMaxYMin slice"
+              className="md:hidden absolute right-0 top-0 h-full w-full opacity-85"
             >
               <defs>
                 <linearGradient id="kpuBldgFadeMob" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#94A3B8" stopOpacity="0" />
-                  <stop offset="40%" stopColor="#94A3B8" stopOpacity="0.14" />
-                  <stop offset="100%" stopColor="#64748B" stopOpacity="0.24" />
+                  <stop offset="45%" stopColor="#94A3B8" stopOpacity="0.1" />
+                  <stop offset="100%" stopColor="#64748B" stopOpacity="0.2" />
                 </linearGradient>
                 <linearGradient id="ribbonCrimsonMob" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#B91C1C" stopOpacity="0.95" />
-                  <stop offset="100%" stopColor="#7A0E12" stopOpacity="0.95" />
+                  <stop offset="0%" stopColor="#B91C1C" stopOpacity="0.9" />
+                  <stop offset="100%" stopColor="#7A0E12" stopOpacity="0.9" />
                 </linearGradient>
               </defs>
               <path
-                d="M 80 280 C 190 210, 300 235, 430 135 L 430 280 Z"
-                fill="rgba(255,255,255,0.68)"
+                d="M 140 280 C 230 215, 325 220, 430 140 L 430 280 Z"
+                fill="rgba(255,255,255,0.65)"
               />
-              <g transform="translate(190, 48)" fill="url(#kpuBldgFadeMob)">
-                <rect x="20" y="66" width="200" height="114" rx="4" />
-                <rect x="70" y="38" width="100" height="142" rx="4" />
-                <polygon points="62,40 120,12 178,40" />
-                <circle cx="120" cy="60" r="10" fill="#811317" fillOpacity="0.22" />
-                {[82, 102, 122, 142].map((wx) => (
+              <g transform="translate(225, 38)" fill="url(#kpuBldgFadeMob)">
+                <rect x="20" y="60" width="180" height="104" rx="4" />
+                <rect x="65" y="34" width="90" height="130" rx="4" />
+                <polygon points="58,36 110,12 162,36" />
+                <circle cx="110" cy="54" r="9" fill="#811317" fillOpacity="0.18" />
+                {[76, 94, 112, 130].map((wx) => (
                   <g key={wx}>
-                    <rect x={wx} y="78" width="10" height="22" rx="1.5" fill="#FFFFFF" fillOpacity="0.5" />
-                    <rect x={wx} y="110" width="10" height="26" rx="1.5" fill="#FFFFFF" fillOpacity="0.5" />
+                    <rect x={wx} y="72" width="9" height="18" rx="1.5" fill="#FFFFFF" fillOpacity="0.5" />
+                    <rect x={wx} y="100" width="9" height="22" rx="1.5" fill="#FFFFFF" fillOpacity="0.5" />
                   </g>
                 ))}
               </g>
+              {/* Soft ribbon tucked on far right edge so text on left stays 100% readable */}
               <path
-                d="M 245 250 C 305 205, 365 170, 435 152 L 435 194 C 372 206, 315 232, 268 266 Z"
+                d="M 325 215 C 355 182, 392 156, 435 142 L 435 178 C 398 188, 368 208, 344 232 Z"
                 fill="url(#ribbonCrimsonMob)"
               />
               <path
-                d="M 272 268 C 325 232, 380 202, 435 192 L 435 222 C 384 228, 336 250, 298 274 Z"
+                d="M 344 232 C 372 204, 402 184, 435 176 L 435 202 C 406 208, 380 222, 360 242 Z"
                 fill="#FFFFFF"
                 fillOpacity="0.92"
               />
