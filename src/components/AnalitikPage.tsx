@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import Chart from 'chart.js/auto';
+import { useMemo, useState } from 'react';
 import { CalendarRange, FileSpreadsheet, FileText } from 'lucide-react';
 import {
   BULAN_INDO,
@@ -91,65 +90,20 @@ export default function AnalitikPage({
   const [bulan, setBulan] = useState(BULAN_INDO[defaultMonthIdx] || 'Januari');
   const [tglMulai, setTglMulai] = useState(defaultMonthRange.startIso);
   const [tglSelesai, setTglSelesai] = useState(defaultMonthRange.endIso);
-  const chartRef = useRef<HTMLCanvasElement | null>(null);
-  const chartInstanceRef = useRef<Chart | null>(null);
-  const statsRef = useRef(stats);
-  statsRef.current = stats;
-  const statsSignature = useMemo(
-    () => JSON.stringify([stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]),
-    [stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]
-  );
 
-  useEffect(() => {
-    if (!chartRef.current) return;
-    const cur = statsRef.current;
-    chartInstanceRef.current = new Chart(chartRef.current, {
-      type: 'bar',
-      data: {
-        labels: cur.chartLabels,
-        datasets: [
-          {
-            label: 'Total Usulan',
-            data: cur.chartUsulan,
-            backgroundColor: '#811317',
-            borderRadius: 6,
-            barThickness: 28,
-          },
-          {
-            label: 'Disetujui',
-            data: cur.chartDisetujui,
-            backgroundColor: '#10b981',
-            borderRadius: 6,
-            barThickness: 28,
-          },
-        ],
-      },
-      options: {
-        animation: false,
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom' } },
-        scales: {
-          y: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: '#f1f5f9' } },
-          x: { grid: { display: false }, ticks: { color: '#64748b' } },
-        },
-      },
-    });
-    return () => {
-      chartInstanceRef.current?.destroy();
-      chartInstanceRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const chart = chartInstanceRef.current;
-    if (!chart) return;
-    const cur = statsRef.current;
-    chart.data.labels = cur.chartLabels;
-    chart.data.datasets[0].data = cur.chartUsulan;
-    chart.data.datasets[1].data = cur.chartDisetujui;
-    chart.update('none');
-  }, [statsSignature]);
+  const monthlySeries = useMemo(() => {
+    const items = stats.chartLabels.map((label, idx) => ({
+      label,
+      shortLabel: label.split(' ')[0] || label,
+      usulan: stats.chartUsulan[idx] ?? 0,
+      disetujui: stats.chartDisetujui[idx] ?? 0,
+    }));
+    const rawMax = Math.max(1, ...items.flatMap((i) => [i.usulan, i.disetujui]));
+    const step = rawMax <= 4 ? 1 : Math.ceil(rawMax / 4);
+    const maxVal = step * 4;
+    const ticks = [0, step, step * 2, step * 3, maxVal];
+    return { items, maxVal, ticks };
+  }, [stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]);
 
   const activeRange = useMemo(() => {
     if (mode === 'Bulanan') {
@@ -456,9 +410,114 @@ export default function AnalitikPage({
         </div>
 
         <div className="w-full lg:w-[58%] lg:border-l border-slate-100 lg:pl-6 flex flex-col justify-between">
-          <h3 className="text-sm font-bold text-slate-900 mb-4">Frekuensi Perjalanan Dinas</h3>
-          <div className="relative h-64 sm:h-72 w-full">
-            <canvas ref={chartRef} />
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-slate-900">Frekuensi Perjalanan Dinas</h3>
+            <div className="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#811317]" /> Total Usulan
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> Disetujui
+              </span>
+            </div>
+          </div>
+          <div className="w-full flex-1 flex items-center">
+            <svg
+              viewBox="0 0 600 220"
+              className="w-full h-64 select-none overflow-visible"
+              role="img"
+              aria-label="Grafik frekuensi perjalanan dinas"
+            >
+              {monthlySeries.ticks.map((tick) => {
+                const y = 184 - (tick / monthlySeries.maxVal) * 156;
+                return (
+                  <g key={tick}>
+                    <line
+                      x1="34"
+                      x2="592"
+                      y1={y}
+                      y2={y}
+                      stroke={tick === 0 ? '#e2e8f0' : '#f1f5f9'}
+                      strokeDasharray={tick === 0 ? undefined : '4 4'}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="26"
+                      y={y + 3.5}
+                      textAnchor="end"
+                      className="fill-slate-400 text-[10px] font-medium tabular-nums"
+                    >
+                      {tick}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {monthlySeries.items.map((item, idx) => {
+                const count = monthlySeries.items.length || 1;
+                const slotWidth = 550 / count;
+                const slotX = 38 + idx * slotWidth;
+                const centerX = slotX + slotWidth / 2;
+                const barWidth = Math.min(24, Math.max(14, slotWidth * 0.24));
+                const gap = 5;
+
+                const hUsulan = (item.usulan / monthlySeries.maxVal) * 156;
+                const hDisetujui = (item.disetujui / monthlySeries.maxVal) * 156;
+                const yUsulan = 184 - hUsulan;
+                const yDisetujui = 184 - hDisetujui;
+
+                return (
+                  <g key={item.label}>
+                    <rect
+                      x={centerX - barWidth - gap / 2}
+                      y={item.usulan > 0 ? yUsulan : 182}
+                      width={barWidth}
+                      height={item.usulan > 0 ? Math.max(4, hUsulan) : 2}
+                      rx="4"
+                      fill={item.usulan > 0 ? '#811317' : '#e2e8f0'}
+                    />
+                    {item.usulan > 0 && (
+                      <text
+                        x={centerX - barWidth / 2 - gap / 2}
+                        y={yUsulan - 5}
+                        textAnchor="middle"
+                        className="fill-slate-600 text-[10px] font-bold tabular-nums"
+                      >
+                        {item.usulan}
+                      </text>
+                    )}
+
+                    <rect
+                      x={centerX + gap / 2}
+                      y={item.disetujui > 0 ? yDisetujui : 182}
+                      width={barWidth}
+                      height={item.disetujui > 0 ? Math.max(4, hDisetujui) : 2}
+                      rx="4"
+                      fill={item.disetujui > 0 ? '#059669' : '#e2e8f0'}
+                    />
+                    {item.disetujui > 0 && (
+                      <text
+                        x={centerX + barWidth / 2 + gap / 2}
+                        y={yDisetujui - 5}
+                        textAnchor="middle"
+                        className="fill-emerald-700 text-[10px] font-bold tabular-nums"
+                      >
+                        {item.disetujui}
+                      </text>
+                    )}
+
+                    <text
+                      x={centerX}
+                      y="204"
+                      textAnchor="middle"
+                      className="fill-slate-500 text-[11px] font-semibold"
+                    >
+                      {item.shortLabel}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
           </div>
         </div>
       </div>

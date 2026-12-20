@@ -542,6 +542,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   <img
                     src={`/api/documents/${appData.currentUser.avatarDocId}`}
                     alt={session.nama}
+                    decoding="sync"
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -585,7 +586,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             <button
               type="button"
               onClick={() => handleNavigate('chat')}
-              className={`w-9 h-9 border rounded-full flex items-center justify-center transition-colors ${
+              className={`w-9 h-9 border rounded-full flex items-center justify-center ${
                 activePage === 'chat'
                   ? 'bg-[#811317] text-white border-[#811317]'
                   : 'bg-slate-100 hover:bg-red-50 hover:text-[#811317] border-slate-200 text-slate-600'
@@ -695,6 +696,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   <img
                     src={`/api/documents/${appData.currentUser.avatarDocId}`}
                     alt={session.nama}
+                    decoding="sync"
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -879,7 +881,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   type="button"
                   disabled={!allowed}
                   onClick={() => handleNavigate(item.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl ${
                     active
                       ? 'text-[#811317] bg-red-50/80 font-bold'
                       : allowed
@@ -895,7 +897,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl ${
                 !['dasbor', 'pengajuan', 'laporan', 'pembayaran'].includes(activePage)
                   ? 'text-[#811317] bg-red-50/80 font-bold'
                   : 'text-slate-500 hover:text-slate-800 font-medium'

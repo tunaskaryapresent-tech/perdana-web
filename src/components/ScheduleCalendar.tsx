@@ -93,19 +93,19 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
   }
 
   return (
-    <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+    <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <CalendarDays className="w-4 h-4 text-[#811317]" />
             <span>Kalender Jadwal Dinas</span>
           </h3>
-          <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#811317]" /> Sekretariat
+          <div className="flex items-center gap-3.5 text-[11px] text-slate-500 mt-1">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="w-2 h-2 rounded-sm bg-[#811317]" /> Sekretariat
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-purple-600" /> Komisioner
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="w-2 h-2 rounded-sm bg-slate-600" /> Komisioner
             </span>
           </div>
         </div>
@@ -119,7 +119,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <span className="px-2.5 text-xs sm:text-sm font-bold text-slate-800 min-w-[125px] text-center">
+          <span className="px-2.5 text-xs sm:text-sm font-bold text-slate-900 min-w-[125px] text-center tabular-nums">
             {MONTH_NAMES[viewMonth]} {viewYear}
           </span>
           <button
@@ -171,28 +171,28 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
                   key={cell.iso}
                   type="button"
                   onClick={() => setSelectedIso(cell.iso!)}
-                  className={`h-14 sm:h-16 p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all ${
+                  className={`h-14 sm:h-16 p-1.5 rounded-xl border text-left flex flex-col justify-between ${
                     isSelected
-                      ? 'border-[#811317] bg-red-50/70 ring-1 ring-[#811317]/30'
+                      ? 'border-[#811317] bg-red-50/50 ring-1 ring-[#811317]/20'
                       : cell.trips.length > 0
                         ? 'border-slate-200 bg-white hover:border-slate-300'
-                        : 'border-slate-100 bg-slate-50/30 hover:bg-slate-50'
+                        : 'border-slate-100 bg-slate-50/40 hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full">
                     <span
-                      className={`text-xs font-bold leading-none ${
+                      className={`text-xs font-semibold leading-none tabular-nums ${
                         isToday
-                          ? 'px-1.5 py-0.5 rounded-md bg-[#811317] text-white'
+                          ? 'px-1.5 py-0.5 rounded-md bg-[#811317] text-white font-bold'
                           : isSelected
-                            ? 'text-[#811317]'
+                            ? 'text-[#811317] font-bold'
                             : 'text-slate-700'
                       }`}
                     >
                       {cell.day}
                     </span>
                     {cell.trips.length > 0 && (
-                      <span className="text-[10px] font-bold text-slate-500">{cell.trips.length}</span>
+                      <span className="text-[10px] font-bold text-slate-500 tabular-nums">{cell.trips.length}</span>
                     )}
                   </div>
 
@@ -202,7 +202,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
                         <span className="h-1.5 flex-1 min-w-[8px] max-w-[18px] rounded-full bg-[#811317]" />
                       )}
                       {hasKom && (
-                        <span className="h-1.5 flex-1 min-w-[8px] max-w-[18px] rounded-full bg-purple-600" />
+                        <span className="h-1.5 flex-1 min-w-[8px] max-w-[18px] rounded-full bg-slate-600" />
                       )}
                     </div>
                   )}
@@ -233,8 +233,8 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                          isKom ? 'bg-purple-50 text-purple-700' : 'bg-red-50 text-[#811317]'
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
+                          isKom ? 'bg-slate-100 text-slate-700' : 'bg-red-50 text-[#811317]'
                         }`}
                       >
                         {trip.kategori}
