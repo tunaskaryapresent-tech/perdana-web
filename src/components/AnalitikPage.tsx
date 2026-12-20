@@ -92,24 +92,32 @@ export default function AnalitikPage({
   const [tglMulai, setTglMulai] = useState(defaultMonthRange.startIso);
   const [tglSelesai, setTglSelesai] = useState(defaultMonthRange.endIso);
   const chartRef = useRef<HTMLCanvasElement | null>(null);
+  const chartInstanceRef = useRef<Chart | null>(null);
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+  const statsSignature = useMemo(
+    () => JSON.stringify([stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]),
+    [stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]
+  );
 
   useEffect(() => {
     if (!chartRef.current) return;
-    const chart = new Chart(chartRef.current, {
+    const cur = statsRef.current;
+    chartInstanceRef.current = new Chart(chartRef.current, {
       type: 'bar',
       data: {
-        labels: stats.chartLabels,
+        labels: cur.chartLabels,
         datasets: [
           {
             label: 'Total Usulan',
-            data: stats.chartUsulan,
+            data: cur.chartUsulan,
             backgroundColor: '#811317',
             borderRadius: 6,
             barThickness: 28,
           },
           {
             label: 'Disetujui',
-            data: stats.chartDisetujui,
+            data: cur.chartDisetujui,
             backgroundColor: '#10b981',
             borderRadius: 6,
             barThickness: 28,
@@ -117,6 +125,7 @@ export default function AnalitikPage({
         ],
       },
       options: {
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { position: 'bottom' } },
@@ -126,8 +135,21 @@ export default function AnalitikPage({
         },
       },
     });
-    return () => chart.destroy();
-  }, [stats]);
+    return () => {
+      chartInstanceRef.current?.destroy();
+      chartInstanceRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const chart = chartInstanceRef.current;
+    if (!chart) return;
+    const cur = statsRef.current;
+    chart.data.labels = cur.chartLabels;
+    chart.data.datasets[0].data = cur.chartUsulan;
+    chart.data.datasets[1].data = cur.chartDisetujui;
+    chart.update('none');
+  }, [statsSignature]);
 
   const activeRange = useMemo(() => {
     if (mode === 'Bulanan') {
@@ -256,10 +278,14 @@ export default function AnalitikPage({
     onPrintSpip(buildSpipPayload());
   }
 
-  function handleExportSpipExcel() {
+  async function handleExportSpipExcel() {
     if (!validateRange()) return;
-    exportRekapSpipExcel(buildSpipPayload(), pegawai, satker, activeRange.fileSuffix);
-    onToast('Rekap SPIP Excel (.xlsx) berhasil diunduh.');
+    try {
+      await exportRekapSpipExcel(buildSpipPayload(), pegawai, satker, activeRange.fileSuffix);
+      onToast('Rekap SPIP Excel (.xlsx) berhasil diunduh.');
+    } catch {
+      onToast('Gagal mengekspor Rekap SPIP Excel.', 'error');
+    }
   }
 
   function handlePrintBpkPdf() {
@@ -267,10 +293,14 @@ export default function AnalitikPage({
     onPrintBpk(bpkRows, activeRange.periodeLabel);
   }
 
-  function handleExportBpkExcel() {
+  async function handleExportBpkExcel() {
     if (!validateRange()) return;
-    exportRekapBpkExcel(bpkRows, activeRange.periodeLabel, activeRange.fileSuffix);
-    onToast(`Rekap BPK Excel (${bpkRows.length} baris) berhasil diunduh.`);
+    try {
+      await exportRekapBpkExcel(bpkRows, activeRange.periodeLabel, activeRange.fileSuffix);
+      onToast(`Rekap BPK Excel (${bpkRows.length} baris) berhasil diunduh.`);
+    } catch {
+      onToast('Gagal mengekspor Rekap BPK Excel.', 'error');
+    }
   }
 
   return (

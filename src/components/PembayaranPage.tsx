@@ -108,8 +108,32 @@ export default function PembayaranPage({
     totalSisa: number;
     realisasiPerdanaDisetujui?: number;
     realisasiPerdanaMenunggu?: number;
-  } | null>(null);
+  }>(() => {
+    const activePays = pembayaran.filter((m) => m.status !== 'Ditolak');
+    const disetujui = activePays
+      .filter((m) => m.status === 'Disetujui')
+      .reduce((s, m) => s + (Number(m.totalKeseluruhan) || 0), 0);
+    const menunggu = activePays
+      .filter((m) => m.status !== 'Disetujui')
+      .reduce((s, m) => s + (Number(m.totalKeseluruhan) || 0), 0);
+    return {
+      connected: false,
+      tahun: String(new Date().getFullYear()),
+      availableYears: [],
+      accounts: [],
+      totalPagu: 0,
+      totalRealisasi: disetujui,
+      totalSisa: 0,
+      realisasiPerdanaDisetujui: disetujui,
+      realisasiPerdanaMenunggu: menunggu,
+    };
+  });
   const [loadingPagu, setLoadingPagu] = useState(false);
+
+  const pembayaranSignature = useMemo(
+    () => pembayaran.map((m) => `${m.id}:${m.status}:${m.totalKeseluruhan}`).join('|'),
+    [pembayaran]
+  );
 
   async function fetchSimkasPagu(tahunParam?: string) {
     setLoadingPagu(true);
@@ -127,7 +151,7 @@ export default function PembayaranPage({
 
   useEffect(() => {
     fetchSimkasPagu();
-  }, [pembayaran]);
+  }, [pembayaranSignature]);
 
   // Only Pengajuan whose Laporan is Selesai (Telah di-TTD) and not yet submitted to Pembayaran
   const eligiblePengajuan = useMemo(() => {

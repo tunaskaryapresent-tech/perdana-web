@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import type { Range as XlsxRange } from 'xlsx';
 import {
   cariUserDiList,
   formatTanggalSingkat,
@@ -156,7 +156,8 @@ export function buildBpkRowsFromTrips(
  * - Baris 7: Nomor kolom 1..28
  * - Baris 8+: Data per Surat Tugas (Merge NO, NO ST, NAMA KEGIATAN per rombongan) + baris pemisah + TOTAL
  */
-export function exportRekapBpkExcel(rows: BpkRow[], periodeLabel: string, fileSuffix: string) {
+export async function exportRekapBpkExcel(rows: BpkRow[], periodeLabel: string, fileSuffix: string) {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const titleText = `REKAP PERJALANAN DINAS KOMISI PEMILIHAN UMUM KABUPATEN SUKABUMI ${periodeLabel.toUpperCase()}`;
 
@@ -264,7 +265,7 @@ export function exportRekapBpkExcel(rows: BpkRow[], periodeLabel: string, fileSu
   const row7 = Array.from({ length: 28 }, (_, i) => i + 1);
 
   const aoa: (string | number)[][] = [row1, row2, row3, row4, row5, row6, row7];
-  const merges: XLSX.Range[] = [
+  const merges: XlsxRange[] = [
     // Title merge A1:AB3
     { s: { r: 0, c: 0 }, e: { r: 2, c: 27 } },
     // Header merges (Row 4..6 -> index 3..5)
@@ -445,12 +446,13 @@ export function exportRekapBpkExcel(rows: BpkRow[], periodeLabel: string, fileSu
  * Ekspor Rekap SPIP (Matriks Kalender 1-31) ke Excel (.xlsx) persis format PDF SPIP
  * dengan penggabungan sel horizontal per tujuan perjalanan berurutan.
  */
-export function exportRekapSpipExcel(
+export async function exportRekapSpipExcel(
   data: SpipPrintRequestData,
   pegawaiList: PegawaiItem[],
   satker: SatkerConfig,
   fileSuffix: string
 ) {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const totalCols = 3 + data.days.length + 1; // No, Nama, Jabatan, Days..., Ket
   const lastColIdx = totalCols - 1;
@@ -467,7 +469,7 @@ export function exportRekapSpipExcel(
   const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
 
   const aoa: (string | number)[][] = [];
-  const merges: XLSX.Range[] = [];
+  const merges: XlsxRange[] = [];
 
   // Title rows (0..2)
   aoa.push(['REKAP PERJALANAN DINAS', ...Array(lastColIdx).fill('')]);

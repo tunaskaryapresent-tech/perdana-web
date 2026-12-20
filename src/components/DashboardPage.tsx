@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import {
   AlertTriangle,
@@ -57,167 +57,219 @@ export default function DashboardPage({
   const transportRef = useRef<HTMLCanvasElement | null>(null);
   const sumberRef = useRef<HTMLCanvasElement | null>(null);
 
+  const barChartRef = useRef<Chart | null>(null);
+  const donutChartRef = useRef<Chart | null>(null);
+  const transportChartRef = useRef<Chart | null>(null);
+  const sumberChartRef = useRef<Chart | null>(null);
+  const sumberHasDataRef = useRef<boolean>(false);
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
+
+  const statsSignature = useMemo(() => JSON.stringify(stats), [stats]);
+
   useEffect(() => {
-    const charts: Chart[] = [];
+    const cur = statsRef.current;
 
     if (barRef.current) {
-      charts.push(
-        new Chart(barRef.current, {
-          type: 'bar',
-          data: {
-            labels: stats.chartLabels,
-            datasets: [
-              {
-                label: 'Usulan Diajukan',
-                data: stats.chartUsulan,
-                backgroundColor: '#811317',
-                borderRadius: 6,
-                barPercentage: 0.65,
-                categoryPercentage: 0.7,
-              },
-              {
-                label: 'Disetujui',
-                data: stats.chartDisetujui,
-                backgroundColor: '#10b981',
-                borderRadius: 6,
-                barPercentage: 0.65,
-                categoryPercentage: 0.7,
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              y: {
-                beginAtZero: true,
-                grid: { color: '#f1f5f9' },
-                ticks: { stepSize: 1, color: '#94a3b8', font: { size: 10 } },
-              },
-              x: {
-                grid: { display: false },
-                ticks: { color: '#64748b', font: { size: 11, weight: 'bold' } },
-              },
+      barChartRef.current = new Chart(barRef.current, {
+        type: 'bar',
+        data: {
+          labels: cur.chartLabels,
+          datasets: [
+            {
+              label: 'Usulan Diajukan',
+              data: cur.chartUsulan,
+              backgroundColor: '#811317',
+              borderRadius: 6,
+              barPercentage: 0.65,
+              categoryPercentage: 0.7,
+            },
+            {
+              label: 'Disetujui',
+              data: cur.chartDisetujui,
+              backgroundColor: '#10b981',
+              borderRadius: 6,
+              barPercentage: 0.65,
+              categoryPercentage: 0.7,
+            },
+          ],
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { stepSize: 1, color: '#94a3b8', font: { size: 10 } },
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#64748b', font: { size: 11, weight: 'bold' } },
             },
           },
-        })
-      );
+        },
+      });
     }
 
     if (donutRef.current) {
-      const hasData = stats.kategoriData.some((v) => v > 0);
-      charts.push(
-        new Chart(donutRef.current, {
-          type: 'doughnut',
-          data: {
-            labels: stats.kategoriLabels,
-            datasets: [
-              {
-                data: hasData ? stats.kategoriData : [1, 0],
-                backgroundColor: hasData ? ['#811317', '#e11d48'] : ['#e2e8f0', '#f1f5f9'],
-                hoverOffset: 6,
-                borderWidth: 3,
-                borderColor: '#ffffff',
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '66%',
-            plugins: {
-              legend: {
-                position: 'bottom',
-                labels: { boxWidth: 12, padding: 14, color: '#475569', font: { size: 11, weight: 'bold' } },
-              },
+      const hasData = cur.kategoriData.some((v) => v > 0);
+      donutChartRef.current = new Chart(donutRef.current, {
+        type: 'doughnut',
+        data: {
+          labels: cur.kategoriLabels,
+          datasets: [
+            {
+              data: hasData ? cur.kategoriData : [1, 0],
+              backgroundColor: hasData ? ['#811317', '#e11d48'] : ['#e2e8f0', '#f1f5f9'],
+              hoverOffset: 6,
+              borderWidth: 3,
+              borderColor: '#ffffff',
+            },
+          ],
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, padding: 14, color: '#475569', font: { size: 11, weight: 'bold' } },
             },
           },
-        })
-      );
+        },
+      });
     }
 
     if (transportRef.current) {
-      charts.push(
-        new Chart(transportRef.current, {
-          type: 'bar',
-          data: {
-            labels: stats.transportLabels,
-            datasets: [
-              {
-                label: 'Jumlah Penugasan',
-                data: stats.transportData,
-                backgroundColor: ['#3b82f6', '#06b6d4', '#f59e0b', '#8b5cf6'],
-                borderRadius: 6,
-                barThickness: 16,
-              },
-            ],
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: {
-                beginAtZero: true,
-                grid: { color: '#f1f5f9' },
-                ticks: { stepSize: 1, color: '#94a3b8', font: { size: 10 } },
-              },
-              y: {
-                grid: { display: false },
-                ticks: { color: '#334155', font: { size: 11, weight: 'bold' } },
-              },
+      transportChartRef.current = new Chart(transportRef.current, {
+        type: 'bar',
+        data: {
+          labels: cur.transportLabels,
+          datasets: [
+            {
+              label: 'Jumlah Penugasan',
+              data: cur.transportData,
+              backgroundColor: ['#3b82f6', '#06b6d4', '#f59e0b', '#8b5cf6'],
+              borderRadius: 6,
+              barThickness: 16,
+            },
+          ],
+        },
+        options: {
+          animation: false,
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { stepSize: 1, color: '#94a3b8', font: { size: 10 } },
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#334155', font: { size: 11, weight: 'bold' } },
             },
           },
-        })
-      );
+        },
+      });
     }
 
     if (sumberRef.current) {
-      const hasData = stats.sumberDanaData.some((v) => v > 0);
-      charts.push(
-        new Chart(sumberRef.current, {
-          type: 'doughnut',
-          data: {
-            labels: stats.sumberDanaLabels,
-            datasets: [
-              {
-                data: hasData ? stats.sumberDanaData : [1, 0, 0],
-                backgroundColor: hasData ? ['#1e3a8a', '#d97706', '#059669'] : ['#e2e8f0', '#f1f5f9', '#f8fafc'],
-                hoverOffset: 6,
-                borderWidth: 3,
-                borderColor: '#ffffff',
-              },
-            ],
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '62%',
-            plugins: {
-              legend: {
-                position: 'bottom',
-                labels: { boxWidth: 12, padding: 12, color: '#475569', font: { size: 10, weight: 'bold' } },
-              },
-              tooltip: {
-                callbacks: {
-                  label: (ctx) =>
-                    hasData
-                      ? ` ${ctx.label}: ${formatRupiah(Number(ctx.raw))}`
-                      : ' Belum ada realisasi pembayaran',
-                },
+      const hasData = cur.sumberDanaData.some((v) => v > 0);
+      sumberHasDataRef.current = hasData;
+      sumberChartRef.current = new Chart(sumberRef.current, {
+        type: 'doughnut',
+        data: {
+          labels: cur.sumberDanaLabels,
+          datasets: [
+            {
+              data: hasData ? cur.sumberDanaData : [1, 0, 0],
+              backgroundColor: hasData ? ['#1e3a8a', '#d97706', '#059669'] : ['#e2e8f0', '#f1f5f9', '#f8fafc'],
+              hoverOffset: 6,
+              borderWidth: 3,
+              borderColor: '#ffffff',
+            },
+          ],
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, padding: 12, color: '#475569', font: { size: 10, weight: 'bold' } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) =>
+                  sumberHasDataRef.current
+                    ? ` ${ctx.label}: ${formatRupiah(Number(ctx.raw))}`
+                    : ' Belum ada realisasi pembayaran',
               },
             },
           },
-        })
-      );
+        },
+      });
     }
 
     return () => {
-      charts.forEach((c) => c.destroy());
+      barChartRef.current?.destroy();
+      barChartRef.current = null;
+      donutChartRef.current?.destroy();
+      donutChartRef.current = null;
+      transportChartRef.current?.destroy();
+      transportChartRef.current = null;
+      sumberChartRef.current?.destroy();
+      sumberChartRef.current = null;
     };
-  }, [stats]);
+  }, []);
+
+  useEffect(() => {
+    const cur = statsRef.current;
+
+    if (barChartRef.current) {
+      barChartRef.current.data.labels = cur.chartLabels;
+      barChartRef.current.data.datasets[0].data = cur.chartUsulan;
+      barChartRef.current.data.datasets[1].data = cur.chartDisetujui;
+      barChartRef.current.update('none');
+    }
+
+    if (donutChartRef.current) {
+      const hasData = cur.kategoriData.some((v) => v > 0);
+      donutChartRef.current.data.labels = cur.kategoriLabels;
+      donutChartRef.current.data.datasets[0].data = hasData ? cur.kategoriData : [1, 0];
+      donutChartRef.current.data.datasets[0].backgroundColor = hasData
+        ? ['#811317', '#e11d48']
+        : ['#e2e8f0', '#f1f5f9'];
+      donutChartRef.current.update('none');
+    }
+
+    if (transportChartRef.current) {
+      transportChartRef.current.data.labels = cur.transportLabels;
+      transportChartRef.current.data.datasets[0].data = cur.transportData;
+      transportChartRef.current.update('none');
+    }
+
+    if (sumberChartRef.current) {
+      const hasData = cur.sumberDanaData.some((v) => v > 0);
+      sumberHasDataRef.current = hasData;
+      sumberChartRef.current.data.labels = cur.sumberDanaLabels;
+      sumberChartRef.current.data.datasets[0].data = hasData ? cur.sumberDanaData : [1, 0, 0];
+      sumberChartRef.current.data.datasets[0].backgroundColor = hasData
+        ? ['#1e3a8a', '#d97706', '#059669']
+        : ['#e2e8f0', '#f1f5f9', '#f8fafc'];
+      sumberChartRef.current.update('none');
+    }
+  }, [statsSignature]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const completedReportCodes = new Set<string>();
@@ -292,15 +344,23 @@ export default function DashboardPage({
     <div className="w-full max-w-6xl mx-auto pb-10 space-y-5 sm:space-y-6">
       {/* Hero Banner Terpadu: Salam + Agenda Dinas Saya + Tombol Utama */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#8c161b] via-[#751015] to-[#46070a] text-white shadow-lg shadow-red-950/15 border border-white/10">
-        {/* Aksen dekoratif halus tanpa beban GPU */}
-        <div className="pointer-events-none absolute -top-20 -right-16 w-72 h-72 rounded-full bg-amber-300/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/4 w-64 h-64 rounded-full bg-rose-400/10 blur-3xl" />
+        {/* Aksen dekoratif radial ringan tanpa filter blur GPU */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-20 w-80 h-80 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(252,211,77,0.14) 0%, rgba(252,211,77,0) 70%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-28 left-1/4 w-72 h-72 rounded-full"
+          style={{ background: 'radial-gradient(circle, rgba(251,113,133,0.14) 0%, rgba(251,113,133,0) 70%)' }}
+        />
 
         <div className="relative p-5 sm:p-6 md:p-7 space-y-5">
           {/* Baris Atas: Badge Tanggal & CTA */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-amber-200 backdrop-blur-sm">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-amber-200">
                 <PlaneTakeoff className="w-3.5 h-3.5" />
                 <span>PERDANA • KPU Kab. Sukabumi</span>
               </span>
@@ -357,7 +417,7 @@ export default function DashboardPage({
                 <button
                   type="button"
                   onClick={() => onNavigate('pengajuan')}
-                  className="bg-white/10 hover:bg-white/20 border border-white/15 backdrop-blur-sm rounded-2xl px-3 py-3 text-left transition-all group"
+                  className="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl px-3 py-3 text-left transition-colors group"
                 >
                   <div className="flex items-center justify-between">
                     <p className="text-xl sm:text-2xl font-extrabold tabular-nums leading-none">
@@ -373,7 +433,7 @@ export default function DashboardPage({
                 <button
                   type="button"
                   onClick={() => onNavigate('laporan')}
-                  className="bg-white/10 hover:bg-white/20 border border-white/15 backdrop-blur-sm rounded-2xl px-3 py-3 text-left transition-all group"
+                  className="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl px-3 py-3 text-left transition-colors group"
                 >
                   <div className="flex items-center justify-between">
                     <p className="text-xl sm:text-2xl font-extrabold tabular-nums leading-none text-amber-200">
@@ -386,7 +446,7 @@ export default function DashboardPage({
                   </p>
                 </button>
 
-                <div className="bg-white/10 border border-white/15 backdrop-blur-sm rounded-2xl px-3 py-3 text-left">
+                <div className="bg-white/10 border border-white/15 rounded-2xl px-3 py-3 text-left">
                   <div className="flex items-center justify-between">
                     <p className="text-xl sm:text-2xl font-extrabold tabular-nums leading-none">
                       {myDaysThisMonth}

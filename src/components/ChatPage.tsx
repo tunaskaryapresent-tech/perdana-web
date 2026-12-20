@@ -15,10 +15,11 @@ import type { ChatMessageItem, ChatRoomItem, PegawaiItem } from '@/lib/types';
 interface Props {
   currentUserId: number;
   pegawai: PegawaiItem[];
+  isActive?: boolean;
   onToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
-export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
+export default function ChatPage({ currentUserId, pegawai, isActive = true, onToast }: Props) {
   const [rooms, setRooms] = useState<ChatRoomItem[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -37,7 +38,16 @@ export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
   const [creatingRoom, setCreatingRoom] = useState(false);
 
   const lastMsgIdRef = useRef<number>(0);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const loadedRoomIdRef = useRef<number | null>(null);
+  const messagesScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollMessagesToBottom = useCallback((smooth: boolean) => {
+    window.setTimeout(() => {
+      const el = messagesScrollRef.current;
+      if (!el) return;
+      el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    }, 30);
+  }, []);
 
   const activeRoom = useMemo(
     () => rooms.find((r) => r.id === activeRoomId) || null,
@@ -76,12 +86,13 @@ export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
               return fresh.length > 0 ? [...prev, ...fresh] : prev;
             });
             lastMsgIdRef.current = incoming[incoming.length - 1].id;
-            setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+            scrollMessagesToBottom(true);
           }
         } else {
           setMessages(incoming);
           lastMsgIdRef.current = incoming.length > 0 ? incoming[incoming.length - 1].id : 0;
-          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'auto' }), 40);
+          loadedRoomIdRef.current = roomId;
+          scrollMessagesToBottom(false);
         }
       }
     } catch {
@@ -89,22 +100,27 @@ export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
     } finally {
       if (!incremental) setLoadingMsgs(false);
     }
-  }, []);
+  }, [scrollMessagesToBottom]);
 
   useEffect(() => {
     fetchRooms();
   }, [fetchRooms]);
 
   useEffect(() => {
-    if (!activeRoomId) return;
-    lastMsgIdRef.current = 0;
-    fetchMessages(activeRoomId, false);
+    if (!activeRoomId || !isActive) return;
+    if (loadedRoomIdRef.current !== activeRoomId) {
+      lastMsgIdRef.current = 0;
+      fetchMessages(activeRoomId, false);
+    } else {
+      fetchMessages(activeRoomId, true);
+      fetchRooms();
+    }
     const id = window.setInterval(() => {
       fetchMessages(activeRoomId, true);
       fetchRooms();
     }, 5000);
     return () => window.clearInterval(id);
-  }, [activeRoomId, fetchMessages, fetchRooms]);
+  }, [activeRoomId, isActive, fetchMessages, fetchRooms]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -128,7 +144,7 @@ export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
         const msg = json.message as ChatMessageItem;
         setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
         lastMsgIdRef.current = Math.max(lastMsgIdRef.current, msg.id);
-        setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+        scrollMessagesToBottom(true);
       }
       fetchRooms();
     } catch {
@@ -388,7 +404,7 @@ export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              <div ref={messagesScrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
                 {loadingMsgs ? (
                   <div className="h-full flex items-center justify-center text-xs text-slate-400">
                     Memuat pesan...
@@ -449,7 +465,6 @@ export default function ChatPage({ currentUserId, pegawai, onToast }: Props) {
                     );
                   })
                 )}
-                <div ref={bottomRef} />
               </div>
 
               <form

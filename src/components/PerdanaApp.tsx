@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   AlertCircle,
@@ -25,18 +25,31 @@ import type { AppDataPayload, MenuId, SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
 import AuthOverlay from './AuthOverlay';
 import DashboardPage from './DashboardPage';
+import PegawaiPage from './PegawaiPage';
+import PengajuanPage from './PengajuanPage';
+import PembayaranPage from './PembayaranPage';
+import LaporanPage from './LaporanPage';
+import AnalitikPage from './AnalitikPage';
+import LacakPage from './LacakPage';
+import ChatPage from './ChatPage';
+import PengaturanPage from './PengaturanPage';
+import ProfilPage from './ProfilPage';
 import type { PrintRequest } from './PrintDocumentsModal';
+import type { BpkRow, SpipPrintRequestData } from '@/lib/excel';
+import type { LaporanItem, PembayaranItem, PengajuanItem } from '@/lib/types';
 
-const PegawaiPage = dynamic(() => import('./PegawaiPage'));
-const PengajuanPage = dynamic(() => import('./PengajuanPage'));
-const PembayaranPage = dynamic(() => import('./PembayaranPage'));
-const LaporanPage = dynamic(() => import('./LaporanPage'));
-const AnalitikPage = dynamic(() => import('./AnalitikPage'));
-const LacakPage = dynamic(() => import('./LacakPage'));
-const ChatPage = dynamic(() => import('./ChatPage'));
-const PengaturanPage = dynamic(() => import('./PengaturanPage'));
-const ProfilPage = dynamic(() => import('./ProfilPage'));
 const PrintDocumentsModal = dynamic(() => import('./PrintDocumentsModal'), { ssr: false });
+
+const MemoDashboardPage = memo(DashboardPage);
+const MemoPegawaiPage = memo(PegawaiPage);
+const MemoPengajuanPage = memo(PengajuanPage);
+const MemoPembayaranPage = memo(PembayaranPage);
+const MemoLaporanPage = memo(LaporanPage);
+const MemoAnalitikPage = memo(AnalitikPage);
+const MemoLacakPage = memo(LacakPage);
+const MemoChatPage = memo(ChatPage);
+const MemoPengaturanPage = memo(PengaturanPage);
+const MemoProfilPage = memo(ProfilPage);
 
 interface ToastItem {
   id: number;
@@ -134,22 +147,12 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     }
   }, [session, fetchAppData]);
 
-  // Preload chunk halaman menu secara diam-diam di background agar klik pertama langsung instan tanpa kedip
-  useEffect(() => {
-    if (!appData) return;
-    const timer = window.setTimeout(() => {
-      import('./PegawaiPage').catch(() => {});
-      import('./PengajuanPage').catch(() => {});
-      import('./PembayaranPage').catch(() => {});
-      import('./LaporanPage').catch(() => {});
-      import('./AnalitikPage').catch(() => {});
-      import('./LacakPage').catch(() => {});
-      import('./ChatPage').catch(() => {});
-      import('./PengaturanPage').catch(() => {});
-      import('./ProfilPage').catch(() => {});
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [appData]);
+  // Reset posisi scroll tepat setelah React menukar DOM halaman aktif (sebelum browser melukis frame)
+  useLayoutEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [activePage]);
 
   // Polling notifikasi real-time (Web Notification + Android Native Notification Bridge)
   useEffect(() => {
@@ -351,7 +354,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     showToast('Anda telah keluar dari sistem.');
   }
 
-  function getEffectiveAllowedMenus(): MenuId[] {
+  const allowedMenus = useMemo<MenuId[]>(() => {
     if (!session) return ['dasbor', 'profil'];
     const base = [
       ...(appData?.roleMap[session.role] || DEFAULT_ROLE_MAP[session.role] || (['dasbor', 'profil'] as MenuId[])),
@@ -366,27 +369,60 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       base.push('chat');
     }
     return base;
-  }
+  }, [session, appData?.roleMap, appData?.currentUser]);
 
-  function handleNavigate(page: MenuId) {
-    if (!session) return;
-    const allowed = getEffectiveAllowedMenus();
-    if (session.role !== 'Admin' && !allowed.includes(page)) {
-      showToast('Akses ditolak: Anda tidak memiliki izin untuk membuka menu ini.', 'error');
-      return;
-    }
-    setVisitedPages((prev) => (prev.includes(page) ? prev : [...prev, page]));
-    setActivePage(page);
-    setSidebarOpen(false);
-    if (mainScrollRef.current) {
-      mainScrollRef.current.scrollTop = 0;
-    }
-  }
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const allowedMenusRef = useRef(allowedMenus);
+  allowedMenusRef.current = allowedMenus;
 
-  function handleQuickCreatePengajuan() {
+  const handleNavigate = useCallback(
+    (page: MenuId) => {
+      const currentSession = sessionRef.current;
+      if (!currentSession) return;
+      if (currentSession.role !== 'Admin' && !allowedMenusRef.current.includes(page)) {
+        showToast('Akses ditolak: Anda tidak memiliki izin untuk membuka menu ini.', 'error');
+        return;
+      }
+      setVisitedPages((prev) => (prev.includes(page) ? prev : [...prev, page]));
+      setActivePage((prev) => (prev === page ? prev : page));
+      setSidebarOpen(false);
+    },
+    [showToast]
+  );
+
+  const handleQuickCreatePengajuan = useCallback(() => {
     setPengajuanInitialMode('create');
     handleNavigate('pengajuan');
-  }
+  }, [handleNavigate]);
+
+  const handlePengajuanModeConsumed = useCallback(() => {
+    setPengajuanInitialMode('list');
+  }, []);
+
+  const handlePrintPengajuan = useCallback((type: 'st' | 'sppd', item: PengajuanItem) => {
+    setPrintRequest({ type, pengajuan: item });
+  }, []);
+
+  const handlePrintPembayaran = useCallback((type: 'rpd' | 'kuitansi' | 'bundel', item: PembayaranItem) => {
+    setPrintRequest({ type, pembayaran: item });
+  }, []);
+
+  const handlePrintLaporan = useCallback((item: LaporanItem) => {
+    setPrintRequest({ type: 'laporan', laporan: item });
+  }, []);
+
+  const handlePrintSpip = useCallback((data: SpipPrintRequestData) => {
+    setPrintRequest({ type: 'spip', data });
+  }, []);
+
+  const handlePrintBpk = useCallback((rows: BpkRow[], periodeLabel: string) => {
+    setPrintRequest({ type: 'bpk', rows, periodeLabel });
+  }, []);
+
+  const handleClosePrint = useCallback(() => {
+    setPrintRequest(null);
+  }, []);
 
   // Toast overlay (always rendered)
   const toastContainer = (
@@ -431,8 +467,6 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
     );
   }
 
-  const allowedMenus = getEffectiveAllowedMenus();
-
   const activeNavTitle = NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dasbor';
 
   return (
@@ -440,16 +474,17 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       {toastContainer}
 
       {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
-        <div
-          className="no-print fixed inset-0 bg-slate-900/40 z-40 md:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+      <div
+        aria-hidden="true"
+        className={`no-print fixed inset-0 bg-slate-900/40 z-40 md:hidden transition-opacity duration-200 ${
+          sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setSidebarOpen(false)}
+      />
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200/80 flex flex-col h-full shrink-0 transition-transform duration-300 ${
+        className={`no-print fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200/80 flex flex-col h-full shrink-0 transition-transform duration-200 ease-out will-change-transform ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
@@ -481,7 +516,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     key={item.id}
                     type="button"
                     onClick={() => handleNavigate(item.id)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all text-left w-full ${
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-left w-full ${
                       active
                         ? 'bg-[#811317] text-white font-semibold shadow-sm'
                         : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900'
@@ -672,7 +707,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
         <div
           ref={mainScrollRef}
-          className="no-print flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative"
+          className="no-print app-main-scroll flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative"
         >
           {loadingData && !appData ? (
             <div className="w-full max-w-6xl mx-auto space-y-4">
@@ -688,7 +723,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             <>
               {visitedPages.includes('dasbor') && (
                 <div className={activePage === 'dasbor' ? 'block' : 'hidden'}>
-                  <DashboardPage
+                  <MemoDashboardPage
                     userName={session.nama}
                     currentUser={appData.currentUser}
                     stats={appData.stats}
@@ -703,7 +738,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
               {visitedPages.includes('pegawai') && (
                 <div className={activePage === 'pegawai' ? 'block' : 'hidden'}>
-                  <PegawaiPage
+                  <MemoPegawaiPage
                     pegawai={appData.pegawai}
                     isAdmin={session.role === 'Admin'}
                     onRefresh={fetchAppData}
@@ -714,24 +749,24 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
               {visitedPages.includes('pengajuan') && (
                 <div className={activePage === 'pengajuan' ? 'block' : 'hidden'}>
-                  <PengajuanPage
+                  <MemoPengajuanPage
                     pengajuan={appData.pengajuan}
                     pegawai={appData.pegawai}
                     userRole={session.role}
                     currentUser={appData.currentUser}
                     currentUserName={session.namaLengkap}
                     initialMode={pengajuanInitialMode}
-                    onModeConsumed={() => setPengajuanInitialMode('list')}
+                    onModeConsumed={handlePengajuanModeConsumed}
                     onRefresh={fetchAppData}
                     onToast={showToast}
-                    onPrintDocument={(type, item) => setPrintRequest({ type, pengajuan: item })}
+                    onPrintDocument={handlePrintPengajuan}
                   />
                 </div>
               )}
 
               {visitedPages.includes('pembayaran') && (
                 <div className={activePage === 'pembayaran' ? 'block' : 'hidden'}>
-                  <PembayaranPage
+                  <MemoPembayaranPage
                     pembayaran={appData.pembayaran}
                     pengajuan={appData.pengajuan}
                     laporan={appData.laporan}
@@ -741,42 +776,42 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     currentUser={appData.currentUser}
                     onRefresh={fetchAppData}
                     onToast={showToast}
-                    onPrintDocument={(type, item) => setPrintRequest({ type, pembayaran: item })}
+                    onPrintDocument={handlePrintPembayaran}
                   />
                 </div>
               )}
 
               {visitedPages.includes('laporan') && (
                 <div className={activePage === 'laporan' ? 'block' : 'hidden'}>
-                  <LaporanPage
+                  <MemoLaporanPage
                     laporan={appData.laporan}
                     pengajuan={appData.pengajuan}
                     pembayaran={appData.pembayaran}
                     onRefresh={fetchAppData}
                     onToast={showToast}
-                    onPrintLaporan={(item) => setPrintRequest({ type: 'laporan', laporan: item })}
+                    onPrintLaporan={handlePrintLaporan}
                   />
                 </div>
               )}
 
               {visitedPages.includes('analitik') && (
                 <div className={activePage === 'analitik' ? 'block' : 'hidden'}>
-                  <AnalitikPage
+                  <MemoAnalitikPage
                     stats={appData.stats}
                     pengajuan={appData.pengajuan}
                     pembayaran={appData.pembayaran}
                     pegawai={appData.pegawai}
                     satker={appData.satker}
                     onToast={showToast}
-                    onPrintSpip={(data) => setPrintRequest({ type: 'spip', data })}
-                    onPrintBpk={(rows, periodeLabel) => setPrintRequest({ type: 'bpk', rows, periodeLabel })}
+                    onPrintSpip={handlePrintSpip}
+                    onPrintBpk={handlePrintBpk}
                   />
                 </div>
               )}
 
               {visitedPages.includes('lacak') && (
                 <div className={activePage === 'lacak' ? 'block' : 'hidden'}>
-                  <LacakPage
+                  <MemoLacakPage
                     pengajuan={appData.pengajuan}
                     laporan={appData.laporan}
                     pembayaran={appData.pembayaran}
@@ -784,17 +819,20 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 </div>
               )}
 
-              {activePage === 'chat' && (
-                <ChatPage
-                  currentUserId={appData.currentUser?.id || session.id}
-                  pegawai={appData.pegawai}
-                  onToast={showToast}
-                />
+              {visitedPages.includes('chat') && (
+                <div className={activePage === 'chat' ? 'block' : 'hidden'}>
+                  <MemoChatPage
+                    currentUserId={appData.currentUser?.id || session.id}
+                    pegawai={appData.pegawai}
+                    isActive={activePage === 'chat'}
+                    onToast={showToast}
+                  />
+                </div>
               )}
 
               {visitedPages.includes('pengaturan') && (
                 <div className={activePage === 'pengaturan' ? 'block' : 'hidden'}>
-                  <PengaturanPage
+                  <MemoPengaturanPage
                     roleMap={appData.roleMap}
                     isAdmin={session.role === 'Admin'}
                     onRefresh={fetchAppData}
@@ -805,7 +843,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
               {visitedPages.includes('profil') && (
                 <div className={activePage === 'profil' ? 'block' : 'hidden'}>
-                  <ProfilPage
+                  <MemoProfilPage
                     user={appData.currentUser}
                     pengajuan={appData.pengajuan}
                     logs={appData.logs}
@@ -870,7 +908,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         </nav>
       </main>
 
-      {appData && (
+      {appData && printRequest && (
         <PrintDocumentsModal
           request={printRequest}
           satker={appData.satker}
@@ -878,7 +916,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           allPengajuan={appData.pengajuan}
           allLaporan={appData.laporan}
           allPembayaran={appData.pembayaran}
-          onClose={() => setPrintRequest(null)}
+          onClose={handleClosePrint}
         />
       )}
     </div>
