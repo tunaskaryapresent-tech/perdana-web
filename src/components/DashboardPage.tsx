@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
@@ -21,9 +20,7 @@ import {
 import {
   formatRupiah,
   formatTanggalSingkat,
-  getLaporanDeadlineStatus,
   hitungLamaHari,
-  isPejabatNotifReceiver,
   isUserParticipantInTrip,
 } from '@/lib/perdana';
 import type { DashboardStats, LaporanItem, MenuId, PegawaiItem, PengajuanItem } from '@/lib/types';
@@ -70,32 +67,6 @@ export default function DashboardPage({
     }
     return set;
   }, [laporan]);
-
-  const isPejabat = isPejabatNotifReceiver(currentUser);
-
-  const overdueReports = useMemo(
-    () =>
-      pengajuan
-        .filter((p) => {
-          if (p.status !== 'Disetujui' || !p.tglKembali || p.tglKembali.slice(0, 10) >= todayIso) {
-            return false;
-          }
-          if (completedReportCodes.has(p.kodePengajuan)) return false;
-          if (!isPejabat && currentUser) {
-            return isUserParticipantInTrip(currentUser, p.peserta, pegawai);
-          }
-          return true;
-        })
-        .map((trip) => ({
-          trip,
-          deadline: getLaporanDeadlineStatus(trip.tglKembali, todayIso),
-        }))
-        .sort((a, b) => b.deadline.hariKerja - a.deadline.hariKerja),
-    [pengajuan, todayIso, completedReportCodes, isPejabat, currentUser, pegawai]
-  );
-
-  const criticalCount = overdueReports.filter((x) => x.deadline.level === 'critical').length;
-  const warningCount = overdueReports.filter((x) => x.deadline.level === 'warning').length;
 
   // Ringkasan Personal ("Agenda Dinas Saya")
   const myTrips = useMemo(
@@ -277,97 +248,6 @@ export default function DashboardPage({
           </button>
         </div>
       </header>
-
-      {/* Pengingat Batas Waktu Laporan Perjalanan Dinas (H+3 / H+5) */}
-      {overdueReports.length > 0 && (
-        <section
-          className={`bg-white rounded-2xl border border-slate-200/90 border-l-4 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-3.5 ${
-            criticalCount > 0 ? 'border-l-red-600' : 'border-l-amber-500'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                  criticalCount > 0
-                    ? 'bg-red-50 text-red-600 ring-1 ring-red-100'
-                    : 'bg-amber-50 text-amber-600 ring-1 ring-amber-100'
-                }`}
-              >
-                <AlertTriangle className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {overdueReports.length} Perjalanan Belum Unggah Laporan TTD
-                  </h3>
-                  {criticalCount > 0 && (
-                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200/80">
-                      {criticalCount} Lewat H+5
-                    </span>
-                  )}
-                  {warningCount > 0 && (
-                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80">
-                      {warningCount} Mendekati H+3
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Segera unggah laporan hasil perjalanan bertanda tangan agar proses SPJ dan pembayaran tidak tertunda.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('laporan')}
-              className={`px-3.5 py-2 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 ${
-                criticalCount > 0
-                  ? 'bg-red-600 hover:bg-red-700'
-                  : 'bg-amber-600 hover:bg-amber-700'
-              }`}
-            >
-              <span>Buka Laporan</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {overdueReports.slice(0, 4).map(({ trip, deadline }) => {
-              const badgeCls =
-                deadline.level === 'critical'
-                  ? 'bg-red-50 text-red-700 border-red-200/80'
-                  : deadline.level === 'warning'
-                    ? 'bg-amber-50 text-amber-800 border-amber-200/80'
-                    : 'bg-slate-100 text-slate-600 border-slate-200';
-              return (
-                <div
-                  key={trip.id}
-                  className="bg-slate-50/70 rounded-xl border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${badgeCls}`}>
-                        {deadline.label}
-                      </span>
-                      <p className="text-xs font-semibold text-slate-900 truncate">{trip.judul}</p>
-                    </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {trip.nomorSt || trip.kodePengajuan} · Selesai {formatTanggalSingkat(trip.tglKembali)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('laporan')}
-                    className="text-[11px] font-semibold text-[#811317] hover:underline shrink-0"
-                  >
-                    Unggah →
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* Unified Executive KPI Strip — 4 Metrik Utama dalam 1 Grid Terpadu */}
       <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-100">
