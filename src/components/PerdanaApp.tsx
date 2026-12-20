@@ -494,7 +494,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
         style={{
-          background: 'linear-gradient(180deg, #7C1216 0%, #640C10 52%, #470508 100%)',
+          background: 'linear-gradient(180deg, #740F13 0%, #5B090C 52%, #3D0406 100%)',
         }}
       >
         {/* Subtle decorative curve overlay at bottom-left of sidebar */}
@@ -557,7 +557,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                       sidebarCollapsed ? 'md:justify-center md:px-0' : 'gap-3 px-3.5'
                     } py-2.5 rounded-xl text-[13.5px] text-left w-full transition-all ${
                       active
-                        ? 'bg-gradient-to-r from-[#9F2429] to-[#87191E] text-white font-semibold shadow-[0_6px_16px_rgba(0,0,0,0.22)] ring-1 ring-white/15'
+                        ? 'bg-white text-[#7A1014] font-bold shadow-[0_6px_18px_rgba(0,0,0,0.22)]'
                         : 'text-rose-100/85 font-medium hover:bg-white/10 hover:text-white'
                     }`}
                   >

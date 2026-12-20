@@ -15,7 +15,6 @@ import {
   QrCode,
   RefreshCw,
   ShieldCheck,
-  User,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
@@ -215,122 +214,57 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
 
   return (
     <div
-      className="min-h-screen w-full relative overflow-hidden flex flex-col items-center justify-center p-4 sm:p-6 md:p-8"
+      className="min-h-[100dvh] w-full relative overflow-hidden flex flex-col items-center justify-center p-4 sm:p-6 md:p-8"
       style={{
         background:
-          'radial-gradient(circle at 12% 18%, #FDE8E8 0%, #F3F5F8 38%, #EEF1F5 100%)',
+          'radial-gradient(circle at 14% 16%, #F9E6E7 0%, #F3F5F8 42%, #ECEFF4 100%)',
       }}
     >
       {/* Subtle Ambient Light Shapes */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl opacity-50"
+        className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl opacity-55 animate-login-float"
         style={{
-          background: 'radial-gradient(circle, rgba(220,38,38,0.12) 0%, rgba(220,38,38,0) 70%)',
+          background: 'radial-gradient(circle, rgba(129,19,23,0.14) 0%, rgba(129,19,23,0) 70%)',
         }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -left-20 w-96 h-96 rounded-full blur-3xl opacity-60"
+        className="pointer-events-none absolute -bottom-28 -left-20 w-96 h-96 rounded-full blur-3xl opacity-60 animate-login-float-reverse"
         style={{
-          background: 'radial-gradient(circle, rgba(129,19,23,0.1) 0%, rgba(129,19,23,0) 70%)',
+          background: 'radial-gradient(circle, rgba(100,12,16,0.12) 0%, rgba(100,12,16,0) 70%)',
         }}
       />
 
-      {/* Main Split Card (Adapted from Reference Image 1 — Desktop & Mobile) */}
-      <div className="relative z-10 w-full max-w-[460px] lg:max-w-[940px] animate-login-card">
+      {/* Main Split Card — Clean single-card form on mobile, split maroon showcase on desktop */}
+      <div className="relative z-10 w-full max-w-[440px] lg:max-w-[940px] animate-login-card">
         <div className="rounded-[26px] overflow-hidden bg-white shadow-[0_24px_70px_-14px_rgba(15,23,42,0.14)] border border-slate-200/75 grid grid-cols-1 lg:grid-cols-12">
-          {/* MOBILE CRIMSON SHOWCASE HEADER (Visible < lg so mobile & app match Image 1) */}
+          {/* Sleek top maroon accent bar on mobile */}
           <div
-            className="lg:hidden relative px-6 pt-6 pb-7 text-white overflow-hidden select-none"
-            style={{
-              background:
-                'radial-gradient(circle at 80% 25%, #EE353B 0%, #D92329 40%, #9E1419 82%, #7A0C10 100%)',
-            }}
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-10 -top-10 w-44 h-44 rounded-full border border-white/15"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-4 -top-4 w-28 h-28 rounded-full border border-white/15"
-            />
-
-            <div className="relative z-10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <PerdanaLogo size="sm" variant="glass" />
-                <div className="min-w-0">
-                  <span className="block text-base font-extrabold tracking-tight text-white leading-none">
-                    PERDANA
-                  </span>
-                  <span className="block text-[11px] font-medium text-rose-100/85 mt-0.5 truncate">
-                    KPU Kabupaten Sukabumi
-                  </span>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-semibold text-white shrink-0 backdrop-blur-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
-                Portal Resmi
-              </span>
-            </div>
-
-            <div className="relative z-10 mt-5 flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 shadow-lg">
-                <SlideIcon className="w-7 h-7 text-white" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-bold text-white leading-snug">{slide.title}</h2>
-                <p className="text-[11px] text-rose-100/90 leading-relaxed mt-0.5 line-clamp-2">
-                  {slide.description}
-                </p>
-              </div>
-            </div>
-
-            <div className="relative z-10 flex items-center gap-1.5 mt-4">
-              {SHOWCASE_SLIDES.map((s, idx) => {
-                const active = idx === activeSlide;
-                return (
-                  <button
-                    key={s.title}
-                    type="button"
-                    onClick={() => setActiveSlide(idx)}
-                    aria-label={`Slide ${idx + 1}: ${s.title}`}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      active ? 'w-6 bg-white' : 'w-1.5 bg-white/40'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          </div>
+            aria-hidden="true"
+            className="lg:hidden h-1.5 w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508]"
+          />
 
           {/* LEFT PANEL: Clean White Form */}
-          <div className="lg:col-span-6 bg-white px-5 py-6 sm:px-10 sm:py-10 lg:px-12 lg:py-11 flex flex-col justify-between">
+          <div className="lg:col-span-6 bg-white px-6 py-7 sm:px-10 sm:py-10 lg:px-12 lg:py-11 flex flex-col justify-between">
             <div>
-              {/* Top Brand Row (Desktop — mobile uses crimson banner above) */}
-              <div className="hidden lg:flex items-center justify-between gap-3 mb-7">
-                <div className="flex items-center gap-2.5">
-                  <PerdanaLogo size="sm" />
-                  <div>
-                    <span className="block text-[17px] font-extrabold tracking-tight text-slate-900 leading-none">
-                      PERDANA
-                    </span>
-                    <span className="block text-[11px] font-medium text-slate-500 mt-0.5">
-                      KPU Kab. Sukabumi
-                    </span>
-                  </div>
+              {/* Top Brand Row */}
+              <div className="flex items-center gap-3 mb-6 sm:mb-7">
+                <PerdanaLogo size="sm" />
+                <div>
+                  <span className="block text-[17px] font-extrabold tracking-tight text-slate-900 leading-none">
+                    PERDANA
+                  </span>
+                  <span className="block text-[11px] font-medium text-slate-500 mt-0.5">
+                    KPU Kab. Sukabumi
+                  </span>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-100 text-[10px] font-semibold text-[#9C1A1F]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Portal Resmi
-                </span>
               </div>
 
               {/* Heading */}
               {view === 'login' && (
                 <div className="mb-6">
-                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
+                  <h1 className="text-[22px] sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
                     Masuk ke Akun Anda
                   </h1>
                   <p className="text-xs sm:text-[13px] text-slate-500 mt-1.5">
@@ -341,7 +275,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
 
               {view === 'register' && (
                 <div className="mb-5">
-                  <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
+                  <h1 className="text-[22px] sm:text-[26px] font-bold text-slate-900 tracking-tight leading-tight">
                     Daftar Akun Pegawai
                   </h1>
                   <p className="text-xs sm:text-[13px] text-slate-500 mt-1.5">
@@ -361,13 +295,13 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   <p className="font-medium">{alert.msg}</p>
                   {alert.otpCode && (
                     <div className="mt-2.5 p-2.5 bg-white border border-amber-300 rounded-xl flex items-center justify-between gap-2">
-                      <span className="font-mono font-extrabold text-base tracking-[0.22em] text-[#811317]">
+                      <span className="font-mono font-extrabold text-base tracking-[0.22em] text-[#7A1014]">
                         {alert.otpCode}
                       </span>
                       <button
                         type="button"
                         onClick={() => setOtp(alert.otpCode || '')}
-                        className="px-3 py-1 rounded-lg bg-[#811317] text-white text-[11px] font-semibold hover:bg-[#660e11] transition-colors"
+                        className="px-3 py-1 rounded-lg bg-[#7A1014] text-white text-[11px] font-semibold hover:bg-[#59090C] transition-colors"
                       >
                         Isi Otomatis
                       </button>
@@ -384,7 +318,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       Username, Email, atau NIP
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#B91C1C] transition-colors absolute left-4 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#811317] transition-colors absolute left-4 top-1/2 -translate-y-1/2" />
                       <input
                         id="auth-username"
                         type="text"
@@ -393,7 +327,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="Username, Email, atau NIP"
-                        className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                        className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                       />
                     </div>
                   </div>
@@ -403,7 +337,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       Kata Sandi
                     </label>
                     <div className="relative">
-                      <LockKeyhole className="w-4 h-4 text-slate-400 group-focus-within:text-[#B91C1C] transition-colors absolute left-4 top-1/2 -translate-y-1/2" />
+                      <LockKeyhole className="w-4 h-4 text-slate-400 group-focus-within:text-[#811317] transition-colors absolute left-4 top-1/2 -translate-y-1/2" />
                       <input
                         id="auth-password"
                         type={showPassword ? 'text' : 'password'}
@@ -412,7 +346,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Kata Sandi"
-                        className="w-full pl-11 pr-11 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                        className="w-full pl-11 pr-11 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                       />
                       <button
                         type="button"
@@ -431,7 +365,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-[#B91C1C] focus:ring-[#B91C1C]/30 accent-[#B91C1C]"
+                        className="w-4 h-4 rounded border-slate-300 text-[#811317] focus:ring-[#811317]/30 accent-[#811317]"
                       />
                       <span>Ingat akun</span>
                     </label>
@@ -441,7 +375,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         setAlert(null);
                         setView('forgot');
                       }}
-                      className="text-xs font-semibold text-[#B91C1C] hover:text-[#811317] transition-colors"
+                      className="text-xs font-semibold text-[#811317] hover:text-[#59090C] transition-colors"
                     >
                       Lupa Kata Sandi?
                     </button>
@@ -450,7 +384,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="group relative overflow-hidden w-full bg-gradient-to-r from-[#DC2626] via-[#C81E24] to-[#991B1B] hover:brightness-105 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-6px_rgba(185,28,28,0.48)] hover:shadow-[0_14px_28px_-6px_rgba(185,28,28,0.56)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-60 mt-2"
+                    className="group relative overflow-hidden w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] hover:shadow-[0_16px_30px_-6px_rgba(122,16,20,0.62)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-60 mt-2"
                   >
                     <span
                       aria-hidden="true"
@@ -473,7 +407,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         setAlert(null);
                         setView('register');
                       }}
-                      className="font-semibold text-[#B91C1C] hover:text-[#811317] hover:underline"
+                      className="font-semibold text-[#811317] hover:text-[#59090C] hover:underline"
                     >
                       Daftar Akun
                     </button>
@@ -498,7 +432,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       value={namaLengkap}
                       onChange={(e) => setNamaLengkap(e.target.value)}
                       placeholder="Contoh: Budi Santoso, S.IP."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                     />
                   </div>
 
@@ -513,7 +447,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         value={namaBelakang}
                         onChange={(e) => setNamaBelakang(e.target.value)}
                         placeholder="Budi"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                       />
                     </div>
                     <div>
@@ -526,7 +460,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         value={jabatan}
                         onChange={(e) => setJabatan(e.target.value)}
                         placeholder="Pelaksana"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                       />
                     </div>
                   </div>
@@ -536,14 +470,14 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       Email Aktif
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#B91C1C] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#811317] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="nama@gmail.com"
-                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                       />
                     </div>
                   </div>
@@ -559,17 +493,23 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-gradient-to-r from-[#DC2626] via-[#C81E24] to-[#991B1B] hover:brightness-105 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-6px_rgba(185,28,28,0.45)] transition-all disabled:opacity-60 mt-1"
+                    className="group relative overflow-hidden w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] transition-all disabled:opacity-60 mt-1"
                   >
-                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                    <span>{loading ? 'Mengirim OTP...' : 'Daftar & Kirim OTP'}</span>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-login-shimmer"
+                    />
+                    {loading && <Loader2 className="w-4 h-4 animate-spin relative z-10" />}
+                    <span className="relative z-10">
+                      {loading ? 'Mengirim OTP...' : 'Daftar & Kirim OTP'}
+                    </span>
                   </button>
 
                   <div className="pt-2 text-center text-xs text-slate-500">
@@ -580,7 +520,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                         setAlert(null);
                         setView('login');
                       }}
-                      className="font-semibold text-[#B91C1C] hover:text-[#811317] hover:underline"
+                      className="font-semibold text-[#811317] hover:text-[#59090C] hover:underline"
                     >
                       Masuk
                     </button>
@@ -601,7 +541,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       setAlert(null);
                       setView('register');
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#B91C1C] transition-colors"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#811317] transition-colors"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Kembali
                   </button>
@@ -619,13 +559,13 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="000000"
-                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-center font-mono font-bold text-2xl tracking-[0.42em] focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-center font-mono font-bold text-2xl tracking-[0.42em] focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                   />
 
                   <button
                     type="submit"
                     disabled={loading || otp.length < 6}
-                    className="w-full bg-gradient-to-r from-[#DC2626] via-[#C81E24] to-[#991B1B] hover:brightness-105 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-6px_rgba(185,28,28,0.45)] disabled:opacity-60 transition-all"
+                    className="w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] disabled:opacity-60 transition-all"
                   >
                     {loading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -639,7 +579,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     type="button"
                     disabled={loading}
                     onClick={handleResendRegisterOtp}
-                    className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-[#B91C1C] inline-flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-[#811317] inline-flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" /> Kirim Ulang OTP
                   </button>
@@ -659,7 +599,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       setAlert(null);
                       setView('login');
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#B91C1C] transition-colors"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#811317] transition-colors"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Masuk
                   </button>
@@ -672,21 +612,21 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   </div>
 
                   <div className="relative group">
-                    <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#B91C1C] transition-colors absolute left-4 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#811317] transition-colors absolute left-4 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Email terdaftar"
-                      className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                      className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-gradient-to-r from-[#DC2626] via-[#C81E24] to-[#991B1B] hover:brightness-105 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-6px_rgba(185,28,28,0.45)] disabled:opacity-60 transition-all"
+                    className="w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] disabled:opacity-60 transition-all"
                   >
                     {loading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -711,7 +651,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                       setAlert(null);
                       setView('forgot');
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#B91C1C] transition-colors"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#811317] transition-colors"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Kembali
                   </button>
@@ -726,7 +666,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="Kode OTP 6 digit"
-                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-center font-mono font-bold text-xl tracking-[0.35em] focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-center font-mono font-bold text-xl tracking-[0.35em] focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                   />
 
                   <input
@@ -736,13 +676,13 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Kata sandi baru (min. 6 karakter)"
-                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#B91C1C] focus:ring-4 focus:ring-[#B91C1C]/10 transition-all"
+                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                   />
 
                   <button
                     type="submit"
                     disabled={loading || otp.length < 6}
-                    className="w-full bg-gradient-to-r from-[#DC2626] via-[#C81E24] to-[#991B1B] hover:brightness-105 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-6px_rgba(185,28,28,0.45)] disabled:opacity-60 transition-all"
+                    className="w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] disabled:opacity-60 transition-all"
                   >
                     {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                     <span>Simpan Kata Sandi</span>
@@ -752,24 +692,29 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
             </div>
           </div>
 
-          {/* RIGHT PANEL: Vibrant Crimson Showcase (Adapted from Reference Image 1) */}
+          {/* RIGHT PANEL: Deep Maroon Gradient Showcase with Subtle Animations (Desktop Only) */}
           <div
             className="hidden lg:flex lg:col-span-6 relative flex-col items-center justify-center p-10 text-white overflow-hidden select-none"
             style={{
               background:
-                'radial-gradient(circle at 50% 34%, #EE353B 0%, #D92329 36%, #A6151A 78%, #7F0E12 100%)',
+                'radial-gradient(circle at 50% 34%, #9E1B20 0%, #7C1115 38%, #54080B 78%, #320305 100%)',
             }}
           >
-            {/* Soft radial halo behind center glass card */}
+            {/* Subtle animated ambient glows */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[64%] w-80 h-80 rounded-full blur-2xl opacity-35"
-              style={{ background: 'radial-gradient(circle, #FF8A8A 0%, transparent 70%)' }}
+              className="pointer-events-none absolute -top-16 -right-16 w-72 h-72 rounded-full blur-3xl opacity-35 animate-login-float"
+              style={{ background: 'radial-gradient(circle, rgba(225,75,80,0.45) 0%, transparent 70%)' }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[64%] w-80 h-80 rounded-full blur-2xl opacity-40 animate-perdana-pulse-ring"
+              style={{ background: 'radial-gradient(circle, rgba(248,113,113,0.4) 0%, transparent 70%)' }}
             />
 
             {/* Floating Translucent Feature Card */}
             <div className="relative z-10 mt-2 mb-8">
-              <div className="relative w-52 h-64 rounded-[26px] bg-white/10 border border-white/20 backdrop-blur-md shadow-[0_28px_60px_rgba(65,4,8,0.42)] flex flex-col items-center justify-center overflow-hidden">
+              <div className="relative w-52 h-64 rounded-[26px] bg-white/[0.08] border border-white/20 backdrop-blur-md shadow-[0_28px_60px_rgba(32,2,4,0.52)] flex flex-col items-center justify-center overflow-hidden">
                 {/* Concentric subtle rings */}
                 <div
                   aria-hidden="true"
@@ -779,14 +724,20 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   aria-hidden="true"
                   className="absolute w-32 h-32 rounded-full border border-white/15"
                 />
-                {/* Glowing orbiting accent dot */}
-                <span
+                {/* Slowly orbiting glowing accent dot along the outer ring */}
+                <div
                   aria-hidden="true"
-                  className="absolute left-7 top-[58%] w-2 h-2 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,0.85)]"
-                />
+                  className="absolute w-44 h-44 animate-perdana-orbit"
+                  style={{ animationDuration: '14s' }}
+                >
+                  <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,0.85)]" />
+                </div>
 
                 {/* Center frosted rounded-square icon tile */}
-                <div className="relative z-10 w-20 h-20 rounded-2xl bg-white/15 border border-white/25 shadow-inner flex items-center justify-center animate-perdana-logo-float">
+                <div
+                  key={`icon-${activeSlide}`}
+                  className="relative z-10 w-20 h-20 rounded-2xl bg-white/15 border border-white/25 shadow-inner flex items-center justify-center animate-perdana-logo-float"
+                >
                   <SlideIcon className="w-9 h-9 text-white drop-shadow-sm" />
                 </div>
 
@@ -800,7 +751,10 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
             </div>
 
             {/* Slide Title & Description */}
-            <div className="relative z-10 text-center max-w-[330px] min-h-[104px] flex flex-col items-center justify-start">
+            <div
+              key={`text-${activeSlide}`}
+              className="relative z-10 text-center max-w-[330px] min-h-[104px] flex flex-col items-center justify-start animate-perdana-view"
+            >
               <h2 className="text-[22px] font-bold tracking-tight text-white leading-snug">
                 {slide.title}
               </h2>
