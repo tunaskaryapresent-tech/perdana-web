@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
   CalendarCheck,
   CalendarDays,
@@ -11,10 +10,11 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
-  FilePlus2,
   FileText,
+  History,
   MapPin,
   PieChart,
+  Send,
   Wallet,
 } from 'lucide-react';
 import {
@@ -40,6 +40,62 @@ interface Props {
 const DONUT_RADIUS = 42;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
+type ChartMetricMode = 'usulan' | 'disetujui' | 'perbandingan';
+
+function KpiSparkline({
+  id,
+  strokeColor,
+  fillColor,
+  variant = 'rose',
+}: {
+  id: string;
+  strokeColor: string;
+  fillColor: string;
+  variant?: 'rose' | 'emerald' | 'amber';
+}) {
+  const path =
+    variant === 'emerald'
+      ? 'M 2 34 C 16 32, 22 18, 36 22 C 50 26, 56 12, 70 14 C 82 16, 88 8, 98 6'
+      : variant === 'amber'
+        ? 'M 2 30 C 18 28, 24 22, 38 24 C 52 26, 60 14, 74 18 C 84 21, 90 12, 98 10'
+        : 'M 2 34 C 16 30, 24 20, 38 24 C 52 28, 60 10, 76 14 C 86 16, 92 8, 98 5';
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 40"
+      className="pointer-events-none absolute right-2 bottom-1 w-24 h-11 opacity-85"
+    >
+      <defs>
+        <linearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={fillColor} stopOpacity="0.32" />
+          <stop offset="100%" stopColor={fillColor} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${path} L 98 40 L 2 40 Z`} fill={`url(#${id})`} />
+      <path
+        d={path}
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function getDateBadgeParts(isoDate: string): { day: string; month: string } {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) {
+    return { day: '--', month: '-' };
+  }
+  return {
+    day: String(d.getDate()).padStart(2, '0'),
+    month: d.toLocaleDateString('id-ID', { month: 'short' }),
+  };
+}
+
 export default function DashboardPage({
   userName,
   currentUser = null,
@@ -51,6 +107,7 @@ export default function DashboardPage({
   onCreatePengajuan,
 }: Props) {
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
+  const [chartMode, setChartMode] = useState<ChartMetricMode>('usulan');
 
   const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -118,18 +175,12 @@ export default function DashboardPage({
   const avgRealisasi = stats.disetujui > 0 ? Math.round(stats.pengeluaran / stats.disetujui) : 0;
 
   const nowDate = new Date();
-  const hariTanggalLabel = nowDate.toLocaleDateString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
   const bulanTahunLabel = nowDate.toLocaleDateString('id-ID', {
     month: 'long',
     year: 'numeric',
   });
 
-  // Data grafik tren 6 bulan (SVG murni tanpa canvas/resize flicker)
+  // Data grafik tren 6 bulan
   const monthlySeries = useMemo(() => {
     const items = stats.chartLabels.map((label, idx) => ({
       label,
@@ -141,11 +192,13 @@ export default function DashboardPage({
     const step = rawMax <= 4 ? 1 : Math.ceil(rawMax / 4);
     const maxVal = step * 4;
     const ticks = [0, step, step * 2, step * 3, maxVal];
-    return { items, maxVal, ticks };
+    const defaultActiveIdx = Math.max(0, items.length - 1);
+    return { items, maxVal, ticks, defaultActiveIdx };
   }, [stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]);
 
-  const activeMonth =
-    hoveredMonthIdx !== null ? monthlySeries.items[hoveredMonthIdx] : null;
+  const highlightedIdx =
+    hoveredMonthIdx !== null ? hoveredMonthIdx : monthlySeries.defaultActiveIdx;
+  const activeMonth = monthlySeries.items[highlightedIdx] ?? null;
 
   // Data Kategori Penugasan (Donut SVG)
   const kategoriSummary = useMemo(() => {
@@ -192,217 +245,224 @@ export default function DashboardPage({
     return { total, rows };
   }, [stats.sumberDanaLabels, stats.sumberDanaData]);
 
-  // 5 Pengajuan Terbaru
   const recentPengajuan = useMemo(() => pengajuan.slice(0, 5), [pengajuan]);
+
+  // Agenda card date badge
+  const nextTrip = myUpcomingTrips[0] ?? null;
+  const fallbackTrip = !nextTrip && recentPengajuan.length > 0 ? recentPengajuan[0] : null;
+  const featuredAgenda = nextTrip;
+  const agendaBadge = featuredAgenda ? getDateBadgeParts(featuredAgenda.tglBerangkat) : null;
 
   return (
     <div className="w-full max-w-6xl mx-auto pb-10 space-y-6">
-      {/* Executive Header — Bersih, Ringkas, Profesional */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200/80">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-            <span className="inline-flex items-center gap-1.5 text-[#811317]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#811317]" />
-              KPU Kabupaten Sukabumi
-            </span>
-            <span className="text-slate-300">/</span>
-            <span className="inline-flex items-center gap-1 normal-case tracking-normal font-medium text-slate-500">
-              <Clock className="w-3 h-3 text-slate-400" />
-              {hariTanggalLabel}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-950 leading-tight">
-            Selamat Datang, {userName}
+      {/* Hero Greeting — Adapted from Reference Image 2 */}
+      <header className="pt-2 sm:pt-3 pb-2 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-[32px] font-medium tracking-tight text-slate-900 leading-tight">
+            Selamat Datang,
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 truncate">
-            {currentUser
-              ? `${currentUser.namaLengkap}${currentUser.jabatan ? ` · ${currentUser.jabatan}` : ''}`
-              : 'Ringkasan pengajuan, jadwal dinas, dan realisasi perjalanan dinas.'}
+          <p className="text-3xl sm:text-[42px] font-extrabold tracking-tight text-[#7F1115] leading-[1.08] mt-0.5 truncate">
+            {userName}
           </p>
+          <p className="text-xs sm:text-sm text-slate-500 mt-2">
+            Sistem Pengelolaan Perjalanan Dinas KPU
+            {currentUser?.jabatan ? ` · ${currentUser.jabatan}` : ''}
+          </p>
+          <div className="w-14 h-1 rounded-full bg-[#811317] mt-3" />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onNavigate('analitik')}
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
           >
-            <BarChart3 className="w-3.5 h-3.5 text-slate-500" />
+            <BarChart3 className="w-3.5 h-3.5 text-[#811317]" />
             <span>Rekap BPK</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigate('pengajuan')}
-            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
           >
-            <FileText className="w-3.5 h-3.5 text-slate-500" />
+            <FileText className="w-3.5 h-3.5 text-[#811317]" />
             <span>Daftar Usulan</span>
-          </button>
-          <button
-            type="button"
-            onClick={onCreatePengajuan}
-            className="px-4 py-2 rounded-xl bg-[#811317] hover:bg-[#691013] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_1px_2px_rgba(129,19,23,0.28)]"
-          >
-            <FilePlus2 className="w-3.5 h-3.5" />
-            <span>Buat Pengajuan</span>
           </button>
         </div>
       </header>
 
-      {/* Unified Executive KPI Strip — 4 Metrik Utama dalam 1 Grid Terpadu */}
-      <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-100">
+      {/* Floating KPI Cards with Soft Sparklines — Adapted from Reference Image 2 */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Card 1: Total Usulan */}
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group p-5 text-left hover:bg-slate-50/80 flex flex-col justify-between gap-3"
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Total Usulan
-            </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#811317] shrink-0" />
+          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <Send className="w-5 h-5" />
           </div>
-          <div>
-            <p className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 tabular-nums">
-              {stats.total}
-            </p>
-            <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
-              {pendingCount > 0 ? (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                  <span className="truncate">{pendingCount} menunggu proses</span>
-                </>
-              ) : (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="truncate">Semua usulan terproses</span>
-                </>
-              )}
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('pengajuan')}
-          className="group p-5 text-left hover:bg-slate-50/80 flex flex-col justify-between gap-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Bulan Ini
-            </span>
-            {stats.total > 0 ? (
-              <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 tabular-nums">
-                {pctBulanIni}%
+          <div className="min-w-0 relative z-10">
+            <p className="text-xs font-medium text-slate-500">Total Usulan</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
+                {stats.total}
               </span>
-            ) : (
-              <CalendarCheck className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-            )}
-          </div>
-          <div>
-            <p className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 tabular-nums">
-              {stats.bulanIni}
-            </p>
-            <p className="text-xs text-slate-500 mt-1 truncate capitalize">
-              Periode {bulanTahunLabel}
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('pengajuan')}
-          className="group p-5 text-left hover:bg-slate-50/80 flex flex-col justify-between gap-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Disetujui
-            </span>
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.5 rounded-md tabular-nums">
-              {approvalRate}%
-            </span>
-          </div>
-          <div className="space-y-2">
-            <p className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 tabular-nums">
-              {stats.disetujui}
-            </p>
-            <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-600"
-                style={{ width: `${Math.min(100, Math.max(0, approvalRate))}%` }}
-              />
+              {pendingCount > 0 ? (
+                <span className="text-[11px] font-semibold text-amber-600 tabular-nums">
+                  {pendingCount} proses
+                </span>
+              ) : (
+                <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+                  ↑ {pctBulanIni}%
+                </span>
+              )}
             </div>
           </div>
+          <KpiSparkline id="sparkUsulan" strokeColor="#E5989B" fillColor="#F4B8BE" variant="rose" />
         </button>
 
+        {/* Card 2: Bulan Ini */}
+        <button
+          type="button"
+          onClick={() => onNavigate('pengajuan')}
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
+        >
+          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <CalendarCheck className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 relative z-10">
+            <p className="text-xs font-medium text-slate-500 truncate capitalize">
+              {bulanTahunLabel}
+            </p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
+                {stats.bulanIni}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                {pctBulanIni}% porsi
+              </span>
+            </div>
+          </div>
+          <KpiSparkline id="sparkBulan" strokeColor="#E6A4AA" fillColor="#F5C2C7" variant="amber" />
+        </button>
+
+        {/* Card 3: Disetujui */}
+        <button
+          type="button"
+          onClick={() => onNavigate('pengajuan')}
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
+        >
+          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 relative z-10">
+            <p className="text-xs font-medium text-slate-500">Disetujui</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
+                {stats.disetujui}
+              </span>
+              <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+                ↑ {approvalRate}%
+              </span>
+            </div>
+          </div>
+          <KpiSparkline
+            id="sparkDisetujui"
+            strokeColor="#7CC4A6"
+            fillColor="#86EFAC"
+            variant="emerald"
+          />
+        </button>
+
+        {/* Card 4: Total Realisasi */}
         <button
           type="button"
           onClick={() => onNavigate('pembayaran')}
-          className="group p-5 text-left hover:bg-slate-50/80 flex flex-col justify-between gap-3"
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Total Realisasi
-            </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#811317] shrink-0" />
+          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <Wallet className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 relative z-10 flex-1">
+            <p className="text-xs font-medium text-slate-500">Total Realisasi</p>
             <p
-              className="text-lg sm:text-xl xl:text-[22px] font-bold tracking-tight text-slate-950 truncate tabular-nums leading-snug"
+              className="text-lg sm:text-[20px] font-extrabold text-slate-900 truncate tabular-nums leading-tight mt-1"
               title={formatRupiah(stats.pengeluaran)}
             >
               {formatRupiah(stats.pengeluaran)}
             </p>
-            <p className="text-xs text-slate-500 mt-1 truncate tabular-nums">
+            <p className="text-[11px] text-slate-400 truncate tabular-nums mt-0.5">
               {stats.disetujui > 0
                 ? `Rata-rata ${formatRupiah(avgRealisasi)}/ST`
                 : 'Belum ada realisasi SPJ'}
             </p>
           </div>
+          <KpiSparkline
+            id="sparkRealisasi"
+            strokeColor="#E5989B"
+            fillColor="#F4B8BE"
+            variant="rose"
+          />
         </button>
       </section>
 
-      {/* Main Command Workspace: Tren 6 Bulan (8 col) + Agenda Dinas Saya (4 col) */}
+      {/* Main Workspace Row: Tren Perjalanan Dinas (7 col) + Agenda Dinas Saya (5 col) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Grafik Tren 6 Bulan — Pure Vector SVG (Tajam, Instan, Nol Kedip) */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        {/* Grafik Tren Perjalanan Dinas — Blush-Rose + Deep Maroon Active Bar + Floating Pill Tooltip */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#811317]" />
-                <span>Tren Pengajuan &amp; Persetujuan</span>
+                <span>Tren Perjalanan Dinas</span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {activeMonth
-                  ? `${activeMonth.label}: ${activeMonth.usulan} usulan diajukan · ${activeMonth.disetujui} disetujui`
-                  : 'Perbandingan volume usulan dan penerbitan ST dalam 6 bulan terakhir'}
+                  ? `${activeMonth.label}: ${activeMonth.usulan} usulan · ${activeMonth.disetujui} disetujui`
+                  : 'Aktivitas 6 bulan terakhir'}
               </p>
             </div>
-            <div className="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#811317]" /> Usulan
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> Disetujui
-              </span>
+
+            <div className="inline-flex items-center bg-slate-100/90 border border-slate-200/70 rounded-full p-0.5 text-[11px] font-semibold">
+              {(
+                [
+                  { id: 'usulan', label: 'Usulan' },
+                  { id: 'disetujui', label: 'Disetujui' },
+                  { id: 'perbandingan', label: 'Keduanya' },
+                ] as { id: ChartMetricMode; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setChartMode(tab.id)}
+                  className={`px-3 py-1 rounded-full transition-all ${
+                    chartMode === tab.id
+                      ? 'bg-white text-[#811317] shadow-sm'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="w-full pt-1">
+          <div className="w-full pt-2">
             <svg
-              viewBox="0 0 600 220"
-              className="w-full h-56 select-none overflow-visible"
+              viewBox="0 0 600 226"
+              className="w-full h-56 sm:h-60 select-none overflow-visible"
               role="img"
-              aria-label="Grafik tren pengajuan dan persetujuan 6 bulan terakhir"
+              aria-label="Grafik tren perjalanan dinas 6 bulan terakhir"
             >
               {/* Horizontal dashed gridlines & Y ticks */}
               {monthlySeries.ticks.map((tick) => {
-                const y = 184 - (tick / monthlySeries.maxVal) * 156;
+                const y = 190 - (tick / monthlySeries.maxVal) * 150;
                 return (
                   <g key={tick}>
                     <line
                       x1="34"
-                      x2="592"
+                      x2="588"
                       y1={y}
                       y2={y}
                       stroke={tick === 0 ? '#e2e8f0' : '#f1f5f9'}
@@ -410,10 +470,10 @@ export default function DashboardPage({
                       strokeWidth="1"
                     />
                     <text
-                      x="26"
+                      x="24"
                       y={y + 3.5}
                       textAnchor="end"
-                      className="fill-slate-400 text-[10px] font-medium tabular-nums"
+                      className="fill-slate-400 text-[11px] font-medium tabular-nums"
                     >
                       {tick}
                     </text>
@@ -421,20 +481,102 @@ export default function DashboardPage({
                 );
               })}
 
-              {/* Grouped Bars per Month */}
+              {/* Bars */}
               {monthlySeries.items.map((item, idx) => {
                 const count = monthlySeries.items.length || 1;
-                const slotWidth = 550 / count;
+                const slotWidth = 546 / count;
                 const slotX = 38 + idx * slotWidth;
                 const centerX = slotX + slotWidth / 2;
-                const barWidth = Math.min(24, Math.max(14, slotWidth * 0.24));
-                const gap = 5;
+                const isActive = highlightedIdx === idx;
 
-                const hUsulan = (item.usulan / monthlySeries.maxVal) * 156;
-                const hDisetujui = (item.disetujui / monthlySeries.maxVal) * 156;
-                const yUsulan = 184 - hUsulan;
-                const yDisetujui = 184 - hDisetujui;
-                const isHovered = hoveredMonthIdx === idx;
+                if (chartMode === 'perbandingan') {
+                  const barWidth = Math.min(22, Math.max(13, slotWidth * 0.22));
+                  const gap = 5;
+                  const hUsulan = (item.usulan / monthlySeries.maxVal) * 150;
+                  const hDisetujui = (item.disetujui / monthlySeries.maxVal) * 150;
+                  const yUsulan = 190 - hUsulan;
+                  const yDisetujui = 190 - hDisetujui;
+
+                  return (
+                    <g
+                      key={item.label}
+                      onMouseEnter={() => setHoveredMonthIdx(idx)}
+                      onMouseLeave={() => setHoveredMonthIdx(null)}
+                      className="cursor-pointer"
+                    >
+                      <rect
+                        x={slotX + 4}
+                        y="26"
+                        width={slotWidth - 8}
+                        height="164"
+                        rx="10"
+                        fill={isActive ? '#f8fafc' : 'transparent'}
+                      />
+                      <rect
+                        x={centerX - barWidth - gap / 2}
+                        y={item.usulan > 0 ? yUsulan : 187}
+                        width={barWidth}
+                        height={item.usulan > 0 ? Math.max(6, hUsulan) : 3}
+                        rx="6"
+                        fill={isActive ? '#7D0E12' : '#E7A6AE'}
+                      />
+                      <rect
+                        x={centerX + gap / 2}
+                        y={item.disetujui > 0 ? yDisetujui : 187}
+                        width={barWidth}
+                        height={item.disetujui > 0 ? Math.max(6, hDisetujui) : 3}
+                        rx="6"
+                        fill={isActive ? '#059669' : '#A7F3D0'}
+                      />
+                      {isActive && (
+                        <g transform={`translate(${centerX}, ${Math.min(yUsulan, yDisetujui) - 10})`}>
+                          <rect
+                            x="-26"
+                            y="-22"
+                            width="52"
+                            height="20"
+                            rx="7"
+                            fill="#ffffff"
+                            stroke="#e2e8f0"
+                            strokeWidth="1"
+                          />
+                          <text
+                            x="0"
+                            y="-8.5"
+                            textAnchor="middle"
+                            className="fill-slate-900 text-[10px] font-bold tabular-nums"
+                          >
+                            {item.usulan}/{item.disetujui}
+                          </text>
+                        </g>
+                      )}
+                      <text
+                        x={centerX}
+                        y="212"
+                        textAnchor="middle"
+                        className={`text-[11px] font-semibold ${
+                          isActive ? 'fill-slate-900' : 'fill-slate-500'
+                        }`}
+                      >
+                        {item.shortLabel}
+                      </text>
+                    </g>
+                  );
+                }
+
+                const val = chartMode === 'usulan' ? item.usulan : item.disetujui;
+                const barWidth = Math.min(44, Math.max(24, slotWidth * 0.44));
+                const h = (val / monthlySeries.maxVal) * 150;
+                const y = 190 - h;
+                const barFill = isActive
+                  ? chartMode === 'disetujui'
+                    ? '#047857'
+                    : '#7D0E12'
+                  : val > 0
+                    ? chartMode === 'disetujui'
+                      ? '#BBF7D0'
+                      : '#F2C5CA'
+                    : '#f1f5f9';
 
                 return (
                   <g
@@ -443,65 +585,59 @@ export default function DashboardPage({
                     onMouseLeave={() => setHoveredMonthIdx(null)}
                     className="cursor-pointer"
                   >
-                    {/* Hover column highlight */}
                     <rect
-                      x={slotX + 4}
-                      y="20"
-                      width={slotWidth - 8}
+                      x={slotX + 6}
+                      y="24"
+                      width={slotWidth - 12}
                       height="168"
                       rx="10"
-                      fill={isHovered ? '#f8fafc' : 'transparent'}
+                      fill="transparent"
+                    />
+                    <rect
+                      x={centerX - barWidth / 2}
+                      y={val > 0 ? y : 187}
+                      width={barWidth}
+                      height={val > 0 ? Math.max(8, h) : 3}
+                      rx="7"
+                      fill={barFill}
+                      className="transition-all duration-200"
                     />
 
-                    {/* Usulan bar */}
-                    <rect
-                      x={centerX - barWidth - gap / 2}
-                      y={item.usulan > 0 ? yUsulan : 182}
-                      width={barWidth}
-                      height={item.usulan > 0 ? Math.max(4, hUsulan) : 2}
-                      rx="4"
-                      fill={item.usulan > 0 ? '#811317' : '#e2e8f0'}
-                      fillOpacity={hoveredMonthIdx !== null && !isHovered ? 0.5 : 1}
-                    />
-                    {item.usulan > 0 && (
-                      <text
-                        x={centerX - barWidth / 2 - gap / 2}
-                        y={yUsulan - 5}
-                        textAnchor="middle"
-                        className="fill-slate-600 text-[10px] font-bold tabular-nums"
-                      >
-                        {item.usulan}
-                      </text>
+                    {/* Floating white tooltip pill above active bar (Reference Image 2) */}
+                    {isActive && (
+                      <g transform={`translate(${centerX}, ${(val > 0 ? y : 187) - 10})`}>
+                        <rect
+                          x="-18"
+                          y="-24"
+                          width="36"
+                          height="22"
+                          rx="8"
+                          fill="#ffffff"
+                          stroke="#e2e8f0"
+                          strokeWidth="1"
+                          style={{ filter: 'drop-shadow(0 3px 8px rgba(15,23,42,0.12))' }}
+                        />
+                        <polygon
+                          points="-4,-2 4,-2 0,3"
+                          fill="#ffffff"
+                        />
+                        <text
+                          x="0"
+                          y="-9.5"
+                          textAnchor="middle"
+                          className="fill-slate-900 text-[11px] font-bold tabular-nums"
+                        >
+                          {val}
+                        </text>
+                      </g>
                     )}
 
-                    {/* Disetujui bar */}
-                    <rect
-                      x={centerX + gap / 2}
-                      y={item.disetujui > 0 ? yDisetujui : 182}
-                      width={barWidth}
-                      height={item.disetujui > 0 ? Math.max(4, hDisetujui) : 2}
-                      rx="4"
-                      fill={item.disetujui > 0 ? '#059669' : '#e2e8f0'}
-                      fillOpacity={hoveredMonthIdx !== null && !isHovered ? 0.5 : 1}
-                    />
-                    {item.disetujui > 0 && (
-                      <text
-                        x={centerX + barWidth / 2 + gap / 2}
-                        y={yDisetujui - 5}
-                        textAnchor="middle"
-                        className="fill-emerald-700 text-[10px] font-bold tabular-nums"
-                      >
-                        {item.disetujui}
-                      </text>
-                    )}
-
-                    {/* X-axis label */}
                     <text
                       x={centerX}
-                      y="204"
+                      y="212"
                       textAnchor="middle"
                       className={`text-[11px] font-semibold ${
-                        isHovered ? 'fill-slate-900' : 'fill-slate-500'
+                        isActive ? 'fill-slate-900 font-bold' : 'fill-slate-500'
                       }`}
                     >
                       {item.shortLabel}
@@ -513,115 +649,164 @@ export default function DashboardPage({
           </div>
         </div>
 
-        {/* Panel Personal: Agenda Dinas Saya */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
+        {/* Panel Personal: Agenda Dinas Saya — Adapted from Reference Image 2 */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-[#811317] text-white font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden">
-                  {currentUser?.avatarDocId ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/documents/${currentUser.avatarDocId}`}
-                      alt={currentUser.namaLengkap}
-                      decoding="sync"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    (currentUser?.namaLengkap || userName || 'U').charAt(0).toUpperCase()
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-[0.06em] text-slate-400">
-                    Agenda Dinas Saya
-                  </p>
-                  <p className="text-sm font-bold text-slate-900 truncate">
-                    {currentUser?.namaLengkap || userName}
-                  </p>
-                </div>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-[#811317]" />
+                <span>Agenda Dinas Saya</span>
+              </h3>
               <button
                 type="button"
-                onClick={() => onNavigate('profil')}
-                className="text-[11px] font-semibold text-slate-500 hover:text-[#811317] shrink-0"
+                onClick={() => onNavigate('pengajuan')}
+                className="text-xs font-semibold text-[#811317] hover:underline inline-flex items-center gap-1 shrink-0"
               >
-                Profil
+                <span>Lihat Semua</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* 3 Ringkasan Personal */}
+            {/* Upcoming Trip Highlight Card with Date Badge Box */}
+            {featuredAgenda && agendaBadge ? (
+              <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/70 flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-xl bg-rose-50 border border-rose-100 flex flex-col items-center justify-center shrink-0">
+                  <span className="text-lg font-extrabold text-[#811317] leading-none tabular-nums">
+                    {agendaBadge.day}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#811317]/80 mt-0.5 capitalize">
+                    {agendaBadge.month}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs sm:text-[13px] font-bold text-slate-900 line-clamp-1">
+                    {featuredAgenda.judul}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-slate-400" />
+                      {hitungLamaHari(featuredAgenda.tglBerangkat, featuredAgenda.tglKembali)} hari
+                    </span>
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <MapPin className="w-3 h-3 text-[#811317] shrink-0" />
+                      <span className="truncate">{featuredAgenda.tujuan}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-xl bg-rose-50 border border-rose-100 flex flex-col items-center justify-center shrink-0">
+                  <span className="text-lg font-extrabold text-[#811317] leading-none tabular-nums">
+                    {String(nowDate.getDate()).padStart(2, '0')}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#811317]/80 mt-0.5 capitalize">
+                    {nowDate.toLocaleDateString('id-ID', { month: 'short' })}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-[13px] font-bold text-slate-800">
+                    Belum ada agenda perjalanan aktif
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Jadwal tugas Anda berikutnya akan tampil di sini.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Personal Metrics */}
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => onNavigate('pengajuan')}
-                className="p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-left"
+                className="p-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/60 text-left transition-colors"
               >
-                <p className="text-xl font-bold text-slate-950 tabular-nums leading-none">
+                <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
                   {myUpcomingTrips.length}
                 </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-1.5 truncate">Jadwal Aktif</p>
+                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Jadwal Aktif</p>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('laporan')}
-                className="p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/70 text-left"
+                className="p-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/60 text-left transition-colors"
               >
                 <p
-                  className={`text-xl font-bold tabular-nums leading-none ${
-                    myPendingReports.length > 0 ? 'text-amber-600' : 'text-slate-950'
+                  className={`text-lg font-extrabold tabular-nums leading-none ${
+                    myPendingReports.length > 0 ? 'text-amber-600' : 'text-slate-900'
                   }`}
                 >
                   {myPendingReports.length}
                 </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-1.5 truncate">Perlu Laporan</p>
+                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Perlu Laporan</p>
               </button>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-left">
-                <p className="text-xl font-bold text-slate-950 tabular-nums leading-none">
+              <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 text-left">
+                <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
                   {myDaysThisMonth}
                 </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-1.5 truncate">Hari Bln Ini</p>
+                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Hari Bln Ini</p>
               </div>
             </div>
 
-            {/* Jadwal Terdekat */}
-            <div className="pt-3 border-t border-slate-100">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-2">
-                Penugasan Terdekat
+            {/* Pengajuan Terdekat / Perlu Laporan Box */}
+            <div>
+              <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5 mb-2">
+                <History className="w-3.5 h-3.5 text-slate-400" />
+                <span>Pengajuan Terdekat</span>
               </p>
-              {myUpcomingTrips.length > 0 ? (
-                <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-red-50 text-[#811317] border border-red-100">
-                      {formatTanggalSingkat(myUpcomingTrips[0].tglBerangkat)}
-                    </span>
-                    <span className="text-[10px] font-semibold text-slate-500">
-                      {myUpcomingTrips[0].status}
-                    </span>
+              {myPendingReports.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('laporan')}
+                  className="w-full p-3 rounded-xl bg-amber-50/80 hover:bg-amber-50 border border-amber-200/70 text-left flex items-center gap-3 transition-colors"
+                >
+                  <ClipboardList className="w-4 h-4 text-amber-600 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-amber-900 truncate">
+                      {myPendingReports[0].judul}
+                    </p>
+                    <p className="text-[11px] text-amber-700 truncate">
+                      Menunggu penyusunan laporan perjalanan dinas
+                    </p>
                   </div>
-                  <p className="text-xs font-bold text-slate-900 line-clamp-2 leading-snug">
-                    {myUpcomingTrips[0].judul}
-                  </p>
-                  <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
-                    <MapPin className="w-3 h-3 text-[#811317] shrink-0" />
-                    <span className="truncate">{myUpcomingTrips[0].tujuan}</span>
-                  </p>
-                </div>
+                </button>
+              ) : fallbackTrip ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('pengajuan')}
+                  className="w-full p-3 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/70 text-left flex items-center gap-3 transition-colors"
+                >
+                  <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-slate-800 truncate">
+                      {fallbackTrip.judul}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {fallbackTrip.tujuan} · {fallbackTrip.status}
+                    </p>
+                  </div>
+                </button>
               ) : (
-                <div className="p-3.5 rounded-xl bg-slate-50/60 border border-dashed border-slate-200 text-xs text-slate-400 flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 shrink-0 text-slate-300" />
-                  <span>Tidak ada agenda dinas aktif dalam waktu dekat.</span>
+                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/60 text-xs text-slate-400 flex items-center gap-3">
+                  <FileText className="w-4 h-4 shrink-0 text-slate-300" />
+                  <span>Tidak ada pengajuan dalam beberapa waktu terakhir</span>
                 </div>
               )}
             </div>
           </div>
 
+          {/* Primary Maroon CTA Button (Reference Image 2) */}
           <button
             type="button"
-            onClick={() => onNavigate('pengajuan')}
-            className="w-full py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-between"
+            onClick={onCreatePengajuan}
+            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#8C161B] to-[#6B0B0F] hover:brightness-110 text-white text-xs sm:text-[13px] font-semibold flex items-center justify-between shadow-[0_6px_18px_rgba(129,19,23,0.28)] transition-all"
           >
-            <span>Lihat Semua Jadwal Dinas</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-2">
+              <Send className="w-3.5 h-3.5" />
+              <span>Ajukan Perjalanan</span>
+            </span>
+            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </section>
@@ -632,7 +817,7 @@ export default function DashboardPage({
       {/* 3 Kartu Distribusi Analitik yang Rapi & Seimbang */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Kategori Penugasan (Donut SVG Minimalis) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <PieChart className="w-4 h-4 text-[#811317]" />
@@ -694,9 +879,13 @@ export default function DashboardPage({
                     <span className="w-2.5 h-2.5 rounded-sm bg-[#811317]" />
                     Sekretariat
                   </span>
-                  <span className="font-bold text-slate-900 tabular-nums">{kategoriSummary.sek}</span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {kategoriSummary.sek}
+                  </span>
                 </div>
-                <p className="text-[11px] text-slate-400 pl-4 tabular-nums">{kategoriSummary.sekPct}% dari total</p>
+                <p className="text-[11px] text-slate-400 pl-4 tabular-nums">
+                  {kategoriSummary.sekPct}% dari total
+                </p>
               </div>
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
@@ -704,16 +893,20 @@ export default function DashboardPage({
                     <span className="w-2.5 h-2.5 rounded-sm bg-slate-500" />
                     Komisioner
                   </span>
-                  <span className="font-bold text-slate-900 tabular-nums">{kategoriSummary.kom}</span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {kategoriSummary.kom}
+                  </span>
                 </div>
-                <p className="text-[11px] text-slate-400 pl-4 tabular-nums">{kategoriSummary.komPct}% dari total</p>
+                <p className="text-[11px] text-slate-400 pl-4 tabular-nums">
+                  {kategoriSummary.komPct}% dari total
+                </p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Moda Transportasi (Ranked Distribution Bars) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Car className="w-4 h-4 text-[#811317]" />
@@ -747,7 +940,7 @@ export default function DashboardPage({
         </div>
 
         {/* Sumber Pembiayaan (Segmented Bar + Itemized Rupiah) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#811317]" />
@@ -763,7 +956,6 @@ export default function DashboardPage({
           </div>
 
           <div className="space-y-4">
-            {/* Stacked proportional bar */}
             <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex gap-0.5">
               {sumberSummary.total > 0 ? (
                 sumberSummary.rows
@@ -804,7 +996,7 @@ export default function DashboardPage({
       </section>
 
       {/* Ringkasan Pengajuan Terbaru — Operasional Cepat */}
-      <section className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+      <section className="bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -849,7 +1041,7 @@ export default function DashboardPage({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate('pengajuan')}
-                  className="w-full px-5 sm:px-6 py-3.5 hover:bg-slate-50/80 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  className="w-full px-5 sm:px-6 py-3.5 hover:bg-slate-50/80 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">

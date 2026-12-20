@@ -7,8 +7,8 @@ import {
   BarChart3,
   Bell,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
-  DollarSign,
   FileText,
   Home,
   LogOut,
@@ -16,8 +16,10 @@ import {
   MessageSquare,
   Search,
   Settings,
+  TrendingUp,
   User,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { DEFAULT_ROLE_MAP, isBendaharaUser, isPpkUser } from '@/lib/perdana';
@@ -80,8 +82,8 @@ const NAV_ITEMS: { id: MenuId; label: string; icon: React.ComponentType<{ classN
   { id: 'dasbor', label: 'Dasbor', icon: Home },
   { id: 'pegawai', label: 'Data Pegawai', icon: Users },
   { id: 'pengajuan', label: 'Pengajuan', icon: FileText },
-  { id: 'pembayaran', label: 'Pembayaran', icon: DollarSign },
-  { id: 'laporan', label: 'Laporan Perjalanan', icon: ClipboardList },
+  { id: 'pembayaran', label: 'Pembayaran', icon: Wallet },
+  { id: 'laporan', label: 'Laporan Perjalanan', icon: TrendingUp },
   { id: 'analitik', label: 'Analitik', icon: BarChart3 },
   { id: 'lacak', label: 'Lacak Pengajuan', icon: Search },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
@@ -100,6 +102,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const [visitedPages, setVisitedPages] = useState<MenuId[]>(['dasbor']);
   const [pengajuanInitialMode, setPengajuanInitialMode] = useState<'list' | 'create'>('list');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [printRequest, setPrintRequest] = useState<PrintRequest | null>(null);
   const [notifItems, setNotifItems] = useState<NotifEventItem[]>([]);
@@ -468,44 +471,77 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   }
 
   const activeNavTitle = NAV_ITEMS.find((n) => n.id === activePage)?.label || 'Dasbor';
+  const isDasbor = activePage === 'dasbor';
 
   return (
-    <div className="app-shell-root h-screen w-full flex overflow-hidden bg-slate-50 text-slate-900">
+    <div className="app-shell-root h-screen w-full flex overflow-hidden bg-[#F4F6F9] text-slate-900">
       {toastContainer}
 
       {/* Mobile Sidebar Backdrop */}
       <div
         aria-hidden="true"
-        className={`no-print fixed inset-0 bg-slate-900/40 z-40 md:hidden transition-opacity duration-200 ${
+        className={`no-print fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] z-40 md:hidden transition-opacity duration-200 ${
           sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={() => setSidebarOpen(false)}
       />
 
-      {/* Sidebar */}
+      {/* Sidebar — Deep Maroon Institutional Theme (Adapted from Reference Image 2) */}
       <aside
-        className={`no-print fixed md:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200/80 flex flex-col h-full shrink-0 transition-transform duration-200 ease-out will-change-transform ${
+        className={`no-print fixed md:static inset-y-0 left-0 z-50 ${
+          sidebarCollapsed ? 'md:w-[80px]' : 'md:w-64'
+        } w-64 flex flex-col h-full shrink-0 text-white relative overflow-hidden transition-all duration-200 ease-out will-change-transform shadow-[4px_0_24px_rgba(69,5,8,0.18)] ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
+        style={{
+          background: 'linear-gradient(180deg, #7C1216 0%, #640C10 52%, #470508 100%)',
+        }}
       >
-        <div className="flex items-center justify-between px-5 py-5 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <PerdanaLogo size="sm" />
-            <div>
-              <h2 className="font-bold text-slate-900 text-base tracking-tight leading-tight">PERDANA</h2>
-              <p className="text-xs text-slate-500 leading-tight mt-0.5">KPU Kab. Sukabumi</p>
+        {/* Subtle decorative curve overlay at bottom-left of sidebar */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 260 220"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute bottom-0 left-0 w-full h-56 opacity-25"
+        >
+          <path
+            d="M0 130 C 70 70, 150 180, 260 95 L260 220 L0 220 Z"
+            fill="rgba(255,255,255,0.08)"
+          />
+          <path
+            d="M0 165 C 90 120, 170 210, 260 140 L260 220 L0 220 Z"
+            fill="rgba(0,0,0,0.18)"
+          />
+        </svg>
+
+        {/* Brand Header */}
+        <div
+          className={`relative z-10 flex items-center ${
+            sidebarCollapsed ? 'md:justify-center md:px-3' : 'justify-between px-5'
+          } py-5 border-b border-white/10`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <PerdanaLogo size="sm" variant="glass" />
+            <div className={sidebarCollapsed ? 'md:hidden' : ''}>
+              <h2 className="font-extrabold text-white text-base tracking-wide leading-tight">
+                PERDANA
+              </h2>
+              <p className="text-[11px] text-rose-100/75 leading-tight mt-0.5 truncate">
+                KPU Kab. Sukabumi
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden w-8 h-8 flex items-center justify-center text-slate-400 hover:bg-slate-100 rounded-lg"
+            className="md:hidden w-8 h-8 flex items-center justify-center text-white/75 hover:bg-white/10 rounded-lg"
+            aria-label="Tutup menu"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto flex flex-col">
+        <div className="relative z-10 flex-1 overflow-y-auto flex flex-col">
           <nav className="py-4 px-3 flex flex-col gap-1 flex-1">
             {NAV_ITEMS.filter((item) => session.role === 'Admin' || allowedMenus.includes(item.id)).map(
               (item) => {
@@ -515,81 +551,199 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   <button
                     key={item.id}
                     type="button"
+                    title={sidebarCollapsed ? item.label : undefined}
                     onClick={() => handleNavigate(item.id)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-left w-full ${
+                    className={`flex items-center ${
+                      sidebarCollapsed ? 'md:justify-center md:px-0' : 'gap-3 px-3.5'
+                    } py-2.5 rounded-xl text-[13.5px] text-left w-full transition-all ${
                       active
-                        ? 'bg-[#811317] text-white font-semibold shadow-sm'
-                        : 'text-slate-600 font-medium hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-gradient-to-r from-[#9F2429] to-[#87191E] text-white font-semibold shadow-[0_6px_16px_rgba(0,0,0,0.22)] ring-1 ring-white/15'
+                        : 'text-rose-100/85 font-medium hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <Icon className="w-[18px] h-[18px] shrink-0" />
-                    <span>{item.label}</span>
+                    {item.id === 'pembayaran' ? (
+                      <span className="w-[18px] text-center text-[12px] font-extrabold tracking-tighter shrink-0">
+                        Rp
+                      </span>
+                    ) : (
+                      <Icon className="w-[18px] h-[18px] shrink-0" />
+                    )}
+                    <span className={`truncate ${sidebarCollapsed ? 'md:hidden' : ''}`}>
+                      {item.label}
+                    </span>
                   </button>
                 );
               }
             )}
           </nav>
 
-          <div className="p-3.5 border-t border-slate-100 bg-white mt-auto space-y-2">
+          {/* Bottom User Profile Card & Keluar */}
+          <div className="p-3 border-t border-white/10 mt-auto space-y-2">
             <button
               type="button"
               onClick={() => handleNavigate('profil')}
-              className="w-full flex items-center gap-3 bg-slate-50 hover:bg-slate-100 p-2.5 rounded-xl border border-slate-200/70 text-left transition-colors"
+              title={sidebarCollapsed ? `${session.nama} (${session.role})` : undefined}
+              className={`w-full flex items-center ${
+                sidebarCollapsed ? 'md:justify-center md:p-2' : 'justify-between gap-2.5 p-2.5'
+              } bg-black/20 hover:bg-black/30 rounded-2xl border border-white/10 text-left transition-colors`}
             >
-              <div className="w-9 h-9 bg-[#811317] rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
-                {appData?.currentUser?.avatarDocId ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/documents/${appData.currentUser.avatarDocId}`}
-                    alt={session.nama}
-                    decoding="sync"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  (session.nama || 'U').charAt(0).toUpperCase()
-                )}
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 bg-white/15 border border-white/25 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                  {appData?.currentUser?.avatarDocId ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/api/documents/${appData.currentUser.avatarDocId}`}
+                      alt={session.nama}
+                      decoding="sync"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (session.nama || 'U').charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div className={`overflow-hidden ${sidebarCollapsed ? 'md:hidden' : ''}`}>
+                  <p className="text-xs sm:text-[13px] font-semibold text-white truncate leading-tight">
+                    {session.nama}
+                  </p>
+                  <p className="text-[11px] text-rose-200/75 truncate mt-0.5">{session.role}</p>
+                </div>
               </div>
-              <div className="overflow-hidden">
-                <p className="text-sm font-semibold text-slate-800 truncate leading-tight">{session.nama}</p>
-                <p className="text-xs text-slate-500 truncate mt-0.5">{session.role}</p>
-              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-white/60 shrink-0 ${sidebarCollapsed ? 'md:hidden' : ''}`}
+              />
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center justify-center gap-2 text-red-600 text-sm font-semibold px-4 py-2.5 hover:bg-red-50 w-full rounded-xl transition-colors"
+              title={sidebarCollapsed ? 'Keluar' : undefined}
+              className={`flex items-center justify-center gap-2 text-rose-100/90 hover:text-white text-xs sm:text-[13px] font-semibold ${
+                sidebarCollapsed ? 'md:px-0' : 'px-4'
+              } py-2.5 hover:bg-white/10 w-full rounded-xl transition-colors`}
             >
-              <LogOut className="w-4 h-4" /> Keluar
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : ''}>Keluar</span>
             </button>
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="no-print flex-1 flex flex-col h-full overflow-hidden min-w-0">
-        <header className="no-print relative z-40 h-14 md:h-16 bg-white border-b border-slate-200/80 flex items-center justify-between px-3.5 md:px-8 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+      <main className="no-print relative flex-1 flex flex-col h-full overflow-hidden min-w-0 bg-[#F4F6F9]">
+        {/* Atmospheric Hero Backdrop on Dashboard (extends behind top bar like Reference Image 2) */}
+        {isDasbor && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[320px] overflow-hidden select-none"
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(120deg, rgba(255,255,255,0.92) 0%, rgba(244,246,249,0.75) 55%, rgba(241,245,249,0.5) 100%)',
+              }}
+            />
+            {/* Soft institutional KPU building architectural silhouette + Merah-Putih ribbon */}
+            <svg
+              viewBox="0 0 1200 320"
+              preserveAspectRatio="xMaxYMid slice"
+              className="absolute right-0 top-0 h-full w-full max-w-[1100px] opacity-90"
+            >
+              <defs>
+                <linearGradient id="kpuBldgFade" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#94A3B8" stopOpacity="0" />
+                  <stop offset="35%" stopColor="#94A3B8" stopOpacity="0.12" />
+                  <stop offset="100%" stopColor="#64748B" stopOpacity="0.22" />
+                </linearGradient>
+                <linearGradient id="ribbonCrimson" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#B91C1C" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#7A0E12" stopOpacity="0.95" />
+                </linearGradient>
+              </defs>
+
+              {/* Soft diagonal wave */}
+              <path
+                d="M 280 320 C 520 220, 820 260, 1200 120 L 1200 320 Z"
+                fill="rgba(255,255,255,0.65)"
+              />
+
+              {/* Subtle architectural building watermark on upper right */}
+              <g transform="translate(650, 26)" fill="url(#kpuBldgFade)">
+                {/* Main wings */}
+                <rect x="40" y="96" width="380" height="164" rx="4" />
+                <rect x="140" y="54" width="180" height="206" rx="4" />
+                {/* Pediment / roof accent */}
+                <polygon points="128,56 230,18 332,56" />
+                {/* Emblem shield on facade */}
+                <circle cx="230" cy="86" r="16" fill="#811317" fillOpacity="0.22" />
+                {/* Vertical pillars / windows */}
+                {[64, 96, 128, 304, 336, 368].map((wx) => (
+                  <g key={wx}>
+                    <rect x={wx} y="118" width="16" height="30" rx="2" fill="#FFFFFF" fillOpacity="0.45" />
+                    <rect x={wx} y="162" width="16" height="34" rx="2" fill="#FFFFFF" fillOpacity="0.45" />
+                  </g>
+                ))}
+                {[162, 192, 222, 252, 282].map((wx) => (
+                  <g key={wx}>
+                    <rect x={wx} y="114" width="16" height="34" rx="2" fill="#FFFFFF" fillOpacity="0.5" />
+                    <rect x={wx} y="162" width="16" height="38" rx="2" fill="#FFFFFF" fillOpacity="0.5" />
+                  </g>
+                ))}
+                {/* Entrance portico */}
+                <rect x="195" y="210" width="70" height="50" rx="3" fill="#475569" fillOpacity="0.16" />
+              </g>
+
+              {/* Flowing Merah-Putih Ribbon */}
+              <path
+                d="M 860 300 C 970 235, 1075 185, 1210 155 L 1210 218 C 1095 232, 990 272, 900 320 Z"
+                fill="url(#ribbonCrimson)"
+              />
+              <path
+                d="M 910 320 C 1005 268, 1105 230, 1210 216 L 1210 256 C 1118 264, 1028 292, 958 320 Z"
+                fill="#FFFFFF"
+                fillOpacity="0.92"
+              />
+            </svg>
+          </div>
+        )}
+
+        <header
+          className={`no-print relative z-40 h-16 flex items-center justify-between px-4 md:px-8 shrink-0 ${
+            isDasbor
+              ? 'bg-transparent'
+              : 'bg-white/90 backdrop-blur-md border-b border-slate-200/80'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Hamburger / Sidebar Collapse Toggle (matches Reference Image 2) */}
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="md:hidden w-9 h-9 flex items-center justify-center rounded-xl hover:bg-slate-100 text-slate-700 shrink-0"
-              aria-label="Buka menu"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  setSidebarOpen(true);
+                } else {
+                  setSidebarCollapsed((v) => !v);
+                }
+              }}
+              className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/95 hover:bg-white border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.05)] text-slate-700 shrink-0 transition-colors"
+              aria-label="Toggle menu navigasi"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
-            <span className="text-[15px] font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-500 truncate">
-              {activeNavTitle}
-            </span>
+            {!isDasbor && (
+              <span className="text-[15px] font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-600 truncate">
+                {activeNavTitle}
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0 relative">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 relative">
             {/* Quick Chat Button */}
             <button
               type="button"
               onClick={() => handleNavigate('chat')}
-              className={`w-9 h-9 border rounded-full flex items-center justify-center ${
+              className={`w-9 h-9 border rounded-full flex items-center justify-center shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors ${
                 activePage === 'chat'
                   ? 'bg-[#811317] text-white border-[#811317]'
-                  : 'bg-slate-100 hover:bg-red-50 hover:text-[#811317] border-slate-200 text-slate-600'
+                  : 'bg-white/95 hover:bg-rose-50 hover:text-[#811317] border-slate-200/80 text-slate-600'
               }`}
               aria-label="Chat Internal"
               title="Chat Grup & Pribadi"
@@ -613,12 +767,12 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     Notification.requestPermission().catch(() => {});
                   }
                 }}
-                className="relative w-9 h-9 bg-slate-100 hover:bg-red-50 hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors"
+                className="relative w-9 h-9 bg-white/95 hover:bg-rose-50 hover:text-[#811317] border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.05)] rounded-full flex items-center justify-center text-slate-600 transition-colors"
                 aria-label="Notifikasi"
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#811317] text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#B91C1C] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -681,16 +835,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             <button
               type="button"
               onClick={() => handleNavigate('profil')}
-              className="flex items-center gap-3 text-right group shrink-0"
+              className="flex items-center gap-2.5 bg-white/95 hover:bg-white border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.05)] rounded-full py-1 pl-1.5 pr-2.5 sm:pr-3 text-left group shrink-0 transition-colors"
               title="Buka Profil"
             >
-              <div className="hidden sm:block">
-                <p className="text-sm font-semibold text-slate-800 leading-tight group-hover:text-[#811317] transition-colors">
-                  {session.nama}
-                </p>
-                <p className="text-xs text-slate-500 leading-tight mt-0.5">{session.role}</p>
-              </div>
-              <div className="w-9 h-9 bg-slate-100 group-hover:bg-red-50 group-hover:text-[#811317] border border-slate-200 rounded-full flex items-center justify-center text-slate-600 transition-colors overflow-hidden">
+              <div className="w-7 h-7 bg-[#811317]/10 group-hover:bg-[#811317]/15 border border-[#811317]/15 rounded-full flex items-center justify-center text-[#811317] transition-colors overflow-hidden shrink-0">
                 {appData?.currentUser?.avatarDocId ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -700,16 +848,25 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <User className="w-4 h-4" />
+                  <User className="w-3.5 h-3.5" />
                 )}
               </div>
+              <div className="hidden sm:block leading-none">
+                <p className="text-xs font-bold text-slate-800 group-hover:text-[#811317] transition-colors">
+                  {session.nama}
+                </p>
+                <p className="text-[10px] text-slate-500 mt-0.5">{session.role}</p>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
             </button>
           </div>
         </header>
 
         <div
           ref={mainScrollRef}
-          className="no-print app-main-scroll flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 md:p-8 pb-24 md:pb-8 relative"
+          className={`no-print app-main-scroll relative z-10 flex-1 overflow-y-auto overflow-x-hidden ${
+            isDasbor ? 'px-4 sm:px-6 md:px-8 pt-1 sm:pt-2' : 'p-3.5 sm:p-5 md:p-8'
+          } pb-24 md:pb-8`}
         >
           {loadingData && !appData ? (
             <div className="w-full max-w-6xl mx-auto space-y-4">
@@ -868,8 +1025,8 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               [
                 { id: 'dasbor', label: 'Dasbor', icon: Home },
                 { id: 'pengajuan', label: 'Pengajuan', icon: FileText },
-                { id: 'laporan', label: 'Laporan', icon: ClipboardList },
-                { id: 'pembayaran', label: 'Bayar', icon: DollarSign },
+                { id: 'laporan', label: 'Laporan', icon: TrendingUp },
+                { id: 'pembayaran', label: 'Bayar', icon: Wallet },
               ] as { id: MenuId; label: string; icon: React.ComponentType<{ className?: string }> }[]
             ).map((item) => {
               const Icon = item.icon;

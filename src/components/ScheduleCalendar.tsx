@@ -93,7 +93,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
   }
 
   return (
-    <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] border border-slate-200/90 space-y-4">
+    <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-[0_8px_28px_rgba(15,23,42,0.04)] border border-slate-200/75 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">

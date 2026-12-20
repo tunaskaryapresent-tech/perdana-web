@@ -1,18 +1,26 @@
 'use client';
 
-export function PerdanaLogo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+export function PerdanaLogo({
+  size = 'md',
+  variant = 'maroon',
+}: {
+  size?: 'sm' | 'md' | 'lg';
+  variant?: 'maroon' | 'glass';
+}) {
   const box =
     size === 'sm'
-      ? 'w-10 h-10 rounded-xl shadow-[0_2px_10px_rgba(129,19,23,0.3)]'
+      ? 'w-10 h-10 rounded-xl'
       : size === 'lg'
-        ? 'w-12 h-12 rounded-xl shadow-md'
-        : 'w-10 h-10 rounded-xl shadow-md';
+        ? 'w-12 h-12 rounded-xl'
+        : 'w-10 h-10 rounded-xl';
   const icon = size === 'lg' ? 'w-6 h-6' : 'w-5 h-5';
+  const surface =
+    variant === 'glass'
+      ? 'bg-white/15 border border-white/25 shadow-[0_4px_14px_rgba(0,0,0,0.2)] backdrop-blur-sm'
+      : 'bg-gradient-to-br from-[#C81E24] via-[#9C1A1F] to-[#690D11] shadow-[0_4px_14px_rgba(129,19,23,0.3)]';
 
   return (
-    <div
-      className={`${box} bg-gradient-to-br from-[#9C2226] to-[#4a0407] flex items-center justify-center shrink-0`}
-    >
+    <div className={`${box} ${surface} flex items-center justify-center shrink-0`}>
       <svg
         viewBox="0 0 256 256"
         className={`${icon} text-white drop-shadow-sm`}
