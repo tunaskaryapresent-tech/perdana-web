@@ -163,6 +163,42 @@ h4 {
   }
 }
 
+@keyframes perdanaOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes perdanaOrbitReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes perdanaPlaneBob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes perdanaProgress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
 .animate-login-float {
   animation: loginFloat 12s ease-in-out infinite;
 }
@@ -193,6 +229,22 @@ h4 {
 
 .animate-perdana-pulse-ring {
   animation: perdanaPulseRing 4s ease-in-out infinite;
+}
+
+.animate-perdana-orbit {
+  animation: perdanaOrbit 2.6s linear infinite;
+}
+
+.animate-perdana-orbit-reverse {
+  animation: perdanaOrbitReverse 8s linear infinite;
+}
+
+.animate-perdana-plane-bob {
+  animation: perdanaPlaneBob 2.8s ease-in-out infinite;
+}
+
+.animate-perdana-progress {
+  animation: perdanaProgress 1.5s ease-in-out infinite;
 }
 
 @page {

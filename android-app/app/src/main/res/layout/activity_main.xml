@@ -71,7 +71,7 @@
         android:id="@+id/splashOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#6E0E12"
+        android:background="#640C10"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="32dp">

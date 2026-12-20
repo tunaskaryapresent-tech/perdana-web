@@ -256,26 +256,26 @@ export default function DashboardPage({
   return (
     <div className="w-full max-w-6xl mx-auto pb-10 space-y-6">
       {/* Hero Greeting — Adapted from Reference Image 2 */}
-      <header className="pt-2 sm:pt-3 pb-2 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <header className="pt-1 sm:pt-3 pb-1 sm:pb-2 flex flex-col md:flex-row md:items-end justify-between gap-3.5 sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-[32px] font-medium tracking-tight text-slate-900 leading-tight">
+          <h1 className="text-xl sm:text-[32px] font-medium tracking-tight text-slate-900 leading-tight">
             Selamat Datang,
           </h1>
-          <p className="text-3xl sm:text-[42px] font-extrabold tracking-tight text-[#7F1115] leading-[1.08] mt-0.5 truncate">
+          <p className="text-[28px] sm:text-[42px] font-extrabold tracking-tight text-[#7F1115] leading-[1.08] mt-0.5 break-words">
             {userName}
           </p>
-          <p className="text-xs sm:text-sm text-slate-500 mt-2">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1.5 sm:mt-2">
             Sistem Pengelolaan Perjalanan Dinas KPU
             {currentUser?.jabatan ? ` · ${currentUser.jabatan}` : ''}
           </p>
-          <div className="w-14 h-1 rounded-full bg-[#811317] mt-3" />
+          <div className="w-14 h-1 rounded-full bg-[#811317] mt-2.5 sm:mt-3" />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onNavigate('analitik')}
-            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
+            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
           >
             <BarChart3 className="w-3.5 h-3.5 text-[#811317]" />
             <span>Rekap BPK</span>
@@ -283,7 +283,7 @@ export default function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('pengajuan')}
-            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
+            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
           >
             <FileText className="w-3.5 h-3.5 text-[#811317]" />
             <span>Daftar Usulan</span>
@@ -291,29 +291,29 @@ export default function DashboardPage({
         </div>
       </header>
 
-      {/* Floating KPI Cards with Soft Sparklines — Adapted from Reference Image 2 */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* Floating KPI Cards with Soft Sparklines — 2x2 Grid on Mobile, 4-Col on Desktop */}
+      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Total Usulan */}
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
-          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
-            <Send className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <Send className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="min-w-0 relative z-10">
-            <p className="text-xs font-medium text-slate-500">Total Usulan</p>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
+          <div className="min-w-0 relative z-10 w-full">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Total Usulan</p>
+            <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mt-1">
+              <span className="text-xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
                 {stats.total}
               </span>
               {pendingCount > 0 ? (
-                <span className="text-[11px] font-semibold text-amber-600 tabular-nums">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-amber-600 tabular-nums">
                   {pendingCount} proses
                 </span>
               ) : (
-                <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-600 tabular-nums">
                   ↑ {pctBulanIni}%
                 </span>
               )}
@@ -326,20 +326,20 @@ export default function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
-          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
-            <CalendarCheck className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="min-w-0 relative z-10">
-            <p className="text-xs font-medium text-slate-500 truncate capitalize">
+          <div className="min-w-0 relative z-10 w-full">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate capitalize">
               {bulanTahunLabel}
             </p>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
+            <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mt-1">
+              <span className="text-xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
                 {stats.bulanIni}
               </span>
-              <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 tabular-nums">
                 {pctBulanIni}% porsi
               </span>
             </div>
@@ -351,18 +351,18 @@ export default function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
-          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
-            <CheckCircle2 className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="min-w-0 relative z-10">
-            <p className="text-xs font-medium text-slate-500">Disetujui</p>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
+          <div className="min-w-0 relative z-10 w-full">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Disetujui</p>
+            <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mt-1">
+              <span className="text-xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
                 {stats.disetujui}
               </span>
-              <span className="text-[11px] font-semibold text-emerald-600 tabular-nums">
+              <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-600 tabular-nums">
                 ↑ {approvalRate}%
               </span>
             </div>
@@ -379,20 +379,20 @@ export default function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('pembayaran')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-5 flex items-center gap-4 text-left"
+          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
-          <div className="w-12 h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
-            <Wallet className="w-5 h-5" />
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
+            <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="min-w-0 relative z-10 flex-1">
-            <p className="text-xs font-medium text-slate-500">Total Realisasi</p>
+          <div className="min-w-0 relative z-10 w-full flex-1">
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Total Realisasi</p>
             <p
-              className="text-lg sm:text-[20px] font-extrabold text-slate-900 truncate tabular-nums leading-tight mt-1"
+              className="text-[15px] sm:text-[20px] font-extrabold text-slate-900 truncate tabular-nums leading-tight mt-1"
               title={formatRupiah(stats.pengeluaran)}
             >
               {formatRupiah(stats.pengeluaran)}
             </p>
-            <p className="text-[11px] text-slate-400 truncate tabular-nums mt-0.5">
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate tabular-nums mt-0.5">
               {stats.disetujui > 0
                 ? `Rata-rata ${formatRupiah(avgRealisasi)}/ST`
                 : 'Belum ada realisasi SPJ'}
@@ -410,8 +410,8 @@ export default function DashboardPage({
       {/* Main Workspace Row: Tren Perjalanan Dinas (7 col) + Agenda Dinas Saya (5 col) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Grafik Tren Perjalanan Dinas — Blush-Rose + Deep Maroon Active Bar + Floating Pill Tooltip */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-5 sm:p-6 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.04)] p-4 sm:p-6 flex flex-col justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-4 sm:mb-5">
             <div>
               <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#811317]" />
@@ -424,7 +424,7 @@ export default function DashboardPage({
               </p>
             </div>
 
-            <div className="inline-flex items-center bg-slate-100/90 border border-slate-200/70 rounded-full p-0.5 text-[11px] font-semibold">
+            <div className="grid grid-cols-3 sm:inline-flex items-center bg-slate-100/90 border border-slate-200/70 rounded-full p-0.5 text-[11px] font-semibold">
               {(
                 [
                   { id: 'usulan', label: 'Usulan' },
@@ -436,7 +436,7 @@ export default function DashboardPage({
                   key={tab.id}
                   type="button"
                   onClick={() => setChartMode(tab.id)}
-                  className={`px-3 py-1 rounded-full transition-all ${
+                  className={`px-3 py-1 rounded-full text-center transition-all ${
                     chartMode === tab.id
                       ? 'bg-white text-[#811317] shadow-sm'
                       : 'text-slate-500 hover:text-slate-800'
@@ -451,7 +451,7 @@ export default function DashboardPage({
           <div className="w-full pt-2">
             <svg
               viewBox="0 0 600 226"
-              className="w-full h-56 sm:h-60 select-none overflow-visible"
+              className="w-full h-48 sm:h-60 select-none overflow-visible"
               role="img"
               aria-label="Grafik tren perjalanan dinas 6 bulan terakhir"
             >

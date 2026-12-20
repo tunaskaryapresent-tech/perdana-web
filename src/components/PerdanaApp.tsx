@@ -474,7 +474,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const isDasbor = activePage === 'dasbor';
 
   return (
-    <div className="app-shell-root h-screen w-full flex overflow-hidden bg-[#F4F6F9] text-slate-900">
+    <div className="app-shell-root h-[100dvh] w-full flex overflow-hidden bg-[#F4F6F9] text-slate-900">
       {toastContainer}
 
       {/* Mobile Sidebar Backdrop */}
@@ -633,20 +633,63 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         {isDasbor && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 inset-x-0 h-[320px] overflow-hidden select-none"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[280px] md:h-[320px] overflow-hidden select-none"
           >
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(120deg, rgba(255,255,255,0.92) 0%, rgba(244,246,249,0.75) 55%, rgba(241,245,249,0.5) 100%)',
+                  'linear-gradient(120deg, rgba(255,255,255,0.94) 0%, rgba(244,246,249,0.78) 55%, rgba(241,245,249,0.52) 100%)',
               }}
             />
-            {/* Soft institutional KPU building architectural silhouette + Merah-Putih ribbon */}
+            {/* Mobile-tailored architectural watermark + Merah-Putih ribbon */}
+            <svg
+              viewBox="0 0 430 280"
+              preserveAspectRatio="xMaxYMid slice"
+              className="md:hidden absolute right-0 top-0 h-full w-full opacity-90"
+            >
+              <defs>
+                <linearGradient id="kpuBldgFadeMob" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#94A3B8" stopOpacity="0" />
+                  <stop offset="40%" stopColor="#94A3B8" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#64748B" stopOpacity="0.24" />
+                </linearGradient>
+                <linearGradient id="ribbonCrimsonMob" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#B91C1C" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#7A0E12" stopOpacity="0.95" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 80 280 C 190 210, 300 235, 430 135 L 430 280 Z"
+                fill="rgba(255,255,255,0.68)"
+              />
+              <g transform="translate(190, 48)" fill="url(#kpuBldgFadeMob)">
+                <rect x="20" y="66" width="200" height="114" rx="4" />
+                <rect x="70" y="38" width="100" height="142" rx="4" />
+                <polygon points="62,40 120,12 178,40" />
+                <circle cx="120" cy="60" r="10" fill="#811317" fillOpacity="0.22" />
+                {[82, 102, 122, 142].map((wx) => (
+                  <g key={wx}>
+                    <rect x={wx} y="78" width="10" height="22" rx="1.5" fill="#FFFFFF" fillOpacity="0.5" />
+                    <rect x={wx} y="110" width="10" height="26" rx="1.5" fill="#FFFFFF" fillOpacity="0.5" />
+                  </g>
+                ))}
+              </g>
+              <path
+                d="M 245 250 C 305 205, 365 170, 435 152 L 435 194 C 372 206, 315 232, 268 266 Z"
+                fill="url(#ribbonCrimsonMob)"
+              />
+              <path
+                d="M 272 268 C 325 232, 380 202, 435 192 L 435 222 C 384 228, 336 250, 298 274 Z"
+                fill="#FFFFFF"
+                fillOpacity="0.92"
+              />
+            </svg>
+            {/* Desktop architectural silhouette + Merah-Putih ribbon */}
             <svg
               viewBox="0 0 1200 320"
               preserveAspectRatio="xMaxYMid slice"
-              className="absolute right-0 top-0 h-full w-full max-w-[1100px] opacity-90"
+              className="hidden md:block absolute right-0 top-0 h-full w-full max-w-[1100px] opacity-90"
             >
               <defs>
                 <linearGradient id="kpuBldgFade" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -713,7 +756,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               : 'bg-white/90 backdrop-blur-md border-b border-slate-200/80'
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {/* Hamburger / Sidebar Collapse Toggle (matches Reference Image 2) */}
             <button
               type="button"
@@ -729,7 +772,14 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             >
               <Menu className="w-4 h-4" />
             </button>
-            {!isDasbor && (
+            {isDasbor ? (
+              <div className="md:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/90 border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.04)] min-w-0">
+                <span className="w-2 h-2 rounded-full bg-[#811317] shrink-0" />
+                <span className="text-xs font-extrabold tracking-wide text-[#811317] truncate">
+                  PERDANA
+                </span>
+              </div>
+            ) : (
               <span className="text-[15px] font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-600 truncate">
                 {activeNavTitle}
               </span>
@@ -1015,10 +1065,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
           ) : null}
         </div>
 
-        {/* Mobile Bottom Navigation Bar — navigasi 1 jempol yang nyaman di HP */}
+        {/* Mobile Bottom Navigation Bar — navigasi 1 jempol selaras tema marun PERDANA */}
         <nav
           aria-label="Navigasi cepat mobile"
-          className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_24px_rgba(15,23,42,0.08)] rounded-t-2xl px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
           <div className="grid grid-cols-5 gap-1">
             {(
@@ -1038,15 +1088,21 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   type="button"
                   disabled={!allowed}
                   onClick={() => handleNavigate(item.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl ${
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all ${
                     active
-                      ? 'text-[#811317] bg-red-50/80 font-bold'
+                      ? 'bg-[#811317] text-white font-bold shadow-[0_4px_12px_rgba(129,19,23,0.28)]'
                       : allowed
                         ? 'text-slate-500 hover:text-slate-800 font-medium'
                         : 'text-slate-300 opacity-50'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
+                  {item.id === 'pembayaran' ? (
+                    <span className="h-5 flex items-center justify-center text-[13px] font-extrabold tracking-tighter">
+                      Rp
+                    </span>
+                  ) : (
+                    <Icon className="w-[18px] h-[18px]" />
+                  )}
                   <span className="text-[10px] leading-tight truncate max-w-full">{item.label}</span>
                 </button>
               );
@@ -1054,13 +1110,13 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl ${
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all ${
                 !['dasbor', 'pengajuan', 'laporan', 'pembayaran'].includes(activePage)
-                  ? 'text-[#811317] bg-red-50/80 font-bold'
+                  ? 'bg-[#811317] text-white font-bold shadow-[0_4px_12px_rgba(129,19,23,0.28)]'
                   : 'text-slate-500 hover:text-slate-800 font-medium'
               }`}
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-[18px] h-[18px]" />
               <span className="text-[10px] leading-tight">Menu</span>
             </button>
           </div>

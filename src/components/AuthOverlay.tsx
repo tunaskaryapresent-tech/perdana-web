@@ -237,14 +237,79 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
         }}
       />
 
-      {/* Main Split Card (Adapted from Reference Image 1) */}
+      {/* Main Split Card (Adapted from Reference Image 1 — Desktop & Mobile) */}
       <div className="relative z-10 w-full max-w-[460px] lg:max-w-[940px] animate-login-card">
         <div className="rounded-[26px] overflow-hidden bg-white shadow-[0_24px_70px_-14px_rgba(15,23,42,0.14)] border border-slate-200/75 grid grid-cols-1 lg:grid-cols-12">
+          {/* MOBILE CRIMSON SHOWCASE HEADER (Visible < lg so mobile & app match Image 1) */}
+          <div
+            className="lg:hidden relative px-6 pt-6 pb-7 text-white overflow-hidden select-none"
+            style={{
+              background:
+                'radial-gradient(circle at 80% 25%, #EE353B 0%, #D92329 40%, #9E1419 82%, #7A0C10 100%)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-10 -top-10 w-44 h-44 rounded-full border border-white/15"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-4 -top-4 w-28 h-28 rounded-full border border-white/15"
+            />
+
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <PerdanaLogo size="sm" variant="glass" />
+                <div className="min-w-0">
+                  <span className="block text-base font-extrabold tracking-tight text-white leading-none">
+                    PERDANA
+                  </span>
+                  <span className="block text-[11px] font-medium text-rose-100/85 mt-0.5 truncate">
+                    KPU Kabupaten Sukabumi
+                  </span>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-semibold text-white shrink-0 backdrop-blur-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+                Portal Resmi
+              </span>
+            </div>
+
+            <div className="relative z-10 mt-5 flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center shrink-0 shadow-lg">
+                <SlideIcon className="w-7 h-7 text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-bold text-white leading-snug">{slide.title}</h2>
+                <p className="text-[11px] text-rose-100/90 leading-relaxed mt-0.5 line-clamp-2">
+                  {slide.description}
+                </p>
+              </div>
+            </div>
+
+            <div className="relative z-10 flex items-center gap-1.5 mt-4">
+              {SHOWCASE_SLIDES.map((s, idx) => {
+                const active = idx === activeSlide;
+                return (
+                  <button
+                    key={s.title}
+                    type="button"
+                    onClick={() => setActiveSlide(idx)}
+                    aria-label={`Slide ${idx + 1}: ${s.title}`}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      active ? 'w-6 bg-white' : 'w-1.5 bg-white/40'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
           {/* LEFT PANEL: Clean White Form */}
-          <div className="lg:col-span-6 bg-white px-6 py-8 sm:px-10 sm:py-10 lg:px-12 lg:py-11 flex flex-col justify-between">
+          <div className="lg:col-span-6 bg-white px-5 py-6 sm:px-10 sm:py-10 lg:px-12 lg:py-11 flex flex-col justify-between">
             <div>
-              {/* Top Brand Row */}
-              <div className="flex items-center justify-between gap-3 mb-7">
+              {/* Top Brand Row (Desktop — mobile uses crimson banner above) */}
+              <div className="hidden lg:flex items-center justify-between gap-3 mb-7">
                 <div className="flex items-center gap-2.5">
                   <PerdanaLogo size="sm" />
                   <div>

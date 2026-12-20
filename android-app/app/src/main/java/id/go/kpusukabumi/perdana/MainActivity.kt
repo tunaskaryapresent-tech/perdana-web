@@ -122,9 +122,10 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             builtInZoomControls = false
             displayZoomControls = false
-            cacheMode = WebSettings.LOAD_DEFAULT
+            textZoom = 100
+            cacheMode = WebSettings.LOAD_NO_CACHE
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            userAgentString = "$userAgentString PERDANA-Android/2.2"
+            userAgentString = "$userAgentString PERDANA-Android/2.3"
         }
 
         webView.addJavascriptInterface(PerdanaJsBridge(), "PerdanaAndroid")
@@ -247,6 +248,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
+            webView.clearCache(true)
             webView.loadUrl(PERDANA_URL)
         }
     }
