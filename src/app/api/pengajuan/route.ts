@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
+import { terbitkanNomorSt } from '@/lib/nomor-st';
 import { getVerificationUrl } from '@/lib/notifications';
 import {
   cariUserDiList,
@@ -15,23 +16,6 @@ import {
   sortPesertaByHierarki,
 } from '@/lib/perdana';
 import type { PengajuanItem } from '@/lib/types';
-
-/**
- * Nomor urut ST berikutnya untuk satu kategori. Penghitung disimpan terpisah dan dinaikkan secara
- * atomik, sehingga nomor tidak terpakai dua kali saat pengajuan dihapus atau disetujui bersamaan.
- */
-async function nextNomorUrutSt(kategori: string): Promise<number> {
-  const issued = await prisma.pengajuan.findMany({
-    where: { kategori, nomorSt: { not: '' } },
-    select: { nomorSt: true },
-  });
-  const highest = issued.reduce((max, p) => Math.max(max, parseInt(p.nomorSt, 10) || 0), 0);
-  const rows = await prisma.$queryRaw<{ last: number }[]>`
-    INSERT INTO "NomorCounter" ("key", "last") VALUES (${`ST:${kategori}`}, ${highest + 1})
-    ON CONFLICT ("key") DO UPDATE SET "last" = GREATEST("NomorCounter"."last", ${highest}) + 1
-    RETURNING "last"`;
-  return Number(rows[0].last);
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -387,11 +371,7 @@ export async function POST(req: NextRequest) {
 
       if (statusBaru === 'Disetujui' && !nomorSt) {
         // Nomor ST & SPD dipisahkan tersendiri untuk kategori Komisioner vs Sekretariat
-        const noUrut = await nextNomorUrutSt(existing.kategori);
-        const now = new Date();
-        const tahun = now.getFullYear();
-        nomorSt = `${noUrut}/RT.02.1-ST/3202/${tahun}`;
-        nomorSppd = `${noUrut}/RT.02.1-SPD/3202/${tahun}`;
+        ({ nomorSt, nomorSppd } = await terbitkanNomorSt(existing.kategori));
       }
 
       await prisma.pengajuan.update({

@@ -11,8 +11,8 @@ android {
         applicationId = "id.go.kpusukabumi.perdana"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.2.0"
+        versionCode = 4
+        versionName = "2.3.0"
     }
 
     signingConfigs {
@@ -20,9 +20,9 @@ android {
             val ksPath = System.getenv("PERDANA_KEYSTORE_PATH")
             if (!ksPath.isNullOrBlank()) {
                 storeFile = file(ksPath)
-                storePassword = System.getenv("PERDANA_KEYSTORE_PASS") ?: "perdana2026"
-                keyAlias = System.getenv("PERDANA_KEY_ALIAS") ?: "perdana"
-                keyPassword = System.getenv("PERDANA_KEY_PASS") ?: "perdana2026"
+                storePassword = System.getenv("PERDANA_KEYSTORE_PASS")
+                keyAlias = "perdana"
+                keyPassword = System.getenv("PERDANA_KEYSTORE_PASS")
             }
         }
     }
