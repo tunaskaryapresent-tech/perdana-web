@@ -43,13 +43,8 @@ namespace Perdana
                 Links.OpenExternally(e.Uri);
             };
             core.NewWindowRequested += OnNewWindowRequested;
-            core.PermissionRequested += (_, e) =>
-            {
-                if (e.PermissionKind == CoreWebView2PermissionKind.Notifications)
-                {
-                    e.State = Links.IsPerdana(e.Uri) ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
-                }
-            };
+            await core.Profile.SetPermissionStateAsync(
+                CoreWebView2PermissionKind.Notifications, Links.HomeUrl, CoreWebView2PermissionState.Allow);
         }
 
         private async void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
