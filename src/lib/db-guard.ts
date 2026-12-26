@@ -13,6 +13,11 @@ export async function withLock<T>(key: string, fn: (tx: Prisma.TransactionClient
   );
 }
 
+/** Kunci bersama untuk pembayaran dan pembatalan ST atas perjalanan yang sama. */
+export function pembayaranLockKey(kodePengajuan: string): string {
+  return `pembayaran:${kodePengajuan}`;
+}
+
 /** Mengulang dengan kode berikutnya bila kode yang sama keburu dipakai pengguna lain. */
 export async function createWithNextCode<T>(
   table: Parameters<typeof generateNextCode>[0],

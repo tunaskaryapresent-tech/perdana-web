@@ -136,6 +136,84 @@ describe('pengajuan', () => {
   });
 });
 
+describe('pembatalan ST', () => {
+  const batalkan = (client: Client, id: number, alasan = 'Kegiatan ditunda') =>
+    client('/api/pengajuan', { action: 'batalkanSt', id, alasan });
+
+  test('nomor dan riwayat tetap ada, jadwal peserta kosong lagi, dan peserta diberi tahu', async () => {
+    // Alamat bawaan @kpu.go.id tidak pernah dikirimi email.
+    await app.db.user.updateMany({ where: { namaBelakang: 'Susanti' }, data: { email: 'susanti@example.com' } });
+    const trip = await buatPengajuan(pegawai, 'Batal', '2027-06-03');
+    assert.equal((await batalkan(admin, trip.id)).status, 409, 'belum disetujui');
+    const { nomorSt } = (await putuskan(sekretaris, trip.id)).body;
+
+    assert.equal((await batalkan(pegawai, trip.id)).status, 403);
+    assert.equal((await batalkan(sekretaris, trip.id, '  ')).status, 400);
+    const res = await batalkan(sekretaris, trip.id);
+    assert.equal(res.status, 200, res.text);
+    // Email pengajuan baru dikirim setelah respons, jadi urutannya tidak pasti.
+    const mail = app.mails.find((m) => m.subject.includes('Surat Tugas Dibatalkan'));
+    assert.deepEqual(mail?.to, ['susanti@example.com']);
+
+    const batal = await app.db.pengajuan.findUniqueOrThrow({ where: { id: trip.id } });
+    assert.deepEqual([batal.status, batal.nomorSt, batal.alasanPembatalan], ['Dibatalkan', nomorSt, 'Kegiatan ditunda']);
+    assert.ok(batal.approvedBy && batal.dibatalkanOleh && batal.dibatalkanAt);
+    assert.equal((await batalkan(admin, trip.id)).status, 409, 'sudah dibatalkan');
+    assert.equal((await putuskan(admin, trip.id)).status, 409, 'tidak bisa diaktifkan lagi');
+    const notif = (await pegawai('/api/notifications')).body.items;
+    assert.ok(notif.some((n: { title: string }) => n.title === `Surat Tugas Dibatalkan (${trip.kodePengajuan})`));
+
+    const publik = (await app.client()(`/verifikasi/${trip.kodePengajuan}`)).text;
+    assert.match(publik, /SURAT TUGAS DIBATALKAN/);
+    assert.doesNotMatch(publik, /TERVERIFIKASI|Kegiatan ditunda/);
+
+    const ganti = await buatPengajuan(pegawai, 'Pengganti batal', '2027-06-03');
+    assert.notEqual((await putuskan(sekretaris, ganti.id)).body.nomorSt, nomorSt);
+  });
+
+  test('Ketua membatalkan ST Komisioner, Sekretaris tidak', async () => {
+    const trip = await buatPengajuan(pegawai, 'Komisioner', '2027-06-04');
+    await putuskan(admin, trip.id);
+    await app.db.pengajuan.update({ where: { id: trip.id }, data: { kategori: 'Komisioner' } });
+    assert.equal((await batalkan(sekretaris, trip.id)).status, 403);
+    await app.db.user.updateMany({ where: { namaBelakang: 'Kelvin' }, data: { peranSistem: 'Ketua' } });
+    const res = await batalkan(pegawaiLain, trip.id);
+    await app.db.user.updateMany({ where: { namaBelakang: 'Kelvin' }, data: { peranSistem: 'Pegawai' } });
+    assert.equal(res.status, 200, res.text);
+  });
+
+  test('pembayaran berjalan menahan pembatalan, dan ST batal tidak bisa dibayar', async () => {
+    const trip = await buatPengajuan(pegawai, 'Batal bayar', '2027-06-05');
+    await putuskan(sekretaris, trip.id);
+    await selesaikanLaporan(pegawai, trip.kodePengajuan);
+    const { bayar } = await ajukanBayar(bendahara, trip.kodePengajuan);
+    assert.match((await batalkan(admin, trip.id)).body.message, /masih menunggu PPK/);
+
+    const tolak = await ppk('/api/pembayaran', { action: 'updateStatus', id: bayar!.id, status: 'Ditolak', catatanPenolakan: 'batal' });
+    assert.equal(tolak.status, 200, tolak.text);
+    assert.equal((await batalkan(admin, trip.id)).status, 200);
+    const ulang = await bendahara('/api/pembayaran', {
+      action: 'resubmit', id: bayar!.id, detailBiaya: [{ nama: 'SUSANTI', harian: 500000 }],
+    });
+    assert.equal(ulang.status, 409, ulang.text);
+
+    const lain = await buatPengajuan(pegawai, 'Batal sebelum bayar', '2027-06-06');
+    await putuskan(sekretaris, lain.id);
+    await selesaikanLaporan(pegawai, lain.kodePengajuan);
+    assert.equal((await batalkan(admin, lain.id)).status, 200);
+    assert.equal((await ajukanBayar(bendahara, lain.kodePengajuan)).res.status, 400);
+  });
+
+  test('ST yang sudah dibayar tidak bisa dibatalkan', async () => {
+    const trip = await buatPengajuan(pegawai, 'Sudah dibayar', '2027-06-07');
+    await putuskan(sekretaris, trip.id);
+    await selesaikanLaporan(pegawai, trip.kodePengajuan);
+    const { bayar } = await ajukanBayar(bendahara, trip.kodePengajuan);
+    assert.equal((await putuskanBayar(ppk, bayar!.id)).status, 200);
+    assert.match((await batalkan(admin, trip.id)).body.message, /sudah dibayar/);
+  });
+});
+
 describe('email pengajuan', () => {
   const setel = (namaBelakang: string, email: string, peranSistem?: string) =>
     app.db.user.updateMany({ where: { namaBelakang }, data: { email, ...(peranSistem ? { peranSistem } : {}) } });

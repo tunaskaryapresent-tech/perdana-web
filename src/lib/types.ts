@@ -64,6 +64,9 @@ export interface PengajuanItem {
   approvedBy: string;
   approvedAt: string | null;
   catatanPenolakan?: string;
+  alasanPembatalan: string;
+  dibatalkanOleh: string;
+  dibatalkanAt: string | null;
   createdAt: string;
 }
 

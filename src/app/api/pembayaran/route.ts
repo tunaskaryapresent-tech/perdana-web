@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { canManagePembayaran } from '@/lib/access';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/app-data';
-import { createWithNextCode, withLock } from '@/lib/db-guard';
+import { createWithNextCode, pembayaranLockKey, withLock } from '@/lib/db-guard';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
 import { cariUserDiList, formatRupiah, isPpkUser, parseDaftarPeserta } from '@/lib/perdana';
 import type { PesertaBiayaItem } from '@/lib/types';
 
-/** Satu perjalanan hanya boleh punya satu pembayaran yang sedang berjalan atau sudah disetujui. */
-function lockKey(kodePengajuan: string): string {
-  return `pembayaran:${kodePengajuan}`;
+const ST_TIDAK_BERLAKU = 'Surat Tugas perjalanan ini tidak berstatus Disetujui, jadi pembayarannya tidak dapat diajukan.';
+
+/** Dipanggil di dalam kunci pembayaran, agar tidak berpapasan dengan pembatalan ST. */
+async function stBerlaku(tx: Prisma.TransactionClient, kodePengajuan: string): Promise<boolean> {
+  return (await tx.pengajuan.count({ where: { kodePengajuan, status: 'Disetujui' } })) > 0;
 }
 
 function sanitizeBiayaList(raw: PesertaBiayaItem[]): PesertaBiayaItem[] {
@@ -83,11 +86,12 @@ export async function POST(req: NextRequest) {
       const namaPpkVal = String(body.namaPpk || existing.namaPpk);
       const nipPpkVal = String(body.nipPpk || existing.nipPpk);
 
-      const activePayment = await withLock(lockKey(existing.kodePengajuan), async (tx) => {
+      const blocked = await withLock(pembayaranLockKey(existing.kodePengajuan), async (tx) => {
         const active = await tx.pembayaran.findFirst({
           where: { kodePengajuan: existing.kodePengajuan, status: { not: 'Ditolak' } },
         });
-        if (active) return active;
+        if (active) return `Perjalanan ini sudah masuk ke proses pembayaran (${active.kodePembayaran}).`;
+        if (!(await stBerlaku(tx, existing.kodePengajuan))) return ST_TIDAK_BERLAKU;
         await tx.pembayaran.update({
           where: { id },
           data: {
@@ -108,12 +112,7 @@ export async function POST(req: NextRequest) {
         });
         return null;
       });
-      if (activePayment) {
-        return NextResponse.json(
-          { ok: false, message: `Perjalanan ini sudah masuk ke proses pembayaran (${activePayment.kodePembayaran}).` },
-          { status: 409 }
-        );
-      }
+      if (blocked) return NextResponse.json({ ok: false, message: blocked }, { status: 409 });
 
       // Kirim notifikasi email non-blocking ke PPK
       try {
@@ -219,7 +218,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const blocked = await withLock(lockKey(existing.kodePengajuan), async (tx) => {
+      const blocked = await withLock(pembayaranLockKey(existing.kodePengajuan), async (tx) => {
         const paid =
           statusBaru === 'Disetujui' &&
           (await tx.pembayaran.findFirst({
@@ -362,9 +361,10 @@ export async function POST(req: NextRequest) {
     const nipPpkVal = String(body.nipPpk || '19740210 200212 1 005');
 
     const result = await createWithNextCode('pembayaran', 'PMB', (kodePembayaran) =>
-      withLock(lockKey(kodePengajuan), async (tx) => {
+      withLock(pembayaranLockKey(kodePengajuan), async (tx) => {
         const existing = await tx.pembayaran.findFirst({ where: { kodePengajuan }, orderBy: { id: 'desc' } });
         if (existing) return { existing };
+        if (!(await stBerlaku(tx, kodePengajuan))) return { message: ST_TIDAK_BERLAKU };
         await tx.pembayaran.create({
           data: {
             kodePembayaran,
@@ -390,9 +390,10 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           message:
-            result.existing?.status === 'Ditolak'
+            result.message ??
+            (result.existing?.status === 'Ditolak'
               ? `Pembayaran ${result.existing.kodePembayaran} untuk perjalanan ini ditolak PPK. Perbaiki lewat tombol Ajukan Ulang.`
-              : `Perjalanan ${kodePengajuan} sudah masuk ke proses pembayaran (${result.existing?.kodePembayaran}).`,
+              : `Perjalanan ${kodePengajuan} sudah masuk ke proses pembayaran (${result.existing?.kodePembayaran}).`),
         },
         { status: 400 }
       );

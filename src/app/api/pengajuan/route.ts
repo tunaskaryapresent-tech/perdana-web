@@ -1,26 +1,76 @@
 import { after, NextRequest, NextResponse } from 'next/server';
+import type { Pengajuan } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/app-data';
 import { ambilDasarSt } from '@/lib/dasar-st-db';
-import { createWithNextCode } from '@/lib/db-guard';
+import { createWithNextCode, pembayaranLockKey, withLock } from '@/lib/db-guard';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
 import { terbitkanNomorSt } from '@/lib/nomor-st';
 import { getVerificationUrl } from '@/lib/notifications';
 import { kirimEmailPengajuanMenunggu } from '@/lib/pengajuan-email';
 import {
+  bisaMemutuskanSt,
   cariUserDiList,
   checkScheduleConflicts,
   formatTanggalIndo,
-  isKetuaUser,
   isKomisionerUser,
-  isSekretarisUser,
   isTanggalIso,
   normalizeKategori,
   parseDaftarPeserta,
   sortPesertaByHierarki,
 } from '@/lib/perdana';
 import type { PengajuanItem } from '@/lib/types';
+
+/** Kegagalan email tidak membatalkan keputusan yang sudah tersimpan. */
+async function kirimEmailPeserta(
+  trip: Pengajuan,
+  users: { namaBelakang: string; namaLengkap: string; email: string }[],
+  isi: {
+    badge: string;
+    badgeColor: string;
+    title: string;
+    subject: string;
+    nomorSt: string;
+    alasan?: string;
+    footerNote: string;
+  }
+): Promise<void> {
+  try {
+    const peserta = parseDaftarPeserta(trip.peserta, users);
+    const emails: string[] = [];
+    for (const nama of peserta) {
+      const matched = cariUserDiList(nama, users);
+      if (matched?.email) emails.push(matched.email);
+    }
+    if (emails.length === 0) return;
+    const tanggalLabel =
+      trip.tglBerangkat === trip.tglKembali
+        ? formatTanggalIndo(trip.tglBerangkat)
+        : `${formatTanggalIndo(trip.tglBerangkat)} s.d. ${formatTanggalIndo(trip.tglKembali)}`;
+    await sendPerdanaNotificationEmail({
+      to: emails,
+      badge: isi.badge,
+      badgeColor: isi.badgeColor,
+      title: isi.title,
+      subject: isi.subject,
+      rows: [
+        ['Nomor ST', isi.nomorSt || '-'],
+        ['Kode Pengajuan', trip.kodePengajuan],
+        ...(isi.alasan ? [['Alasan Pembatalan', isi.alasan] as [string, string]] : []),
+        ['Tujuan', trip.tujuan],
+        ['Tanggal', tanggalLabel],
+        ['Kategori', trip.kategori],
+        ['Peserta', peserta.join(', ')],
+      ],
+      actionUrl: getVerificationUrl(trip.kodePengajuan),
+      actionLabel: 'Lihat Halaman Verifikasi Dokumen',
+      footerNote: isi.footerNote,
+    });
+  } catch {
+    // Non-blocking
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,6 +94,7 @@ export async function POST(req: NextRequest) {
       const existing: PengajuanItem[] = existingRaw.map((p) => ({
         ...p,
         approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+        dibatalkanAt: p.dibatalkanAt ? p.dibatalkanAt.toISOString() : null,
         createdAt: p.createdAt.toISOString(),
       }));
 
@@ -222,6 +273,7 @@ export async function POST(req: NextRequest) {
       const otherTrips: PengajuanItem[] = otherTripsRaw.map((p) => ({
         ...p,
         approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+        dibatalkanAt: p.dibatalkanAt ? p.dibatalkanAt.toISOString() : null,
         createdAt: p.createdAt.toISOString(),
       }));
       const conflicts = checkScheduleConflicts(
@@ -326,11 +378,7 @@ export async function POST(req: NextRequest) {
       }
 
       const actorDb = await prisma.user.findUnique({ where: { id: session.id } });
-      const canApprove =
-        session.role === 'Admin' ||
-        (isSekretarisUser(actorDb) && existing.kategori === 'Sekretariat') ||
-        (isKetuaUser(actorDb) && existing.kategori.toLowerCase().includes('komisioner'));
-      if (!canApprove) {
+      if (session.role !== 'Admin' && !bisaMemutuskanSt(actorDb, existing.kategori)) {
         return NextResponse.json(
           { ok: false, message: 'Anda tidak memiliki wewenang untuk menyetujui/menolak kategori ini.' },
           { status: 403 }
@@ -362,6 +410,7 @@ export async function POST(req: NextRequest) {
         const otherApproved: PengajuanItem[] = otherApprovedRaw.map((p) => ({
           ...p,
           approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+          dibatalkanAt: p.dibatalkanAt ? p.dibatalkanAt.toISOString() : null,
           createdAt: p.createdAt.toISOString(),
         }));
         const pesertaListApprove = parseDaftarPeserta(existing.peserta, mappedUsersApprove);
@@ -427,40 +476,14 @@ export async function POST(req: NextRequest) {
 
       // Kirim notifikasi email otomatis ke peserta (non-blocking) saat ST disetujui
       if (statusBaru === 'Disetujui') {
-        try {
-          const pesertaListNotif = parseDaftarPeserta(existing.peserta, mappedUsersApprove);
-          const emails: string[] = [];
-          for (const nama of pesertaListNotif) {
-            const matched = cariUserDiList(nama, mappedUsersApprove);
-            if (matched?.email) emails.push(matched.email);
-          }
-          if (emails.length > 0) {
-            const tanggalLabel =
-              existing.tglBerangkat === existing.tglKembali
-                ? formatTanggalIndo(existing.tglBerangkat)
-                : `${formatTanggalIndo(existing.tglBerangkat)} s.d. ${formatTanggalIndo(existing.tglKembali)}`;
-            await sendPerdanaNotificationEmail({
-              to: emails,
-              badge: 'ST Disetujui',
-              badgeColor: '#059669',
-              title: `Surat Tugas Terbit: ${existing.judul}`,
-              subject: `[PERDANA] Surat Tugas Disetujui — ${nomorSt || existing.kodePengajuan}`,
-              rows: [
-                ['Nomor ST', nomorSt || '-'],
-                ['Kode Pengajuan', existing.kodePengajuan],
-                ['Tujuan', existing.tujuan],
-                ['Tanggal', tanggalLabel],
-                ['Kategori', existing.kategori],
-                ['Peserta', pesertaListNotif.join(', ')],
-              ],
-              actionUrl: getVerificationUrl(existing.kodePengajuan),
-              actionLabel: 'Lihat Halaman Verifikasi Dokumen',
-              footerNote: 'Dokumen ST & SPPD resmi sudah siap dicetak melalui aplikasi PERDANA.',
-            });
-          }
-        } catch {
-          // Non-blocking: kegagalan email tidak membatalkan persetujuan ST
-        }
+        await kirimEmailPeserta(existing, mappedUsersApprove, {
+          badge: 'ST Disetujui',
+          badgeColor: '#059669',
+          title: `Surat Tugas Terbit: ${existing.judul}`,
+          subject: `[PERDANA] Surat Tugas Disetujui — ${nomorSt || existing.kodePengajuan}`,
+          nomorSt,
+          footerNote: 'Dokumen ST & SPPD resmi sudah siap dicetak melalui aplikasi PERDANA.',
+        });
       }
 
       await appendAuditLog(
@@ -481,6 +504,78 @@ export async function POST(req: NextRequest) {
             : 'Pengajuan telah ditolak.',
         nomorSt,
         nomorSppd,
+      });
+    }
+
+    if (action === 'batalkanSt') {
+      const id = Number(body.id);
+      const alasan = String(body.alasan || '').trim().slice(0, 500);
+      if (!id || !alasan) {
+        return NextResponse.json(
+          { ok: false, message: 'Tuliskan alasan pembatalan Surat Tugas terlebih dahulu.' },
+          { status: 400 }
+        );
+      }
+      const existing = await prisma.pengajuan.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ ok: false, message: 'Pengajuan tidak ditemukan.' }, { status: 404 });
+      }
+      const actorDb = await prisma.user.findUnique({ where: { id: session.id } });
+      if (session.role !== 'Admin' && !bisaMemutuskanSt(actorDb, existing.kategori)) {
+        return NextResponse.json(
+          { ok: false, message: 'Anda tidak memiliki wewenang untuk membatalkan Surat Tugas kategori ini.' },
+          { status: 403 }
+        );
+      }
+
+      const blocked = await withLock(pembayaranLockKey(existing.kodePengajuan), async (tx) => {
+        const bayar = await tx.pembayaran.findFirst({
+          where: { kodePengajuan: existing.kodePengajuan, status: { not: 'Ditolak' } },
+        });
+        if (bayar?.status === 'Disetujui') {
+          return `Surat Tugas ini sudah dibayar lewat ${bayar.kodePembayaran}, jadi tidak dapat dibatalkan.`;
+        }
+        if (bayar) {
+          return `Pembayaran ${bayar.kodePembayaran} masih menunggu PPK. Minta PPK menolaknya dulu, lalu batalkan Surat Tugas ini.`;
+        }
+        const { count } = await tx.pengajuan.updateMany({
+          where: { id, status: 'Disetujui' },
+          data: {
+            status: 'Dibatalkan',
+            alasanPembatalan: alasan,
+            dibatalkanOleh: session.namaLengkap,
+            dibatalkanAt: new Date(),
+          },
+        });
+        return count === 0 ? 'Hanya Surat Tugas berstatus Disetujui yang dapat dibatalkan.' : null;
+      });
+      if (blocked) return NextResponse.json({ ok: false, message: blocked }, { status: 409 });
+
+      await appendAuditLog(
+        session.kodeUser,
+        session.nama,
+        'Batalkan ST',
+        existing.kodePengajuan,
+        `Surat Tugas ${existing.nomorSt} dibatalkan — Alasan: ${alasan}`
+      );
+
+      const users = await prisma.user.findMany({
+        where: { statusData: 'ACTIVE' },
+        select: { namaBelakang: true, namaLengkap: true, email: true },
+      });
+      await kirimEmailPeserta(existing, users, {
+        badge: 'ST Dibatalkan',
+        badgeColor: '#DC2626',
+        title: `Surat Tugas Dibatalkan: ${existing.judul}`,
+        subject: `[PERDANA] Surat Tugas Dibatalkan — ${existing.nomorSt || existing.kodePengajuan}`,
+        nomorSt: existing.nomorSt,
+        alasan,
+        footerNote: 'ST & SPPD yang sudah dicetak tidak berlaku lagi.',
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Surat Tugas ${existing.nomorSt} dibatalkan. Nomor dan riwayatnya tetap tersimpan.`,
       });
     }
 
@@ -561,6 +656,7 @@ export async function POST(req: NextRequest) {
     const existingTrips: PengajuanItem[] = existingTripsRaw.map((p) => ({
       ...p,
       approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
+      dibatalkanAt: p.dibatalkanAt ? p.dibatalkanAt.toISOString() : null,
       createdAt: p.createdAt.toISOString(),
     }));
     const conflicts = checkScheduleConflicts(

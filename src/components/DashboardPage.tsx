@@ -21,6 +21,7 @@ import {
   formatRupiah,
   formatRentangTanggal,
   hitungLamaHari,
+  isPengajuanBerlaku,
   isUserParticipantInTrip,
   tanggalHariIni,
 } from '@/lib/perdana';
@@ -87,7 +88,7 @@ export default function DashboardPage({
     () =>
       currentUser
         ? pengajuan.filter((p) => {
-            if (p.status === 'Ditolak') return false;
+            if (!isPengajuanBerlaku(p.status)) return false;
             return isUserParticipantInTrip(currentUser, p.peserta, pegawai);
           })
         : [],
@@ -778,7 +779,7 @@ export default function DashboardPage({
           <div className="divide-y divide-slate-100">
             {recentPengajuan.map((item) => {
               const isApproved = item.status === 'Disetujui';
-              const isRejected = item.status === 'Ditolak';
+              const isRejected = !isPengajuanBerlaku(item.status);
               const statusCls = isApproved
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
                 : isRejected
