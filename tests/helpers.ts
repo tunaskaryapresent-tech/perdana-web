@@ -42,7 +42,7 @@ export async function createTestDatabase(): Promise<{ url: string; drop: () => P
 export interface TestApp {
   client: () => Client;
   db: PrismaClient;
-  mails: { to: string[]; subject: string }[];
+  mails: { to: string[]; subject: string; html: string }[];
   mail: { working: boolean };
   lastOtp: () => string;
   stop: () => Promise<void>;
