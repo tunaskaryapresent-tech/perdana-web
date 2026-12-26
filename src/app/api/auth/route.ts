@@ -10,7 +10,7 @@ import {
 } from '@/lib/auth';
 import { appendAuditLog, ensureInitialized, generateNextCode } from '@/lib/app-data';
 import { hasDeliverableEmail } from '@/lib/email-address';
-import { sendPerdanaEmail } from '@/lib/mailer';
+import { escapeHtml, sendPerdanaEmail } from '@/lib/mailer';
 import { isDefaultPassword, validateNewPassword } from '@/lib/password';
 import { normalizeRoleName } from '@/lib/perdana';
 import { clearRateLimit, consumeRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -24,10 +24,6 @@ const OTP_INVALID = 'Kode OTP salah atau kedaluwarsa. Periksa kembali atau minta
 
 function clean(value: unknown): string {
   return String(value || '').trim().toLowerCase();
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 function fail(message: string, status = 400) {

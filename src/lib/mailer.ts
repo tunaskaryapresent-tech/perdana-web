@@ -6,6 +6,10 @@ export interface EmailSendResult {
   error?: string;
 }
 
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 export async function sendPerdanaEmail(params: {
   to: string | string[];
   subject: string;
@@ -157,8 +161,8 @@ export async function sendPerdanaNotificationEmail(params: {
     .map(
       ([label, val]) => `
         <tr>
-          <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:12px;width:36%;vertical-align:top">${label}</td>
-          <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;font-weight:600;vertical-align:top">${val}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:12px;width:36%;vertical-align:top">${escapeHtml(label)}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:12px;font-weight:600;vertical-align:top">${escapeHtml(val)}</td>
         </tr>
       `
     )
@@ -175,9 +179,9 @@ export async function sendPerdanaNotificationEmail(params: {
         PERDANA — KPU Kabupaten Sukabumi
       </div>
       <div style="display:inline-block;padding:3px 10px;border-radius:999px;background:${badgeColor};color:#ffffff;font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase">
-        ${params.badge}
+        ${escapeHtml(params.badge)}
       </div>
-      <h2 style="margin:10px 0 14px;font-size:17px;color:#0f172a">${params.title}</h2>
+      <h2 style="margin:10px 0 14px;font-size:17px;color:#0f172a">${escapeHtml(params.title)}</h2>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
         <tbody>${rowsHtml}</tbody>
       </table>

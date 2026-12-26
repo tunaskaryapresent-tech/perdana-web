@@ -6,7 +6,8 @@
 2. **Pengajuan Perjalanan Dinas**:
    - Pegawai/Operator mengisi formulir pada menu **Pengajuan → Buat Pengajuan**.
    - Sistem memeriksa **bentrok jadwal** secara real-time untuk seluruh peserta terpilih.
-   - Kategori **Sekretariat** masuk antrean *Menunggu Sekretaris* (dapat disetujui Sekretaris atau Admin); kategori **Komisioner** masuk antrean *Menunggu Admin*.
+   - Kategori **Sekretariat** masuk antrean *Menunggu Sekretaris* (dapat disetujui Sekretaris atau Admin); kategori **Komisioner** masuk antrean *Menunggu Admin* (dapat disetujui Ketua atau Admin).
+   - Pejabat yang berwenang menerima **email** setiap ada pengajuan baru atau yang diajukan ulang, asalkan email aslinya sudah diisi di menu **Profil**. Alamat bawaan @kpu.go.id tidak dikirimi email.
    - Setelah disetujui, sistem menerbitkan **Nomor ST & SPPD otomatis** dan dokumen **ST** serta **SPPD** per peserta siap dicetak/simpan PDF.
 3. **Laporan Perjalanan Dinas**:
    - Setelah kegiatan selesai, pilih 1–2 perjalanan disetujui pada menu **Laporan Perjalanan → Buat Laporan Baru**.

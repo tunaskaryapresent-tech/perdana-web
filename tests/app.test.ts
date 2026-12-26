@@ -136,6 +136,66 @@ describe('pengajuan', () => {
   });
 });
 
+describe('email pengajuan', () => {
+  const setel = (namaBelakang: string, email: string, peranSistem?: string) =>
+    app.db.user.updateMany({ where: { namaBelakang }, data: { email, ...(peranSistem ? { peranSistem } : {}) } });
+  /** Email dikirim setelah respons, jadi ditunggu sampai muncul di server email tiruan. */
+  const emailUntuk = async (kode: string, jumlah = 1) => {
+    const cari = () => app.mails.filter((m) => m.subject.includes(kode));
+    for (let i = 0; i < 50 && cari().length < jumlah; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(cari().length, jumlah, `email untuk ${kode}`);
+    return cari().at(-1)!;
+  };
+  let semula: { id: number; email: string; peranSistem: string }[];
+
+  before(async () => {
+    semula = await app.db.user.findMany({ select: { id: true, email: true, peranSistem: true } });
+    await setel('Admin', 'admin@example.com');
+    await setel('Kelvin', 'ketua@example.com', 'Ketua');
+  });
+  after(async () => {
+    for (const { id, ...data } of semula) await app.db.user.update({ where: { id }, data });
+  });
+
+  test('Sekretariat ke Sekretaris, atau ke Admin bila Sekretaris belum punya email asli', async () => {
+    const tanpa = await buatPengajuan(pegawai, 'Email 1', '2027-05-01');
+    assert.deepEqual((await emailUntuk(tanpa.kodePengajuan)).to, ['admin@example.com']);
+
+    await setel('Aris', 'sekretaris@example.com');
+    const dengan = await buatPengajuan(pegawai, 'Email <b>2</b>', '2027-05-02');
+    const mail = await emailUntuk(dengan.kodePengajuan);
+    assert.deepEqual(mail.to, ['sekretaris@example.com']);
+    assert.doesNotMatch(mail.html, /<b>2/, 'judul tidak boleh menyisipkan HTML');
+  });
+
+  test('diajukan ulang dan pindah kategori mengirim lagi, edit biasa tidak', async () => {
+    const komisioner = (await app.db.user.findFirstOrThrow({ where: { isKomisaris: true } })).namaLengkap;
+    const trip = await buatPengajuan(pegawai, 'Email 3', '2027-05-03');
+    await emailUntuk(trip.kodePengajuan);
+    const ubah = async (kategori: string, peserta: string) => {
+      const res = await pegawai('/api/pengajuan', {
+        action: 'update', id: trip.id, judul: 'Email 3', tujuan: 'Bogor', kategori,
+        tglBerangkat: '2027-05-03', tglKembali: '2027-05-03', peserta: [peserta],
+      });
+      assert.equal(res.status, 200, res.text);
+    };
+    await ubah('Sekretariat', 'SUSANTI');
+    assert.equal((await putuskan(sekretaris, trip.id, 'Ditolak')).status, 200);
+    await ubah('Sekretariat', 'SUSANTI');
+    assert.match((await emailUntuk(trip.kodePengajuan, 2)).subject, /Pengajuan Ulang/);
+    await ubah('Komisioner', komisioner);
+    assert.deepEqual((await emailUntuk(trip.kodePengajuan, 3)).to.sort(), ['admin@example.com', 'ketua@example.com']);
+  });
+
+  test('pengajuan tetap tersimpan saat email gagal', async () => {
+    app.mail.working = false;
+    const trip = await buatPengajuan(pegawai, 'Email 4', '2027-05-04');
+    await emailUntuk(trip.kodePengajuan);
+    app.mail.working = true;
+    assert.equal(trip.status, 'Menunggu Sekretaris');
+  });
+});
+
 test('laporan hanya selesai oleh pihak terkait dengan scan yang benar', async () => {
   const trip = await buatPengajuan(pegawai, 'Laporan', '2027-03-06');
   await putuskan(sekretaris, trip.id);
