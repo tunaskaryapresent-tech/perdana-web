@@ -171,3 +171,18 @@ model ChatMessage {
 
   @@index([roomId, id])
 }
+
+/// Penghitung percobaan login, OTP, dan pendaftaran.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+/// Nomor urut ST/SPD terakhir per kategori. Tidak pernah mundur walau pengajuan dihapus.
+model NomorCounter {
+  key  String @id
+  last Int    @default(0)
+}

@@ -16,6 +16,23 @@ import {
 } from '@/lib/perdana';
 import type { PengajuanItem } from '@/lib/types';
 
+/**
+ * Nomor urut ST berikutnya untuk satu kategori. Penghitung disimpan terpisah dan dinaikkan secara
+ * atomik, sehingga nomor tidak terpakai dua kali saat pengajuan dihapus atau disetujui bersamaan.
+ */
+async function nextNomorUrutSt(kategori: string): Promise<number> {
+  const issued = await prisma.pengajuan.findMany({
+    where: { kategori, nomorSt: { not: '' } },
+    select: { nomorSt: true },
+  });
+  const highest = issued.reduce((max, p) => Math.max(max, parseInt(p.nomorSt, 10) || 0), 0);
+  const rows = await prisma.$queryRaw<{ last: number }[]>`
+    INSERT INTO "NomorCounter" ("key", "last") VALUES (${`ST:${kategori}`}, ${highest + 1})
+    ON CONFLICT ("key") DO UPDATE SET "last" = GREATEST("NomorCounter"."last", ${highest}) + 1
+    RETURNING "last"`;
+  return Number(rows[0].last);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionUser();
@@ -175,7 +192,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const allUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
+      const allUsers = await prisma.user.findMany({ where: { statusData: 'ACTIVE' } });
       const mappedUsers = allUsers.map((u) => ({
         namaBelakang: u.namaBelakang,
         namaLengkap: u.namaLengkap,
@@ -307,8 +324,8 @@ export async function POST(req: NextRequest) {
       const actorDb = await prisma.user.findUnique({ where: { id: session.id } });
       const canApprove =
         session.role === 'Admin' ||
-        (isSekretarisUser(actorDb || session) && existing.kategori === 'Sekretariat') ||
-        (isKetuaUser(actorDb || session) && existing.kategori.toLowerCase().includes('komisioner'));
+        (isSekretarisUser(actorDb) && existing.kategori === 'Sekretariat') ||
+        (isKetuaUser(actorDb) && existing.kategori.toLowerCase().includes('komisioner'));
       if (!canApprove) {
         return NextResponse.json(
           { ok: false, message: 'Anda tidak memiliki wewenang untuk menyetujui/menolak kategori ini.' },
@@ -316,7 +333,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const allUsersForApprove = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
+      if (!existing.status.startsWith('Menunggu')) {
+        return NextResponse.json(
+          { ok: false, message: `Pengajuan ini sudah berstatus ${existing.status}.` },
+          { status: 409 }
+        );
+      }
+
+      const allUsersForApprove = await prisma.user.findMany({ where: { statusData: 'ACTIVE' } });
       const mappedUsersApprove = allUsersForApprove.map((u) => ({
         namaBelakang: u.namaBelakang,
         namaLengkap: u.namaLengkap,
@@ -363,13 +387,7 @@ export async function POST(req: NextRequest) {
 
       if (statusBaru === 'Disetujui' && !nomorSt) {
         // Nomor ST & SPD dipisahkan tersendiri untuk kategori Komisioner vs Sekretariat
-        const countApprovedInKategori = await prisma.pengajuan.count({
-          where: {
-            status: 'Disetujui',
-            kategori: existing.kategori,
-          },
-        });
-        const noUrut = countApprovedInKategori + 1;
+        const noUrut = await nextNomorUrutSt(existing.kategori);
         const now = new Date();
         const tahun = now.getFullYear();
         nomorSt = `${noUrut}/RT.02.1-ST/3202/${tahun}`;
@@ -476,7 +494,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Sort participants by official KPU hierarchy & enforce Komisioner vs Sekretariat separation
-    const allUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
+    const allUsers = await prisma.user.findMany({ where: { statusData: 'ACTIVE' } });
     const mappedUsers = allUsers.map((u) => ({
       namaBelakang: u.namaBelakang,
       namaLengkap: u.namaLengkap,

@@ -1,3 +1,4 @@
+import { randomInt, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
@@ -9,19 +10,84 @@ import {
 } from '@/lib/auth';
 import { appendAuditLog, ensureInitialized, generateNextCode } from '@/lib/app-data';
 import { sendPerdanaEmail } from '@/lib/mailer';
+import { isDefaultPassword, validateNewPassword } from '@/lib/password';
 import { normalizeRoleName } from '@/lib/perdana';
+import { clearRateLimit, consumeRateLimit, getClientIp } from '@/lib/rate-limit';
 import type { SessionUser } from '@/lib/types';
 
 function generateOtp6(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return randomInt(100000, 1000000).toString();
 }
 
-async function trySendOtpEmail(
+const OTP_INVALID = 'Kode OTP salah atau kedaluwarsa. Periksa kembali atau minta kode baru.';
+
+function clean(value: unknown): string {
+  return String(value || '').trim().toLowerCase();
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function fail(message: string, status = 400) {
+  return NextResponse.json({ ok: false, message }, { status });
+}
+
+function tooMany() {
+  return fail('Terlalu banyak percobaan. Silakan coba lagi nanti atau hubungi Admin.', 429);
+}
+
+function otpNotSent() {
+  return fail('Email OTP gagal dikirim. Coba lagi nanti atau minta Admin membuatkan akun.', 503);
+}
+
+function otpExpiryFromNow(): Date {
+  return new Date(Date.now() + 10 * 60_000);
+}
+
+function isOtpValid(user: { otpCode: string; otpExpiry: Date | null }, otp: string): boolean {
+  if (!user.otpCode || !user.otpExpiry || new Date() > user.otpExpiry) return false;
+  const expected = Buffer.from(user.otpCode);
+  const actual = Buffer.from(otp);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+type LoginIdentity = {
+  namaBelakang: string;
+  namaLengkap: string;
+  gigit: string;
+  email: string;
+  kodeUser: string;
+};
+
+function loginIdentifiers(u: LoginIdentity): string[] {
+  return [u.namaBelakang, u.namaLengkap, u.gigit, u.email, u.kodeUser].map(clean).filter((v) => v && v !== '-');
+}
+
+/** Alamat @kpu.go.id hasil seed adalah alamat tebakan, jadi OTP tidak boleh dikirim ke sana. */
+function hasDeliverableEmail(email: string): boolean {
+  const value = clean(email);
+  return value.includes('@') && !value.endsWith('@kpu.go.id') && value !== 'admin@kpu.sukabumi.go.id';
+}
+
+async function findActiveUser(identifier: string) {
+  const users = await prisma.user.findMany({ where: { statusData: 'ACTIVE' }, orderBy: { id: 'asc' } });
+  return users.find((u) => loginIdentifiers(u).includes(identifier));
+}
+
+async function findPendingRegistration(email: string) {
+  return prisma.user.findFirst({
+    where: { email: { equals: email, mode: 'insensitive' }, statusData: 'PENDING_OTP' },
+  });
+}
+
+/** Kode OTP hanya boleh keluar lewat email, tidak pernah lewat respons API. */
+async function sendOtp(
   toEmail: string,
   toName: string,
   otpCode: string,
   purpose: 'register' | 'reset'
-) {
+): Promise<boolean> {
   const subject =
     purpose === 'register'
       ? `Kode OTP Pendaftaran PERDANA: ${otpCode}`
@@ -33,13 +99,15 @@ async function trySendOtpEmail(
       <h2 style="margin:12px 0 8px;font-size:18px;color:#811317">${
         purpose === 'register' ? 'Verifikasi Pendaftaran Akun' : 'Atur Ulang Kata Sandi'
       }</h2>
-      <p style="font-size:13px;color:#475569;line-height:1.6">Halo <strong>${toName || toEmail}</strong>, gunakan kode OTP 6 digit berikut untuk melanjutkan verifikasi pada aplikasi PERDANA:</p>
+      <p style="font-size:13px;color:#475569;line-height:1.6">Halo <strong>${escapeHtml(toName || toEmail)}</strong>, gunakan kode OTP 6 digit berikut untuk melanjutkan verifikasi pada aplikasi PERDANA:</p>
       <div style="margin:18px 0;padding:14px;background:#fef2f2;border:1px dashed #991b1b;border-radius:8px;text-align:center;font-size:28px;font-weight:800;letter-spacing:0.28em;color:#811317;font-family:monospace">${otpCode}</div>
       <p style="font-size:12px;color:#64748b">Kode ini berlaku selama <strong>10 menit</strong>. Jangan bagikan kode OTP kepada siapapun.</p>
     </div>
   `;
 
-  return sendPerdanaEmail({ to: toEmail, subject, html });
+  const mail = await sendPerdanaEmail({ to: toEmail, subject, html });
+  if (!mail.sent) console.error('Email OTP gagal dikirim:', mail.error || 'layanan email belum dikonfigurasi');
+  return mail.sent;
 }
 
 export async function GET() {
@@ -68,10 +136,9 @@ export async function POST(req: NextRequest) {
     }
 
     await ensureInitialized();
+    const ip = getClientIp(req);
 
-    // =========================================================================
-    // 1. PENDAFTARAN AKUN BARU (STEP 1: KIRIM OTP 6 DIGIT)
-    // =========================================================================
+    // 1. PENDAFTARAN AKUN BARU: kirim OTP ke email
     if (action === 'registerRequestOtp' || action === 'register') {
       const namaLengkap = String(body.namaLengkap || body.name || '').trim();
       const namaBelakang =
@@ -81,86 +148,64 @@ export async function POST(req: NextRequest) {
       const password = String(body.password || '');
 
       if (!namaLengkap || !email || !password) {
-        return NextResponse.json(
-          { ok: false, message: 'Nama lengkap, email, dan kata sandi wajib diisi.' },
-          { status: 400 }
-        );
+        return fail('Nama lengkap, email, dan kata sandi wajib diisi.');
       }
-      if (!email.includes('@') || !email.includes('.')) {
-        return NextResponse.json(
-          { ok: false, message: 'Format alamat email tidak valid.' },
-          { status: 400 }
-        );
+      if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) {
+        return fail('Format alamat email tidak valid.');
       }
-      if (password.length < 6) {
-        return NextResponse.json(
-          { ok: false, message: 'Kata sandi minimal 6 karakter.' },
-          { status: 400 }
-        );
-      }
+      const passwordError = validateNewPassword(password);
+      if (passwordError) return fail(passwordError);
+      if (!(await consumeRateLimit(`register:${ip}`, 20, 60))) return tooMany();
 
       const allUsers = await prisma.user.findMany({
         where: { statusData: { not: 'DELETED' } },
+        orderBy: { id: 'asc' },
       });
-      const existingByEmail = allUsers.find(
-        (u) => String(u.email || '').trim().toLowerCase() === email
-      );
-
-      if (existingByEmail && existingByEmail.statusData !== 'PENDING_OTP') {
-        return NextResponse.json(
-          { ok: false, message: `Email ${email} sudah terdaftar. Silakan langsung masuk.` },
-          { status: 400 }
-        );
+      const sameEmail = allUsers.find((u) => clean(u.email) === email);
+      if (sameEmail && sameEmail.statusData !== 'PENDING_OTP') {
+        return fail(`Email ${email} sudah terdaftar. Silakan langsung masuk.`);
       }
+      // Nama dipakai untuk login dan kepemilikan data, jadi tidak boleh menyamai akun yang sudah ada.
+      const taken = allUsers.some(
+        (u) =>
+          u.statusData !== 'PENDING_OTP' &&
+          loginIdentifiers(u).some((v) => v === clean(namaLengkap) || v === clean(namaBelakang))
+      );
+      if (taken) {
+        return fail('Nama lengkap atau nama panggilan sudah dipakai akun lain. Gunakan nama panggilan lain atau hubungi Admin.');
+      }
+      if (!(await consumeRateLimit(`otp-send:${email}`, 5, 60))) return tooMany();
 
-      const passwordHash = await hashPassword(password);
       const otpCode = generateOtp6();
-      const otpExpiry = new Date(Date.now() + 10 * 60000);
       const isKom = /ketua|anggota/i.test(jabatan);
+      const data = {
+        namaLengkap,
+        namaBelakang,
+        jabatan,
+        tingkatJabatan: jabatan,
+        passwordHash: await hashPassword(password),
+        isKomisaris: isKom,
+        otpCode,
+        otpExpiry: otpExpiryFromNow(),
+      };
 
-      if (existingByEmail && existingByEmail.statusData === 'PENDING_OTP') {
-        await prisma.user.update({
-          where: { id: existingByEmail.id },
-          data: {
-            namaLengkap,
-            namaBelakang,
-            jabatan,
-            tingkatJabatan: jabatan,
-            passwordHash,
-            isKomisaris: isKom,
-            otpCode,
-            otpExpiry,
-          },
-        });
+      if (sameEmail) {
+        await prisma.user.update({ where: { id: sameEmail.id }, data });
       } else {
-        const kodeUser = await generateNextCode('user', 'USR');
         await prisma.user.create({
           data: {
-            kodeUser,
-            namaBelakang,
-            namaLengkap,
-            passwordHash,
+            ...data,
+            kodeUser: await generateNextCode('user', 'USR'),
             email,
-            jabatan,
-            tingkatJabatan: jabatan,
             golongan: isKom ? 'Komisioner KPU' : '-',
             statusKepegawaian: isKom ? 'Komisioner KPU' : 'PNS',
             peranSistem: 'Pegawai',
-            isKomisaris: isKom,
             statusData: 'PENDING_OTP',
-            otpCode,
-            otpExpiry,
           },
         });
       }
 
-      const mail = await trySendOtpEmail(email, namaLengkap, otpCode, 'register');
-      if (mail.configured && !mail.sent) {
-        return NextResponse.json({
-          ok: false,
-          message: `Gagal mengirim email OTP ke ${email} (${mail.error || 'Error SMTP'}).`,
-        });
-      }
+      if (!(await sendOtp(email, namaLengkap, otpCode, 'register'))) return otpNotSent();
 
       await appendAuditLog(
         email,
@@ -169,204 +214,105 @@ export async function POST(req: NextRequest) {
         email,
         `Permintaan OTP pendaftaran akun untuk ${namaLengkap}`
       );
-
       return NextResponse.json({
         ok: true,
         requiresOtp: true,
-        emailSent: mail.sent,
-        otpPreview: mail.sent ? undefined : otpCode,
-        message: mail.sent
-          ? `Kode OTP 6 digit telah dikirim ke ${email} (cek juga folder Spam). Berlaku 10 menit.`
-          : `Mode simulasi (SMTP belum disetel): Kode OTP Anda ${otpCode} (Berlaku 10 menit).`,
+        message: `Kode OTP 6 digit telah dikirim ke ${email} (cek juga folder Spam). Berlaku 10 menit.`,
       });
     }
 
-    // =========================================================================
     // 2. KIRIM ULANG OTP PENDAFTARAN
-    // =========================================================================
     if (action === 'resendRegisterOtp') {
-      const email = String(body.email || '').trim().toLowerCase();
-      if (!email) {
-        return NextResponse.json({ ok: false, message: 'Email pendaftaran wajib diisi.' }, { status: 400 });
-      }
-      const allUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
-      const user = allUsers.find((u) => String(u.email || '').trim().toLowerCase() === email);
-      if (!user) {
-        return NextResponse.json({ ok: false, message: 'Data pendaftaran tidak ditemukan.' }, { status: 404 });
-      }
-      if (user.statusData === 'ACTIVE') {
-        return NextResponse.json({ ok: false, message: 'Akun ini sudah aktif. Silakan langsung masuk.' });
-      }
+      const email = clean(body.email);
+      if (!email) return fail('Email pendaftaran wajib diisi.');
+      if (!(await consumeRateLimit(`otp-ip:${ip}`, 30, 60))) return tooMany();
+      if (!(await consumeRateLimit(`otp-send:${email}`, 5, 60))) return tooMany();
+
+      const user = await findPendingRegistration(email);
+      if (!user) return fail('Tidak ada pendaftaran yang menunggu OTP untuk email ini.', 404);
 
       const otpCode = generateOtp6();
-      const otpExpiry = new Date(Date.now() + 10 * 60000);
       await prisma.user.update({
         where: { id: user.id },
-        data: { otpCode, otpExpiry },
+        data: { otpCode, otpExpiry: otpExpiryFromNow() },
       });
-
-      const mail = await trySendOtpEmail(email, user.namaLengkap, otpCode, 'register');
-      if (mail.configured && !mail.sent) {
-        return NextResponse.json({
-          ok: false,
-          message: `Gagal mengirim ulang email OTP ke ${email} (${mail.error || 'Error'}).`,
-        });
-      }
-
+      if (!(await sendOtp(email, user.namaLengkap, otpCode, 'register'))) return otpNotSent();
       return NextResponse.json({
         ok: true,
-        emailSent: mail.sent,
-        otpPreview: mail.sent ? undefined : otpCode,
-        message: mail.sent
-          ? `Kode OTP baru telah dikirim ulang ke ${email} (Berlaku 10 menit).`
-          : `Mode simulasi (SMTP belum disetel): Kode OTP baru Anda ${otpCode} (Berlaku 10 menit).`,
+        message: `Kode OTP baru telah dikirim ulang ke ${email} (Berlaku 10 menit).`,
       });
     }
 
-    // =========================================================================
-    // 3. VERIFIKASI OTP PENDAFTARAN
-    // =========================================================================
+    // 3. VERIFIKASI OTP PENDAFTARAN: akun baru aktif setelah disetujui Admin
     if (action === 'verifyRegisterOtp') {
-      const email = String(body.email || '').trim().toLowerCase();
+      const email = clean(body.email);
       const otp = String(body.otp || '').trim();
-      if (!email || !otp) {
-        return NextResponse.json({ ok: false, message: 'Email dan kode OTP 6 digit wajib diisi.' }, { status: 400 });
-      }
+      if (!email || !otp) return fail('Email dan kode OTP 6 digit wajib diisi.');
 
-      const allUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
-      const user = allUsers.find((u) => String(u.email || '').trim().toLowerCase() === email);
-      if (!user) {
-        return NextResponse.json({ ok: false, message: 'Data pendaftaran tidak ditemukan.' }, { status: 404 });
-      }
-      if (user.statusData === 'ACTIVE') {
-        return NextResponse.json({ ok: true, message: 'Akun sudah aktif. Silakan langsung masuk.' });
-      }
-      if (user.otpCode !== otp) {
-        return NextResponse.json({ ok: false, message: 'Kode OTP salah. Periksa kembali 6 digit OTP Anda.' }, { status: 400 });
-      }
-      if (user.otpExpiry && new Date() > user.otpExpiry) {
-        return NextResponse.json({ ok: false, message: 'Kode OTP telah kedaluwarsa. Klik Kirim Ulang OTP.' }, { status: 400 });
-      }
+      const user = await findPendingRegistration(email);
+      if (!user) return fail(OTP_INVALID);
+      if (!(await consumeRateLimit(`otp-try:${user.id}`, 5, 60))) return tooMany();
+      if (!isOtpValid(user, otp)) return fail(OTP_INVALID);
 
       await prisma.user.update({
         where: { id: user.id },
-        data: { statusData: 'ACTIVE', otpCode: '', otpExpiry: null },
+        data: { statusData: 'PENDING_ADMIN', otpCode: '', otpExpiry: null },
       });
-
       await appendAuditLog(
         user.kodeUser,
         user.namaBelakang,
-        'Aktivasi Akun OTP',
+        'Verifikasi Email Pendaftaran',
         user.kodeUser,
-        `Pendaftaran akun ${email} terverifikasi OTP dan aktif`
+        `Email ${email} terverifikasi, menunggu persetujuan Admin`
       );
-
       return NextResponse.json({
         ok: true,
-        message: 'Verifikasi OTP berhasil! Akun Anda kini aktif, silakan masuk ke PERDANA.',
+        message: 'Email terverifikasi. Akun Anda dapat dipakai setelah disetujui Admin.',
       });
     }
 
-    // =========================================================================
-    // 4. LUPA SANDI: KIRIM OTP 6 DIGIT
-    // =========================================================================
+    // 4. LUPA SANDI: jawaban selalu sama agar tidak membocorkan akun mana yang terdaftar
     if (action === 'requestOtp') {
-      const identifier = String(body.email || body.username || '').trim().toLowerCase();
-      if (!identifier) {
-        return NextResponse.json({ ok: false, message: 'Masukkan email atau nama pengguna terdaftar.' }, { status: 400 });
-      }
+      const identifier = clean(body.email || body.username);
+      if (!identifier) return fail('Masukkan email atau nama pengguna terdaftar.');
+      if (!(await consumeRateLimit(`otp-ip:${ip}`, 30, 60))) return tooMany();
 
-      const activeUsers = await prisma.user.findMany({
-        where: { statusData: { not: 'DELETED' } },
-      });
-      const user = activeUsers.find((u) => {
-        const candidates = [u.email, u.namaBelakang, u.namaLengkap, u.gigit, u.kodeUser]
-          .map((v) => String(v || '').trim().toLowerCase())
-          .filter((v) => v && v !== '-');
-        return candidates.includes(identifier);
-      });
-
-      if (!user) {
-        return NextResponse.json(
-          { ok: false, message: 'Akun tidak ditemukan. Periksa kembali email atau nama pengguna Anda.' },
-          { status: 404 }
-        );
-      }
-
-      const otpCode = generateOtp6();
-      const otpExpiry = new Date(Date.now() + 10 * 60000);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { otpCode, otpExpiry },
-      });
-
-      const targetEmail = user.email && user.email.includes('@') ? user.email : '';
-      const mail = targetEmail
-        ? await trySendOtpEmail(targetEmail, user.namaLengkap, otpCode, 'reset')
-        : { configured: false, sent: false };
-
-      if (mail.configured && !mail.sent) {
-        return NextResponse.json({
-          ok: false,
-          message: `Gagal mengirim email OTP ke ${targetEmail} (${mail.error || 'Error'}).`,
+      const user = await findActiveUser(identifier);
+      if (user && hasDeliverableEmail(user.email) && (await consumeRateLimit(`otp-send:${user.id}`, 5, 60))) {
+        const otpCode = generateOtp6();
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { otpCode, otpExpiry: otpExpiryFromNow() },
         });
+        await sendOtp(user.email, user.namaLengkap, otpCode, 'reset');
       }
-
       return NextResponse.json({
         ok: true,
-        emailSent: mail.sent,
-        otpPreview: mail.sent ? undefined : otpCode,
-        resolvedEmail: targetEmail || user.namaBelakang,
-        message: mail.sent
-          ? `Kode OTP atur ulang sandi telah dikirim ke ${targetEmail} (Berlaku 10 menit).`
-          : `Mode simulasi (SMTP belum disetel): Kode OTP Anda ${otpCode} (Berlaku 10 menit).`,
+        message:
+          'Jika akun terdaftar dengan email aktif, kode OTP sudah dikirim ke email tersebut (berlaku 10 menit). Bila tidak menerima kode, minta Admin mereset kata sandi Anda.',
       });
     }
 
-    // =========================================================================
     // 5. ATUR ULANG KATA SANDI DENGAN OTP
-    // =========================================================================
     if (action === 'resetPassword') {
-      const identifier = String(body.email || body.username || '').trim().toLowerCase();
+      const identifier = clean(body.email || body.username);
       const otp = String(body.otp || '').trim();
       const newPassword = String(body.newPassword || '');
+      if (!identifier || !otp || !newPassword) return fail('Semua kolom wajib diisi.');
+      const passwordError = validateNewPassword(newPassword);
+      if (passwordError) return fail(passwordError);
+      if (!(await consumeRateLimit(`otp-ip:${ip}`, 30, 60))) return tooMany();
 
-      if (!identifier || !otp || !newPassword) {
-        return NextResponse.json({ ok: false, message: 'Semua kolom wajib diisi.' }, { status: 400 });
-      }
-      if (newPassword.length < 6) {
-        return NextResponse.json({ ok: false, message: 'Kata sandi baru minimal 6 karakter.' }, { status: 400 });
-      }
+      const user = await findActiveUser(identifier);
+      if (!user) return fail(OTP_INVALID);
+      if (!(await consumeRateLimit(`otp-try:${user.id}`, 5, 60))) return tooMany();
+      if (!isOtpValid(user, otp)) return fail(OTP_INVALID);
 
-      const activeUsers = await prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } });
-      const user = activeUsers.find((u) => {
-        const candidates = [u.email, u.namaBelakang, u.namaLengkap, u.gigit, u.kodeUser]
-          .map((v) => String(v || '').trim().toLowerCase())
-          .filter((v) => v && v !== '-');
-        return candidates.includes(identifier);
-      });
-
-      if (!user) {
-        return NextResponse.json({ ok: false, message: 'Akun tidak ditemukan.' }, { status: 404 });
-      }
-      if (user.otpCode !== otp) {
-        return NextResponse.json({ ok: false, message: 'Kode OTP salah. Periksa kembali kode OTP Anda.' }, { status: 400 });
-      }
-      if (user.otpExpiry && new Date() > user.otpExpiry) {
-        return NextResponse.json({ ok: false, message: 'Kode OTP telah kedaluwarsa. Minta kode OTP baru.' }, { status: 400 });
-      }
-
-      const passwordHash = await hashPassword(newPassword);
       await prisma.user.update({
         where: { id: user.id },
-        data: {
-          passwordHash,
-          otpCode: '',
-          otpExpiry: null,
-          statusData: user.statusData === 'PENDING_OTP' ? 'ACTIVE' : user.statusData,
-        },
+        data: { passwordHash: await hashPassword(newPassword), otpCode: '', otpExpiry: null },
       });
-
+      await clearRateLimit(`otp-try:${user.id}`);
       await appendAuditLog(
         user.kodeUser,
         user.namaBelakang,
@@ -374,44 +320,37 @@ export async function POST(req: NextRequest) {
         user.kodeUser,
         `Kata sandi akun ${user.namaLengkap} berhasil diatur ulang via OTP`
       );
-
       return NextResponse.json({
         ok: true,
         message: 'Kata sandi berhasil diatur ulang! Silakan masuk dengan kata sandi baru.',
       });
     }
 
-    // =========================================================================
-    // 6. LOGIN
-    // =========================================================================
-    const username = String(body.username || body.email || '').trim();
+    // 6. LOGIN (termasuk penggantian wajib sandi bawaan)
+    if (action !== 'login' && action !== 'replaceDefaultPassword') {
+      return fail('Aksi autentikasi tidak dikenali.');
+    }
+    const username = clean(body.username || body.email);
     const password = String(body.password || '');
+    if (!username || !password) return fail('Masukkan nama pengguna / email dan kata sandi.');
 
-    if (!username || !password) {
-      return NextResponse.json(
-        { ok: false, message: 'Masukkan nama pengguna / email dan kata sandi.' },
-        { status: 400 }
-      );
-    }
+    const throttleKey = `login:${ip}:${username.slice(0, 100)}`;
+    const allowed =
+      (await consumeRateLimit(throttleKey, 10, 15)) && (await consumeRateLimit(`login-ip:${ip}`, 100, 15));
+    if (!allowed) return tooMany();
 
-    const cleanInput = username.toLowerCase();
-    const activeUsers = await prisma.user.findMany({
+    const candidates = await prisma.user.findMany({
       where: { statusData: { not: 'DELETED' } },
+      orderBy: { id: 'asc' },
     });
-
-    const matched = activeUsers.find((u) => {
-      const candidates = [u.namaBelakang, u.namaLengkap, u.gigit, u.email, u.kodeUser]
-        .map((v) => String(v || '').trim().toLowerCase())
-        .filter((v) => v && v !== '-');
-      return candidates.includes(cleanInput);
-    });
-
-    if (!matched) {
-      return NextResponse.json(
-        { ok: false, message: 'Nama pengguna atau kata sandi tidak valid.' },
-        { status: 401 }
-      );
+    // Akun aktif didahulukan supaya pendaftar baru tidak bisa menghalangi login pegawai lama.
+    const matched =
+      candidates.find((u) => u.statusData === 'ACTIVE' && loginIdentifiers(u).includes(username)) ||
+      candidates.find((u) => loginIdentifiers(u).includes(username));
+    if (!matched || !(await verifyPassword(password, matched.passwordHash))) {
+      return fail('Nama pengguna atau kata sandi tidak valid.', 401);
     }
+    await clearRateLimit(throttleKey);
 
     if (matched.statusData === 'PENDING_OTP') {
       return NextResponse.json(
@@ -424,36 +363,53 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
-
-    const valid = await verifyPassword(password, matched.passwordHash);
-    if (!valid) {
-      return NextResponse.json(
-        { ok: false, message: 'Nama pengguna atau kata sandi tidak valid.' },
-        { status: 401 }
-      );
+    if (matched.statusData !== 'ACTIVE') {
+      return fail('Akun Anda masih menunggu persetujuan Admin.', 403);
     }
 
-    const role = normalizeRoleName(matched.peranSistem);
+    let passwordHash = matched.passwordHash;
+    if (isDefaultPassword(password)) {
+      if (action !== 'replaceDefaultPassword') {
+        return NextResponse.json(
+          {
+            ok: false,
+            needsNewPassword: true,
+            message: 'Akun ini masih memakai kata sandi bawaan. Buat kata sandi baru untuk melanjutkan.',
+          },
+          { status: 403 }
+        );
+      }
+      const newPassword = String(body.newPassword || '');
+      const passwordError = validateNewPassword(newPassword);
+      if (passwordError) return fail(passwordError);
+      passwordHash = await hashPassword(newPassword);
+      await prisma.user.update({ where: { id: matched.id }, data: { passwordHash } });
+      await appendAuditLog(
+        matched.kodeUser,
+        matched.namaBelakang,
+        'Ganti Sandi Bawaan',
+        matched.kodeUser,
+        `Kata sandi bawaan akun ${matched.namaLengkap} diganti saat login`
+      );
+    }
 
     const sessionUser: SessionUser = {
       id: matched.id,
       kodeUser: matched.kodeUser,
       nama: matched.namaBelakang || matched.namaLengkap,
       namaLengkap: matched.namaLengkap,
-      role,
+      role: normalizeRoleName(matched.peranSistem),
       email: matched.email,
       isKomisaris: matched.isKomisaris,
     };
-
-    await setSessionCookie(sessionUser);
+    await setSessionCookie(matched.id, passwordHash);
     await appendAuditLog(
       matched.kodeUser,
       sessionUser.nama,
       'Login',
       matched.kodeUser,
-      `User ${sessionUser.nama} (${role}) berhasil login ke sistem`
+      `User ${sessionUser.nama} (${sessionUser.role}) berhasil login ke sistem`
     );
-
     return NextResponse.json({
       ok: true,
       message: `Selamat datang kembali, ${sessionUser.nama}!`,

@@ -23,3 +23,6 @@
 
 - Admin dapat mengatur menu yang dapat diakses oleh peran `Admin`, `Sekretaris`, dan `Pegawai` melalui menu **Pengaturan**.
 - Seluruh kata sandi dienkripsi menggunakan **bcrypt** dan setiap aksi penting tercatat di **Audit Log**.
+- Pendaftar baru harus memverifikasi email, lalu disetujui Admin di menu **Data Pegawai**.
+- Wewenang menyetujui mengikuti **Peran Sistem**, bukan teks jabatan. Pengaju pembayaran tidak dapat menyetujui pengajuannya sendiri.
+- Kata sandi bawaan wajib diganti saat login. **Reset** menghasilkan kata sandi sementara yang hanya tampil sekali.

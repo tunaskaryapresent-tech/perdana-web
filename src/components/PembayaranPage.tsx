@@ -666,7 +666,7 @@ export default function PembayaranPage({
                       <Eye className="w-3.5 h-3.5" /> Rincian
                     </button>
 
-                    {isPpkUser(currentUser || { role: userRole }, item) && item.status.startsWith('Menunggu') && (
+                    {isPpkUser(currentUser || { role: userRole }) && item.status.startsWith('Menunggu') && (
                       <>
                         <button
                           type="button"

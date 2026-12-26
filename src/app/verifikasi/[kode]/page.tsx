@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { CheckCircle2, Clock, MapPin, ShieldCheck, Users, XCircle } from 'lucide-react';
+import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import {
   cariUserDiList,
@@ -19,6 +20,7 @@ export default async function VerifikasiDokumenPage({
   params: Promise<{ kode: string }>;
 }) {
   const { kode } = await params;
+  const session = await getSessionUser();
   const cleanKode = decodeURIComponent(kode || '').trim().toUpperCase();
 
   const trip = await prisma.pengajuan.findFirst({
@@ -56,7 +58,7 @@ export default async function VerifikasiDokumenPage({
   }
 
   const [usersRaw, laporanList, pembayaranMatch] = await Promise.all([
-    prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } }),
+    prisma.user.findMany({ where: { statusData: 'ACTIVE' } }),
     prisma.laporan.findMany({
       where: { pengajuanIds: { contains: trip.kodePengajuan } },
       orderBy: { id: 'desc' },
@@ -170,6 +172,13 @@ export default async function VerifikasiDokumenPage({
             </div>
           </div>
 
+          {!session && (
+            <p className="text-xs text-slate-600">
+              Rincian kegiatan dan pelaksana hanya ditampilkan setelah masuk ke PERDANA.
+            </p>
+          )}
+
+          {session && (
           <div className="space-y-3 text-sm">
             <div>
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kegiatan</p>
@@ -259,6 +268,7 @@ export default async function VerifikasiDokumenPage({
               </div>
             </div>
           </div>
+          )}
 
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span>Diterbitkan secara elektronik melalui PERDANA</span>

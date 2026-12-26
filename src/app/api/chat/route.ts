@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.user.findMany({
-        where: { statusData: { not: 'DELETED' } },
+        where: { statusData: 'ACTIVE' },
         select: { id: true, namaBelakang: true, namaLengkap: true, jabatan: true, avatarDocId: true },
       }),
     ]);
@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, message: 'Pilih pegawai tujuan chat pribadi.' }, { status: 400 });
       }
       const targetUser = await prisma.user.findUnique({ where: { id: targetUserId } });
-      if (!targetUser || targetUser.statusData === 'DELETED') {
+      if (!targetUser || targetUser.statusData !== 'ACTIVE') {
         return NextResponse.json({ ok: false, message: 'Pegawai tidak ditemukan.' }, { status: 404 });
       }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { detectDocumentMime } from '@/lib/document-type';
 
 export async function GET(
   _req: NextRequest,
@@ -24,10 +25,13 @@ export async function GET(
     }
 
     const buffer = Buffer.from(doc.contentBase64, 'base64');
+    // Berkas lama dengan jenis lain (mis. HTML) hanya boleh diunduh, tidak dibuka di browser.
+    const mimeType = detectDocumentMime(buffer);
     return new NextResponse(buffer, {
       headers: {
-        'Content-Type': doc.mimeType || 'application/octet-stream',
-        'Content-Disposition': `inline; filename="${encodeURIComponent(doc.fileName)}"`,
+        'Content-Type': mimeType || 'application/octet-stream',
+        'Content-Disposition': `${mimeType ? 'inline' : 'attachment'}; filename="${encodeURIComponent(doc.fileName)}"`,
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, max-age=3600',
       },
     });

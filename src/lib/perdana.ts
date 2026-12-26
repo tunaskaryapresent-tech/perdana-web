@@ -553,73 +553,37 @@ export function isAdminUser(user: OfficialCheckUser | null | undefined): boolean
   return user.peranSistem === 'Admin' || user.role === 'Admin';
 }
 
+/*
+ * Wewenang hanya berasal dari Peran Sistem dan NIP, yang keduanya cuma bisa diisi Admin.
+ * Teks jabatan, nama, dan data pada formulir pembayaran tidak boleh memberi wewenang.
+ */
 export function isKetuaUser(user: OfficialCheckUser | null | undefined): boolean {
   if (!user) return false;
-  if (user.peranSistem === 'Ketua' || user.role === 'Ketua') return true;
-  const jab = String(user.jabatan || '').toUpperCase();
-  const tk = String(user.tingkatJabatan || '').toUpperCase();
-  return jab.includes('KETUA') || tk.includes('KETUA');
+  return user.peranSistem === 'Ketua' || user.role === 'Ketua';
 }
 
 export function isSekretarisUser(user: OfficialCheckUser | null | undefined): boolean {
   if (!user) return false;
-  if (user.peranSistem === 'Sekretaris' || user.role === 'Sekretaris') return true;
-  const jab = String(user.jabatan || '').toUpperCase();
-  const tk = String(user.tingkatJabatan || '').toUpperCase();
-  return jab.includes('SEKRETARIS') || tk.includes('SEKRETARIS');
+  return user.peranSistem === 'Sekretaris' || user.role === 'Sekretaris';
 }
 
-export function isPpkUser(
-  user: OfficialCheckUser | null | undefined,
-  pembayaran?: { namaPpk?: string; nipPpk?: string } | null
-): boolean {
-  if (!user) return false;
-  if (user.peranSistem === 'PPK' || user.role === 'PPK') return true;
-  const jab = String(user.jabatan || '').toUpperCase();
-  const tk = String(user.tingkatJabatan || '').toUpperCase();
-  if (jab.includes('PPK') || tk.includes('PPK') || jab.includes('PEJABAT PEMBUAT KOMITMEN')) {
-    return true;
-  }
+function hasNip(user: OfficialCheckUser, nip: string): boolean {
   const userNip = normalizeNipClean(user.gigit);
-  const targetNip = normalizeNipClean(pembayaran?.nipPpk || SATKER_CONFIG.defaultPpkNip);
-  if (userNip && targetNip && userNip === targetNip) return true;
-
-  const defaultNip = normalizeNipClean(SATKER_CONFIG.defaultPpkNip);
-  if (userNip && defaultNip && userNip === defaultNip) return true;
-
-  const userName = normalizeIdentityClean(user.namaLengkap || '');
-  const targetName = normalizeIdentityClean(pembayaran?.namaPpk || SATKER_CONFIG.defaultPpkName);
-  const defaultName = normalizeIdentityClean(SATKER_CONFIG.defaultPpkName);
-  if (userName && ((targetName && userName === targetName) || (defaultName && userName === defaultName))) {
-    return true;
-  }
-  return false;
+  return Boolean(userNip) && userNip === normalizeNipClean(nip);
 }
 
-export function isBendaharaUser(
-  user: OfficialCheckUser | null | undefined,
-  pembayaran?: { namaBendahara?: string; nipBendahara?: string } | null
-): boolean {
+export function isPpkUser(user: OfficialCheckUser | null | undefined): boolean {
   if (!user) return false;
-  if (user.peranSistem === 'Bendahara' || user.role === 'Bendahara') return true;
-  const jab = String(user.jabatan || '').toUpperCase();
-  const tk = String(user.tingkatJabatan || '').toUpperCase();
-  if (jab.includes('BENDAHARA') || tk.includes('BENDAHARA')) return true;
+  return user.peranSistem === 'PPK' || user.role === 'PPK' || hasNip(user, SATKER_CONFIG.defaultPpkNip);
+}
 
-  const userNip = normalizeNipClean(user.gigit);
-  const targetNip = normalizeNipClean(pembayaran?.nipBendahara || SATKER_CONFIG.defaultBendaharaNip);
-  if (userNip && targetNip && userNip === targetNip) return true;
-
-  const defaultNip = normalizeNipClean(SATKER_CONFIG.defaultBendaharaNip);
-  if (userNip && defaultNip && userNip === defaultNip) return true;
-
-  const userName = normalizeIdentityClean(user.namaLengkap || '');
-  const targetName = normalizeIdentityClean(pembayaran?.namaBendahara || SATKER_CONFIG.defaultBendaharaName);
-  const defaultName = normalizeIdentityClean(SATKER_CONFIG.defaultBendaharaName);
-  if (userName && ((targetName && userName === targetName) || (defaultName && userName === defaultName))) {
-    return true;
-  }
-  return false;
+export function isBendaharaUser(user: OfficialCheckUser | null | undefined): boolean {
+  if (!user) return false;
+  return (
+    user.peranSistem === 'Bendahara' ||
+    user.role === 'Bendahara' ||
+    hasNip(user, SATKER_CONFIG.defaultBendaharaNip)
+  );
 }
 
 /**

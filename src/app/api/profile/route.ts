@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getSessionUser, hashPassword, verifyPassword } from '@/lib/auth';
+import { getSessionUser, hashPassword, setSessionCookie, verifyPassword } from '@/lib/auth';
+import { validateNewPassword } from '@/lib/password';
 import { appendAuditLog } from '@/lib/app-data';
 
 export async function POST(req: NextRequest) {
@@ -42,6 +43,19 @@ export async function POST(req: NextRequest) {
       if (!email || !telepon) {
         return NextResponse.json({ ok: false, message: 'Email dan nomor telepon wajib diisi.' }, { status: 400 });
       }
+      if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) {
+        return NextResponse.json({ ok: false, message: 'Format alamat email tidak valid.' }, { status: 400 });
+      }
+      const emailOwner = await prisma.user.findFirst({
+        where: {
+          email: { equals: email, mode: 'insensitive' },
+          id: { not: user.id },
+          statusData: { not: 'DELETED' },
+        },
+      });
+      if (emailOwner) {
+        return NextResponse.json({ ok: false, message: 'Email ini sudah dipakai akun lain.' }, { status: 400 });
+      }
       await prisma.user.update({
         where: { id: user.id },
         data: { email, telepon },
@@ -56,8 +70,9 @@ export async function POST(req: NextRequest) {
       if (!oldPassword || !newPassword) {
         return NextResponse.json({ ok: false, message: 'Kata sandi lama dan baru wajib diisi.' }, { status: 400 });
       }
-      if (newPassword.length < 4) {
-        return NextResponse.json({ ok: false, message: 'Kata sandi baru minimal 4 karakter.' }, { status: 400 });
+      const passwordError = validateNewPassword(newPassword);
+      if (passwordError) {
+        return NextResponse.json({ ok: false, message: passwordError }, { status: 400 });
       }
 
       const validOld = await verifyPassword(oldPassword, user.passwordHash);
@@ -70,6 +85,7 @@ export async function POST(req: NextRequest) {
         where: { id: user.id },
         data: { passwordHash },
       });
+      await setSessionCookie(user.id, passwordHash);
       await appendAuditLog(user.kodeUser, user.namaBelakang, 'Update Password', user.kodeUser, 'Kata sandi akun berhasil diubah');
       return NextResponse.json({ ok: true, message: 'Kata sandi berhasil diperbarui.' });
     }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser, hashPassword } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { generateTemporaryPassword, validateNewPassword } from '@/lib/password';
 import { DAFTAR_PEGAWAI_RESMI } from '@/lib/seed-data';
 
 export async function POST(req: NextRequest) {
@@ -18,9 +19,11 @@ export async function POST(req: NextRequest) {
     const action = String(body.action || 'create');
 
     if (action === 'syncOfficial') {
-      const existing = await prisma.user.findMany();
-      const staffPass = process.env.DEFAULT_STAFF_PASSWORD || 'kpu';
-      const staffHash = await hashPassword(staffPass);
+      const existing = await prisma.user.findMany({
+        where: { statusData: { notIn: ['PENDING_OTP', 'PENDING_ADMIN'] } },
+      });
+      // Akun baru dikunci dengan sandi acak; Admin memberi sandi lewat tombol Reset.
+      const staffHash = await hashPassword(generateTemporaryPassword(32));
       let inserted = 0;
       let updated = 0;
 
@@ -106,9 +109,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, message: `Pegawai ${target.namaLengkap} berhasil dinonaktifkan.` });
     }
 
+    if (action === 'approveRegistration') {
+      const id = Number(body.id);
+      const { count } = await prisma.user.updateMany({
+        where: { id, statusData: 'PENDING_ADMIN' },
+        data: { statusData: 'ACTIVE', peranSistem: 'Pegawai' },
+      });
+      if (count === 0) {
+        return NextResponse.json({ ok: false, message: 'Pendaftar tidak ditemukan atau sudah diproses.' }, { status: 404 });
+      }
+      const approved = await prisma.user.findUniqueOrThrow({ where: { id } });
+      await appendAuditLog(session.kodeUser, session.nama, 'Setujui Pendaftaran', approved.kodeUser, `Mengaktifkan akun ${approved.namaLengkap}`);
+      return NextResponse.json({ ok: true, message: `Akun ${approved.namaLengkap} aktif dengan peran Pegawai.` });
+    }
+
     if (action === 'resetPassword') {
       const id = Number(body.id);
-      const newPassword = String(body.newPassword || process.env.DEFAULT_STAFF_PASSWORD || 'kpu');
+      const newPassword = generateTemporaryPassword();
       const target = await prisma.user.findUnique({ where: { id } });
       if (!target) return NextResponse.json({ ok: false, message: 'Pegawai tidak ditemukan.' }, { status: 404 });
       const passwordHash = await hashPassword(newPassword);
@@ -116,7 +133,8 @@ export async function POST(req: NextRequest) {
       await appendAuditLog(session.kodeUser, session.nama, 'Reset Kata Sandi', target.kodeUser, `Kata sandi ${target.namaLengkap} direset`);
       return NextResponse.json({
         ok: true,
-        message: `Kata sandi ${target.namaLengkap} berhasil direset menjadi "${newPassword}".`,
+        temporaryPassword: newPassword,
+        message: `Kata sandi ${target.namaLengkap} berhasil direset.`,
       });
     }
 
@@ -158,6 +176,8 @@ export async function POST(req: NextRequest) {
 
       const pwd = String(body.password || '').trim();
       if (pwd) {
+        const passwordError = validateNewPassword(pwd);
+        if (passwordError) return NextResponse.json({ ok: false, message: passwordError }, { status: 400 });
         updateData.passwordHash = await hashPassword(pwd);
       }
 
@@ -167,7 +187,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Create new employee
-    const password = String(body.password || process.env.DEFAULT_STAFF_PASSWORD || 'kpu').trim();
+    const password = String(body.password || '').trim();
+    const passwordError = validateNewPassword(password);
+    if (passwordError) return NextResponse.json({ ok: false, message: passwordError }, { status: 400 });
     const passwordHash = await hashPassword(password);
     const kodeUser = await generateNextCode('user', 'USR');
 

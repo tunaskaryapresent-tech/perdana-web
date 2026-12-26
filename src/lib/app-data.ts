@@ -171,10 +171,14 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     prisma.laporan.findMany({ orderBy: { id: 'desc' } }),
     prisma.pembayaran.findMany({ orderBy: { id: 'desc' } }),
     prisma.roleAccess.findMany(),
-    prisma.auditLog.findMany({ orderBy: { id: 'desc' }, take: 120 }),
+    prisma.auditLog.findMany({
+      where: session?.role === 'Admin' ? {} : { userId: session?.kodeUser || '' },
+      orderBy: { id: 'desc' },
+      take: 120,
+    }),
   ]);
 
-  const pegawai: PegawaiItem[] = usersRaw.map((u) => {
+  const toPegawaiItem = (u: (typeof usersRaw)[number]): PegawaiItem => {
     const peranSistem: RoleName = normalizeRoleName(u.peranSistem);
     return {
       id: u.id,
@@ -194,7 +198,13 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
       statusData: u.statusData,
       avatarDocId: u.avatarDocId ?? null,
     };
-  });
+  };
+  const pegawai = usersRaw.filter((u) => u.statusData === 'ACTIVE').map(toPegawaiItem);
+  // Pendaftar baru hanya terlihat oleh Admin sampai disetujui.
+  const pendaftar =
+    session?.role === 'Admin'
+      ? usersRaw.filter((u) => u.statusData === 'PENDING_ADMIN').map(toPegawaiItem)
+      : [];
 
   const pengajuan: PengajuanItem[] = pengajuanRaw.map((p) => ({
     id: p.id,
@@ -317,6 +327,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     satker: SATKER_CONFIG,
     currentUser,
     pegawai,
+    pendaftar,
     pengajuan,
     laporan,
     pembayaran,

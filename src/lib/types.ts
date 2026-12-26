@@ -180,6 +180,8 @@ export interface AppDataPayload {
   satker: SatkerConfig;
   currentUser: PegawaiItem | null;
   pegawai: PegawaiItem[];
+  /** Pendaftar yang menunggu persetujuan (hanya terisi untuk Admin). */
+  pendaftar: PegawaiItem[];
   pengajuan: PengajuanItem[];
   laporan: LaporanItem[];
   pembayaran: PembayaranItem[];
