@@ -7,6 +7,8 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
+assert.ok(process.env.CI, 'Uji ini mengubah pengaturan Windows, jadi hanya untuk GitHub Actions.');
+
 const HOME = 'https://perdana-web.vercel.app/';
 const setup = path.resolve('bin/PERDANA-Setup.exe');
 const installDir = path.join(process.env.LOCALAPPDATA, 'Programs', 'PERDANA');
@@ -41,8 +43,13 @@ async function waitFor(check, what) {
   throw new Error(`Tidak tercapai dalam 30 detik: ${what}`, { cause: lastError });
 }
 
-const start = (browserArgs) =>
-  spawn(exe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: browserArgs } });
+// WebView2 mengabaikan variabel lingkungan saat aplikasi berjalan sebagai administrator, seperti di GitHub Actions.
+const ARGS_POLICY = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+
+function start(browserArgs) {
+  execFileSync('reg', ['add', ARGS_POLICY, '/v', 'PERDANA.exe', '/t', 'REG_SZ', '/d', browserArgs, '/f']);
+  return spawn(exe);
+}
 
 async function close(app) {
   powershell(`(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`);
