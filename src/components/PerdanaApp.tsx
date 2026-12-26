@@ -803,12 +803,6 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="md:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/90 border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.04)] min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#811317] shrink-0" />
-              <span className="text-xs font-extrabold tracking-wide text-[#811317] truncate">
-                PERDANA
-              </span>
-            </div>
             {!isDasbor && (
               <span className="hidden md:block text-sm font-semibold text-slate-600 truncate">
                 {activeNavTitle}
