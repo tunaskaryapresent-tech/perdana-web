@@ -6,12 +6,13 @@
 2. **Pengajuan Perjalanan Dinas**:
    - Pegawai/Operator mengisi formulir pada menu **Pengajuan → Buat Pengajuan**.
    - Sistem memeriksa **bentrok jadwal** secara real-time untuk seluruh peserta terpilih.
-   - Kategori **Sekretariat** masuk antrean *Menunggu Sekretaris* (dapat disetujui Sekretaris atau Admin); kategori **Komisioner** masuk antrean *Menunggu Admin*.
+   - Kategori **Sekretariat** masuk antrean *Menunggu Sekretaris* (dapat disetujui Sekretaris atau Admin); kategori **Komisioner** masuk antrean *Menunggu Admin* (dapat disetujui Ketua atau Admin).
+   - Pejabat yang berwenang menerima **email** setiap ada pengajuan baru atau yang diajukan ulang, asalkan email aslinya sudah diisi di menu **Profil**. Alamat bawaan @kpu.go.id tidak dikirimi email.
    - Setelah disetujui, sistem menerbitkan **Nomor ST & SPPD otomatis** dan dokumen **ST** serta **SPPD** per peserta siap dicetak/simpan PDF.
    - ST yang sudah terbit dibatalkan lewat tombol **Batalkan ST** di halaman Detail, dengan alasan, oleh pejabat yang berwenang menyetujuinya atau Admin. Statusnya menjadi **Dibatalkan**; nomor dan riwayatnya tetap tersimpan. ST yang pembayarannya masih berjalan atau sudah disetujui tidak bisa dibatalkan.
 3. **Laporan Perjalanan Dinas**:
    - Setelah kegiatan selesai, pilih 1–2 perjalanan disetujui pada menu **Laporan Perjalanan → Buat Laporan Baru**.
-   - Lengkapi uraian kegiatan dan unggah foto dokumentasi (wajib) beserta bukti hotel/BBM (opsional).
+   - Lengkapi uraian kegiatan dan unggah foto kegiatan (2 foto wajib, foto ke-3 opsional; JPG, PNG, atau WEBP) beserta bukti hotel/BBM (opsional).
    - Cetak **Draft Laporan**, tanda tangani basah, lalu unggah hasil pindai melalui tombol **Upload Scan TTD Basah** agar status berubah menjadi **Selesai (Telah di-TTD)**.
 4. **Pembayaran (RPD & Kuitansi PMK SBM)**:
    - Hanya perjalanan dengan Laporan **Selesai (Telah di-TTD)** yang muncul di menu **Pembayaran → Ajukan Pembayaran Baru**.

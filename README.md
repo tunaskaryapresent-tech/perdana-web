@@ -16,7 +16,7 @@ Dimigrasi penuh dari **Google Apps Script + Google Sheets / Baserow** ke arsitek
 4. **Pembayaran Perjalanan Dinas (PMK SBM)**:
    - Terkunci otomatis hingga Laporan TTD Basah berstatus Selesai.
    - Pembebanan anggaran **APBN (DIPA KPU)**, **Dana Hibah Pilkada (NPHD)**, dan **Hibah Pemprov**, pemilihan MAK (`524111`–`521219`), rincian 5 komponen biaya PMK SBM per peserta, kalkulasi Grand Total + *terbilang*, serta cetak **RPD** dan **Kuitansi** resmi per peserta.
-5. **Laporan Perjalanan Dinas**: Penggabungan 1–2 perjalanan disetujui, penyusun format deskripsi resmi, unggah dokumentasi & bukti hotel/transport ke PostgreSQL, cetak **Draft Laporan** (dengan foto tersemat), serta unggah **Scan TTD Basah (PDF)**.
+5. **Laporan Perjalanan Dinas**: Penggabungan 1–2 perjalanan disetujui, penyusun format deskripsi resmi, unggah 2–3 foto kegiatan & bukti hotel/transport ke PostgreSQL, cetak **Draft Laporan** (dengan foto tersemat), serta unggah **Scan TTD Basah (PDF)**.
 6. **Analitik & Rekapitulasi (Format BPK)**: Filter mingguan/bulanan/tahunan, grafik frekuensi, ekspor **Excel BPK 21 kolom** (header 2 baris ter-merge + baris `TOTAL KESELURUHAN`), dan cetak **PDF Rekap BPK**.
 7. **Lacak Pengajuan**: Linimasa real-time 4 tahapan dari pengajuan hingga pencairan pembayaran.
 8. **Pengaturan Hak Akses (RBAC)**: Matriks hak akses dinamis (`Admin`, `Sekretaris`, `Pegawai` × 9 menu) tersimpan di PostgreSQL.
@@ -60,6 +60,22 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres npm tes
 ## Aplikasi Android
 
 Workflow **Build PERDANA Android APK** membutuhkan secret `PERDANA_KEYSTORE_BASE64` dan `PERDANA_KEYSTORE_PASS`. Simpan cadangannya: tanpa kunci yang sama, pembaruan tidak bisa dipasang di atas versi lama. Naikkan `versionCode` di setiap rilis.
+
+## Aplikasi Windows
+
+Kode ada di `windows-app/`: jendela WebView2 yang memuat situs PERDANA, jadi pembaruan situs langsung berlaku tanpa memasang ulang. Workflow **Build PERDANA Windows** membuat `PERDANA-Setup.exe`, mencobanya di Windows, dan menerbitkannya di GitHub Releases setelah masuk ke `main`. Naikkan `<Version>` di `Perdana.csproj` di setiap rilis.
+
+Membuat pemasang di komputer sendiri (butuh .NET SDK 8 dan NSIS):
+
+```bash
+cd windows-app
+dotnet build -c Release
+makensis -DVERSION=1.0.0 installer.nsi
+```
+
+## iPhone dan iPad
+
+Buka situs PERDANA di Safari, ketuk **Bagikan** lalu **Tambah ke Layar Utama**. PERDANA terbuka layar penuh seperti aplikasi biasa.
 
 ## Deploy ke Vercel
 

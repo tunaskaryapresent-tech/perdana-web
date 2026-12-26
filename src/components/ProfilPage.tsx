@@ -263,7 +263,8 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
                   />
                   {!hasDeliverableEmail(user?.email || '') && (
                     <p className="mt-1.5 text-xs text-amber-700">
-                      Isi email asli Anda. Email ini dipakai untuk menerima kode OTP saat lupa kata sandi.
+                      Isi email asli Anda. Email ini dipakai untuk menerima kode OTP saat lupa kata sandi dan
+                      pemberitahuan perjalanan dinas.
                     </p>
                   )}
                 </div>

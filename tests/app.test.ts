@@ -41,9 +41,20 @@ const putuskan = (client: Client, id: number, status = 'Disetujui') =>
 const unggah = (client: Client, base64Data = PDF) =>
   client('/api/documents', { fileName: 'scan.pdf', mimeType: 'application/pdf', base64Data, category: 'SCAN_TTD' });
 
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString('base64');
+
+async function unggahFoto(client: Client, jumlah: number, base64Data = PNG): Promise<number[]> {
+  const ids: number[] = [];
+  for (let i = 0; i < jumlah; i++) {
+    const res = await client('/api/documents', { fileName: `foto${i + 1}.png`, base64Data, category: 'DOKUMENTASI' });
+    assert.equal(res.status, 200, res.text);
+    ids.push(res.body.data.id);
+  }
+  return ids;
+}
+
 async function selesaikanLaporan(client: Client, kodePengajuan: string) {
-  const foto = await unggah(client);
-  const buat = await client('/api/laporan', { pengajuanIds: [kodePengajuan], deskripsi: 'Hasil kegiatan', fotoDocId: foto.body.data.id });
+  const buat = await client('/api/laporan', { pengajuanIds: [kodePengajuan], deskripsi: 'Hasil kegiatan', fotoDocIds: await unggahFoto(client, 2) });
   assert.equal(buat.status, 200, buat.text);
   const laporan = await app.db.laporan.findUniqueOrThrow({ where: { kodeLaporan: buat.body.kodeLaporan } });
   const doc = await unggah(client);
@@ -132,7 +143,7 @@ describe('pembatalan ST', () => {
   test('nomor dan riwayat tetap ada, jadwal peserta kosong lagi, dan peserta diberi tahu', async () => {
     // Alamat bawaan @kpu.go.id tidak pernah dikirimi email.
     await app.db.user.updateMany({ where: { namaBelakang: 'Susanti' }, data: { email: 'susanti@example.com' } });
-    const trip = await buatPengajuan(pegawai, 'Batal', '2027-05-03');
+    const trip = await buatPengajuan(pegawai, 'Batal', '2027-06-03');
     assert.equal((await batalkan(admin, trip.id)).status, 409, 'belum disetujui');
     const { nomorSt } = (await putuskan(sekretaris, trip.id)).body;
 
@@ -140,8 +151,9 @@ describe('pembatalan ST', () => {
     assert.equal((await batalkan(sekretaris, trip.id, '  ')).status, 400);
     const res = await batalkan(sekretaris, trip.id);
     assert.equal(res.status, 200, res.text);
-    assert.match(app.mails.at(-1)!.subject, /Surat Tugas Dibatalkan/);
-    assert.deepEqual(app.mails.at(-1)!.to, ['susanti@example.com']);
+    // Email pengajuan baru dikirim setelah respons, jadi urutannya tidak pasti.
+    const mail = app.mails.find((m) => m.subject.includes('Surat Tugas Dibatalkan'));
+    assert.deepEqual(mail?.to, ['susanti@example.com']);
 
     const batal = await app.db.pengajuan.findUniqueOrThrow({ where: { id: trip.id } });
     assert.deepEqual([batal.status, batal.nomorSt, batal.alasanPembatalan], ['Dibatalkan', nomorSt, 'Kegiatan ditunda']);
@@ -155,12 +167,12 @@ describe('pembatalan ST', () => {
     assert.match(publik, /SURAT TUGAS DIBATALKAN/);
     assert.doesNotMatch(publik, /TERVERIFIKASI|Kegiatan ditunda/);
 
-    const ganti = await buatPengajuan(pegawai, 'Pengganti batal', '2027-05-03');
+    const ganti = await buatPengajuan(pegawai, 'Pengganti batal', '2027-06-03');
     assert.notEqual((await putuskan(sekretaris, ganti.id)).body.nomorSt, nomorSt);
   });
 
   test('Ketua membatalkan ST Komisioner, Sekretaris tidak', async () => {
-    const trip = await buatPengajuan(pegawai, 'Komisioner', '2027-05-04');
+    const trip = await buatPengajuan(pegawai, 'Komisioner', '2027-06-04');
     await putuskan(admin, trip.id);
     await app.db.pengajuan.update({ where: { id: trip.id }, data: { kategori: 'Komisioner' } });
     assert.equal((await batalkan(sekretaris, trip.id)).status, 403);
@@ -171,7 +183,7 @@ describe('pembatalan ST', () => {
   });
 
   test('pembayaran berjalan menahan pembatalan, dan ST batal tidak bisa dibayar', async () => {
-    const trip = await buatPengajuan(pegawai, 'Batal bayar', '2027-05-05');
+    const trip = await buatPengajuan(pegawai, 'Batal bayar', '2027-06-05');
     await putuskan(sekretaris, trip.id);
     await selesaikanLaporan(pegawai, trip.kodePengajuan);
     const { bayar } = await ajukanBayar(bendahara, trip.kodePengajuan);
@@ -185,7 +197,7 @@ describe('pembatalan ST', () => {
     });
     assert.equal(ulang.status, 409, ulang.text);
 
-    const lain = await buatPengajuan(pegawai, 'Batal sebelum bayar', '2027-05-06');
+    const lain = await buatPengajuan(pegawai, 'Batal sebelum bayar', '2027-06-06');
     await putuskan(sekretaris, lain.id);
     await selesaikanLaporan(pegawai, lain.kodePengajuan);
     assert.equal((await batalkan(admin, lain.id)).status, 200);
@@ -193,7 +205,7 @@ describe('pembatalan ST', () => {
   });
 
   test('ST yang sudah dibayar tidak bisa dibatalkan', async () => {
-    const trip = await buatPengajuan(pegawai, 'Sudah dibayar', '2027-05-07');
+    const trip = await buatPengajuan(pegawai, 'Sudah dibayar', '2027-06-07');
     await putuskan(sekretaris, trip.id);
     await selesaikanLaporan(pegawai, trip.kodePengajuan);
     const { bayar } = await ajukanBayar(bendahara, trip.kodePengajuan);
@@ -202,11 +214,70 @@ describe('pembatalan ST', () => {
   });
 });
 
+describe('email pengajuan', () => {
+  const setel = (namaBelakang: string, email: string, peranSistem?: string) =>
+    app.db.user.updateMany({ where: { namaBelakang }, data: { email, ...(peranSistem ? { peranSistem } : {}) } });
+  /** Email dikirim setelah respons, jadi ditunggu sampai muncul di server email tiruan. */
+  const emailUntuk = async (kode: string, jumlah = 1) => {
+    const cari = () => app.mails.filter((m) => m.subject.includes(kode));
+    for (let i = 0; i < 50 && cari().length < jumlah; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(cari().length, jumlah, `email untuk ${kode}`);
+    return cari().at(-1)!;
+  };
+  let semula: { id: number; email: string; peranSistem: string }[];
+
+  before(async () => {
+    semula = await app.db.user.findMany({ select: { id: true, email: true, peranSistem: true } });
+    await setel('Admin', 'admin@example.com');
+    await setel('Kelvin', 'ketua@example.com', 'Ketua');
+  });
+  after(async () => {
+    for (const { id, ...data } of semula) await app.db.user.update({ where: { id }, data });
+  });
+
+  test('Sekretariat ke Sekretaris, atau ke Admin bila Sekretaris belum punya email asli', async () => {
+    const tanpa = await buatPengajuan(pegawai, 'Email 1', '2027-05-01');
+    assert.deepEqual((await emailUntuk(tanpa.kodePengajuan)).to, ['admin@example.com']);
+
+    await setel('Aris', 'sekretaris@example.com');
+    const dengan = await buatPengajuan(pegawai, 'Email <b>2</b>', '2027-05-02');
+    const mail = await emailUntuk(dengan.kodePengajuan);
+    assert.deepEqual(mail.to, ['sekretaris@example.com']);
+    assert.doesNotMatch(mail.html, /<b>2/, 'judul tidak boleh menyisipkan HTML');
+  });
+
+  test('diajukan ulang dan pindah kategori mengirim lagi, edit biasa tidak', async () => {
+    const komisioner = (await app.db.user.findFirstOrThrow({ where: { isKomisaris: true } })).namaLengkap;
+    const trip = await buatPengajuan(pegawai, 'Email 3', '2027-05-03');
+    await emailUntuk(trip.kodePengajuan);
+    const ubah = async (kategori: string, peserta: string) => {
+      const res = await pegawai('/api/pengajuan', {
+        action: 'update', id: trip.id, judul: 'Email 3', tujuan: 'Bogor', kategori,
+        tglBerangkat: '2027-05-03', tglKembali: '2027-05-03', peserta: [peserta],
+      });
+      assert.equal(res.status, 200, res.text);
+    };
+    await ubah('Sekretariat', 'SUSANTI');
+    assert.equal((await putuskan(sekretaris, trip.id, 'Ditolak')).status, 200);
+    await ubah('Sekretariat', 'SUSANTI');
+    assert.match((await emailUntuk(trip.kodePengajuan, 2)).subject, /Pengajuan Ulang/);
+    await ubah('Komisioner', komisioner);
+    assert.deepEqual((await emailUntuk(trip.kodePengajuan, 3)).to.sort(), ['admin@example.com', 'ketua@example.com']);
+  });
+
+  test('pengajuan tetap tersimpan saat email gagal', async () => {
+    app.mail.working = false;
+    const trip = await buatPengajuan(pegawai, 'Email 4', '2027-05-04');
+    await emailUntuk(trip.kodePengajuan);
+    app.mail.working = true;
+    assert.equal(trip.status, 'Menunggu Sekretaris');
+  });
+});
+
 test('laporan hanya selesai oleh pihak terkait dengan scan yang benar', async () => {
   const trip = await buatPengajuan(pegawai, 'Laporan', '2027-03-06');
   await putuskan(sekretaris, trip.id);
-  const foto = await unggah(pegawai);
-  const buat = await pegawai('/api/laporan', { pengajuanIds: [trip.kodePengajuan], deskripsi: 'x', fotoDocId: foto.body.data.id });
+  const buat = await pegawai('/api/laporan', { pengajuanIds: [trip.kodePengajuan], deskripsi: 'x', fotoDocIds: await unggahFoto(pegawai, 2) });
   const { id } = await app.db.laporan.findUniqueOrThrow({ where: { kodeLaporan: buat.body.kodeLaporan } });
   const kirim = (c: Client, finalTtdDocId: number) => c('/api/laporan', { action: 'uploadTtd', id, finalTtdDocId });
 
@@ -214,6 +285,26 @@ test('laporan hanya selesai oleh pihak terkait dengan scan yang benar', async ()
   assert.equal((await kirim(pegawaiLain, (await unggah(pegawaiLain)).body.data.id)).status, 403);
   const html = Buffer.from('<html><script>1</script></html>').toString('base64');
   assert.equal((await unggah(pegawai, html)).status, 400, 'HTML menyamar sebagai PDF');
+});
+
+test('laporan: 2 foto wajib, foto ke-3 opsional', async () => {
+  const trip = await buatPengajuan(pegawai, 'Foto', '2027-05-20');
+  await putuskan(sekretaris, trip.id);
+  const buat = (fotoDocIds: number[]) =>
+    pegawai('/api/laporan', { pengajuanIds: [trip.kodePengajuan], deskripsi: 'x', fotoDocIds });
+  const foto = await unggahFoto(pegawai, 4);
+
+  assert.equal((await buat([])).status, 400);
+  assert.equal((await buat([foto[0]])).status, 400);
+  assert.equal((await buat([foto[0], foto[0]])).status, 400, 'foto yang sama dihitung satu');
+  assert.equal((await buat(foto)).status, 400, 'lebih dari 3');
+  assert.equal((await buat([foto[0], ...(await unggahFoto(pegawai, 1, PDF))])).status, 400, 'PDF bukan foto');
+  assert.equal((await buat([foto[0], ...(await unggahFoto(pegawaiLain, 1))])).status, 400, 'foto milik orang lain');
+
+  const res = await buat([foto[2], foto[0], foto[1]]);
+  assert.equal(res.status, 200, res.text);
+  const laporan = (await data()).laporan.find((l: { kodeLaporan: string }) => l.kodeLaporan === res.body.kodeLaporan);
+  assert.deepEqual([laporan.fotoDocId, laporan.foto2DocId, laporan.foto3DocId], [foto[2], foto[0], foto[1]]);
 });
 
 test('pembayaran: pengaju, nama di formulir, dan Admin tidak bisa menyetujui', async () => {

@@ -78,6 +78,8 @@ export interface LaporanItem {
   deskripsi: string;
   fotoDocId: number | null;
   fotoFileName: string;
+  foto2DocId: number | null;
+  foto3DocId: number | null;
   hotelDocId: number | null;
   hotelFileName: string;
   bensinDocId: number | null;

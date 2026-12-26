@@ -11,10 +11,14 @@ import {
   Save,
   Sparkles,
   Upload,
+  X,
 } from 'lucide-react';
 import { formatTanggalIndo, parseDaftarPeserta } from '@/lib/perdana';
+import { MAX_FOTO_LAPORAN, MIN_FOTO_LAPORAN, fotoLaporanIds } from '@/lib/foto-laporan';
 import { uploadDocumentSafe } from '@/lib/upload';
 import type { LaporanItem, PembayaranItem, PengajuanItem } from '@/lib/types';
+
+const FOTO_KOSONG: (File | null)[] = Array(MAX_FOTO_LAPORAN).fill(null);
 
 interface Props {
   laporan: LaporanItem[];
@@ -37,7 +41,7 @@ export default function LaporanPage({
   const [step, setStep] = useState<1 | 2>(1);
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [deskripsi, setDeskripsi] = useState('');
-  const [fileFoto, setFileFoto] = useState<File | null>(null);
+  const [fileFoto, setFileFoto] = useState<(File | null)[]>(FOTO_KOSONG);
   const [fileHotel, setFileHotel] = useState<File | null>(null);
   const [fileBensin, setFileBensin] = useState<File | null>(null);
   const [fileLain, setFileLain] = useState<File | null>(null);
@@ -135,6 +139,24 @@ export default function LaporanPage({
     onToast('Kerangka deskripsi formal laporan dinas berhasil disusun.');
   }
 
+  function pilihFoto(slot: number, file: File | null) {
+    if (file && !/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      onToast('Foto kegiatan harus berupa JPG, PNG, atau WEBP.', 'error');
+      return;
+    }
+    const sudahDipilih =
+      file &&
+      fileFoto.some(
+        (f, i) =>
+          i !== slot && f?.name === file.name && f.size === file.size && f.lastModified === file.lastModified
+      );
+    if (sudahDipilih) {
+      onToast('Foto ini sudah dipilih. Pilih foto yang berbeda.', 'error');
+      return;
+    }
+    setFileFoto((prev) => prev.map((f, i) => (i === slot ? file : f)));
+  }
+
   async function uploadDoc(file: File, category: string): Promise<{ id: number; fileName: string }> {
     return uploadDocumentSafe(file, category);
   }
@@ -145,14 +167,16 @@ export default function LaporanPage({
       onToast('Pilih minimal 1 perjalanan dinas.', 'error');
       return;
     }
-    if (!fileFoto) {
-      onToast('Dokumentasi kegiatan wajib diunggah.', 'error');
+    const fotoDipilih = fileFoto.filter((f): f is File => f !== null);
+    if (fotoDipilih.length < MIN_FOTO_LAPORAN) {
+      onToast(`Unggah minimal ${MIN_FOTO_LAPORAN} foto kegiatan.`, 'error');
       return;
     }
 
     setSubmitting(true);
     try {
-      const foto = await uploadDoc(fileFoto, 'DOKUMENTASI');
+      const fotoDocIds: number[] = [];
+      for (const file of fotoDipilih) fotoDocIds.push((await uploadDoc(file, 'DOKUMENTASI')).id);
       const hotel = fileHotel ? await uploadDoc(fileHotel, 'HOTEL') : null;
       const bensin = fileBensin ? await uploadDoc(fileBensin, 'BENSIN') : null;
       const lain = fileLain ? await uploadDoc(fileLain, 'LAINNYA') : null;
@@ -165,8 +189,7 @@ export default function LaporanPage({
           pengajuanIds: selectedCodes,
           judulGabungan: [...new Set(selectedTrips.map((t) => t.judul.trim()).filter(Boolean))].join(' & '),
           deskripsi,
-          fotoDocId: foto.id,
-          fotoFileName: foto.fileName,
+          fotoDocIds,
           hotelDocId: hotel?.id || null,
           hotelFileName: hotel?.fileName || '',
           bensinDocId: bensin?.id || null,
@@ -184,7 +207,7 @@ export default function LaporanPage({
       onToast(json.message);
       setSelectedCodes([]);
       setDeskripsi('');
-      setFileFoto(null);
+      setFileFoto(FOTO_KOSONG);
       setFileHotel(null);
       setFileBensin(null);
       setFileLain(null);
@@ -320,16 +343,17 @@ export default function LaporanPage({
                       {l.deskripsi}
                     </p>
                     <div className="flex flex-wrap gap-3 pt-1">
-                      {l.fotoDocId && (
+                      {fotoLaporanIds(l).map((id, idx, semua) => (
                         <a
-                          href={`/api/documents/${l.fotoDocId}`}
+                          key={id}
+                          href={`/api/documents/${id}`}
                           target="_blank"
                           rel="noreferrer"
                           className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" /> Foto Kegiatan
+                          <ExternalLink className="w-3.5 h-3.5" /> Foto Kegiatan{semua.length > 1 ? ` ${idx + 1}` : ''}
                         </a>
-                      )}
+                      ))}
                       {l.hotelDocId && (
                         <a
                           href={`/api/documents/${l.hotelDocId}`}
@@ -536,19 +560,58 @@ export default function LaporanPage({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <label className="block border-2 border-dashed border-red-200 rounded-xl p-4 text-center hover:bg-red-50/40 cursor-pointer">
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
-                      className="hidden"
-                      onChange={(e) => setFileFoto(e.target.files?.[0] || null)}
-                    />
-                    <Upload className="w-5 h-5 text-[#811317] mx-auto mb-1" />
-                    <p className="text-xs font-bold text-slate-700">Dokumentasi *</p>
-                    {fileFoto && <p className="text-[11px] text-slate-500 truncate mt-0.5">{fileFoto.name}</p>}
-                  </label>
+                <div>
+                  <p className="text-xs font-bold text-slate-700 mb-2">
+                    Foto Kegiatan <span className="text-red-500">*</span>{' '}
+                    <span className="font-normal text-slate-500">
+                      (minimal {MIN_FOTO_LAPORAN}, maksimal {MAX_FOTO_LAPORAN})
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {fileFoto.map((file, slot) => {
+                      const wajib = slot < MIN_FOTO_LAPORAN;
+                      return (
+                        <div key={slot} className="relative min-w-0">
+                          <label
+                            className={`block h-full rounded-xl p-4 text-center cursor-pointer ${
+                              wajib
+                                ? 'border-2 border-dashed border-red-200 hover:bg-red-50/40'
+                                : 'border border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <input
+                              type="file"
+                              accept=".jpg,.jpeg,.png,.webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const dipilih = e.target.files?.[0];
+                                e.target.value = '';
+                                if (dipilih) pilihFoto(slot, dipilih);
+                              }}
+                            />
+                            <Upload className={`w-5 h-5 mx-auto mb-1 ${wajib ? 'text-[#811317]' : 'text-slate-400'}`} />
+                            <p className="text-xs font-bold text-slate-700">
+                              Foto {slot + 1} {wajib ? '*' : '(opsional)'}
+                            </p>
+                            {file && <p className="text-[11px] text-slate-500 truncate mt-0.5">{file.name}</p>}
+                          </label>
+                          {file && (
+                            <button
+                              type="button"
+                              onClick={() => pilihFoto(slot, null)}
+                              aria-label={`Hapus foto ${slot + 1}`}
+                              className="absolute top-1.5 right-1.5 p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <label className="block border border-slate-200 rounded-xl p-4 text-center hover:bg-slate-50 cursor-pointer">
                     <input
                       type="file"

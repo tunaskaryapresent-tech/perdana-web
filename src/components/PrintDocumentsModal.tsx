@@ -16,6 +16,7 @@ import {
   tanggalHariIni,
   terbilang,
 } from '@/lib/perdana';
+import { fotoLaporanCetak } from '@/lib/foto-laporan';
 import { dasarStPengajuan } from '@/lib/dasar-st';
 import type { BpkRow, SpipPrintRequestData } from '@/lib/excel';
 import type {
@@ -1146,7 +1147,7 @@ export default function PrintDocumentsModal({
 
       const rawPeserta = trips.flatMap((t) => parseDaftarPeserta(t.peserta, pegawai));
       const uniqueSorted = sortPesertaByHierarki([...new Set(rawPeserta)], pegawai);
-      const isFotoImage = Boolean(l.fotoDocId && /\.(jpg|jpeg|png|webp)$/i.test(l.fotoFileName || ''));
+      const fotoIds = fotoLaporanCetak(l);
       const manySigners = uniqueSorted.length >= 5;
 
       // Kelompokkan peserta berpasangan (2 per baris) untuk kolom TTD agar tidak terpotong antar halaman
@@ -1228,15 +1229,22 @@ export default function PrintDocumentsModal({
             </div>
           </div>
 
-          {isFotoImage && l.fotoDocId && (
+          {fotoIds.length > 0 && (
             <div className="mb-4 print-avoid-break">
               <h2 className="text-xs font-bold uppercase mb-1.5">6. Dokumentasi Kegiatan</h2>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`/api/documents/${l.fotoDocId}`}
-                alt="Dokumentasi Kegiatan"
-                className="max-h-56 rounded-lg border border-slate-300 object-contain mx-auto"
-              />
+              <div className="flex flex-wrap justify-center items-center gap-3">
+                {fotoIds.map((id, idx) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={id}
+                    src={`/api/documents/${id}`}
+                    alt={`Dokumentasi Kegiatan ${idx + 1}`}
+                    className={`max-h-56 rounded-lg border border-slate-300 object-contain ${
+                      fotoIds.length > 1 ? 'max-w-[48%]' : ''
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
           )}
 

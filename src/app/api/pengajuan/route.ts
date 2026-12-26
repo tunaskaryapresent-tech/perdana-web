@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import type { Pengajuan } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
@@ -8,6 +8,7 @@ import { createWithNextCode, pembayaranLockKey, withLock } from '@/lib/db-guard'
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
 import { terbitkanNomorSt } from '@/lib/nomor-st';
 import { getVerificationUrl } from '@/lib/notifications';
+import { kirimEmailPengajuanMenunggu } from '@/lib/pengajuan-email';
 import {
   bisaMemutuskanSt,
   cariUserDiList,
@@ -336,6 +337,18 @@ export async function POST(req: NextRequest) {
           ? `Mengajukan ulang "${judul}" (${sortedPeserta.length} peserta) -> ${statusBaru}`
           : `Memperbarui usulan "${judul}" (${sortedPeserta.length} peserta)`
       );
+
+      // Ganti kategori memindahkan pengajuan ke pejabat lain, jadi pejabat itu juga perlu diberi tahu
+      if (isResubmit || kategori !== existing.kategori) {
+        after(() =>
+          kirimEmailPengajuanMenunggu(
+            { kodePengajuan: existing.kodePengajuan, judul, kategori, tujuan, tglBerangkat, tglKembali, peserta: sortedPeserta },
+            allUsers,
+            session,
+            isResubmit
+          )
+        );
+      }
 
       return NextResponse.json({
         ok: true,
@@ -697,6 +710,15 @@ export async function POST(req: NextRequest) {
       'Create Pengajuan',
       kodePengajuan,
       `Pengajuan baru (${kategori}): ${judul} — ${sortedPeserta.length} peserta`
+    );
+
+    // Dikirim setelah respons, agar pengaju tidak menunggu server email
+    after(() =>
+      kirimEmailPengajuanMenunggu(
+        { kodePengajuan, judul, kategori, tujuan, tglBerangkat, tglKembali, peserta: sortedPeserta },
+        allUsers,
+        session
+      )
     );
 
     return NextResponse.json({
