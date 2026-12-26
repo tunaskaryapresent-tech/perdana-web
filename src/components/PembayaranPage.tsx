@@ -22,6 +22,7 @@ import {
   MAK_LIST,
   SUMBER_DANA_LIST,
   cariUserDiList,
+  formatBulanTahun,
   formatLamaHari,
   formatRupiah,
   formatTanggalSingkat,
@@ -429,7 +430,13 @@ export default function PembayaranPage({
               tab === 'buat' ? 'font-semibold bg-[#811317] text-white shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'
             }`}
           >
-            {resubmitPayId ? `Revisi ${resubmitPayCode}` : 'Ajukan Pembayaran'}
+            {resubmitPayId ? (
+              `Revisi ${resubmitPayCode}`
+            ) : (
+              <>
+                Ajukan<span className="hidden sm:inline"> Pembayaran</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -478,12 +485,12 @@ export default function PembayaranPage({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
               <p className="text-xs font-medium text-slate-500">
                 {paguInfo.connected ? 'Pagu DIPA Perjadin (SIMKAS)' : 'Realisasi Disetujui'}
               </p>
-              <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+              <p className="text-base sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5">
                 {formatRupiah(
                   paguInfo.connected
                     ? paguInfo.totalPagu
@@ -495,7 +502,7 @@ export default function PembayaranPage({
               <p className="text-xs font-medium text-slate-500">
                 {paguInfo.connected ? 'Terpakai (Kuitansi SIMKAS)' : 'Menunggu Persetujuan'}
               </p>
-              <p className="text-lg font-bold text-[#811317] tabular-nums mt-0.5">
+              <p className="text-base sm:text-lg font-bold text-[#811317] tabular-nums mt-0.5">
                 {formatRupiah(
                   paguInfo.connected
                     ? paguInfo.totalRealisasi
@@ -503,7 +510,7 @@ export default function PembayaranPage({
                 )}
               </p>
             </div>
-            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+            <div className="col-span-2 sm:col-span-1 p-3 sm:p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
               <p className="text-xs font-semibold text-emerald-800">
                 {paguInfo.connected ? 'Sisa Anggaran Perjadin' : 'Total Diajukan'}
               </p>
@@ -565,8 +572,8 @@ export default function PembayaranPage({
       {tab === 'daftar' ? (
         <div className="space-y-4">
           {/* Smart Filter Pembayaran */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <div className="relative sm:col-span-6">
+          <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5">
+            <div className="relative col-span-2 sm:col-span-6">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -584,7 +591,7 @@ export default function PembayaranPage({
               <option value="Semua">Semua Bulan</option>
               {availablePayMonths.map((ym) => (
                 <option key={ym} value={ym}>
-                  Bulan {ym}
+                  {formatBulanTahun(ym)}
                 </option>
               ))}
             </select>
@@ -647,12 +654,16 @@ export default function PembayaranPage({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
+                  <div
+                    className={`${
+                      item.status === 'Disetujui' ? 'grid grid-cols-2' : 'flex flex-wrap'
+                    } md:flex items-center gap-2 shrink-0 w-full md:w-auto`}
+                  >
                     {item.status === 'Ditolak' && (
                       <button
                         type="button"
                         onClick={() => openResubmitPayment(item)}
-                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-1.5"
+                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center gap-1.5"
                       >
                         <RotateCcw className="w-3.5 h-3.5" /> Ajukan Ulang
                       </button>
@@ -660,7 +671,7 @@ export default function PembayaranPage({
                     <button
                       type="button"
                       onClick={() => setDetailModal(item)}
-                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Eye className="w-3.5 h-3.5" /> Rincian
                     </button>
@@ -699,21 +710,21 @@ export default function PembayaranPage({
                         <button
                           type="button"
                           onClick={() => onPrintDocument('rpd', item)}
-                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5"
+                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                         >
                           <Printer className="w-3.5 h-3.5" /> RPD
                         </button>
                         <button
                           type="button"
                           onClick={() => onPrintDocument('kuitansi', item)}
-                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                         >
                           <Printer className="w-3.5 h-3.5" /> Kuitansi
                         </button>
                         <button
                           type="button"
                           onClick={() => onPrintDocument('bundel', item)}
-                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5"
+                          className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-[#811317] hover:bg-[#681014] text-white text-xs font-semibold flex items-center gap-1.5"
                           title="Cetak 1 paket lengkap: ST + SPD + Laporan + RPD + Kuitansi"
                         >
                           <FolderArchive className="w-3.5 h-3.5" /> Bundel SPJ
@@ -741,7 +752,7 @@ export default function PembayaranPage({
           {/* Seksi 1 */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+              <div className="w-7 h-7 rounded-lg bg-red-50 text-[#811317] flex items-center justify-center font-bold text-xs">
                 1
               </div>
               <h3 className="text-sm font-bold text-slate-800">Dasar Penugasan &amp; Laporan Disahkan</h3>
@@ -764,12 +775,12 @@ export default function PembayaranPage({
                 </option>
                 {resubmitPayId && selectedTrip && !eligiblePengajuan.some((e) => e.kodePengajuan === selectedTrip.kodePengajuan) && (
                   <option value={selectedTrip.kodePengajuan}>
-                    {selectedTrip.kodePengajuan} — {selectedTrip.judul} ({selectedTrip.tglBerangkat})
+                    {selectedTrip.kodePengajuan} — {selectedTrip.judul} ({formatTanggalSingkat(selectedTrip.tglBerangkat)})
                   </option>
                 )}
                 {eligiblePengajuan.map((p) => (
                   <option key={p.kodePengajuan} value={p.kodePengajuan}>
-                    {p.kodePengajuan} — {p.judul} ({p.tglBerangkat})
+                    {p.kodePengajuan} — {p.judul} ({formatTanggalSingkat(p.tglBerangkat)})
                   </option>
                 ))}
               </select>
@@ -777,18 +788,18 @@ export default function PembayaranPage({
             {selectedTrip && (
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Tujuan</span>
+                  <span className="text-slate-500 block text-[11px]">Tujuan</span>
                   <strong>{selectedTrip.tujuan}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Tanggal &amp; Durasi</span>
+                  <span className="text-slate-500 block text-[11px]">Tanggal &amp; Durasi</span>
                   <strong>
                     {formatTanggalSingkat(selectedTrip.tglBerangkat)} (
                     {formatLamaHari(selectedTrip.tglBerangkat, selectedTrip.tglKembali)})
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">No. Surat Tugas</span>
+                  <span className="text-slate-500 block text-[11px]">No. Surat Tugas</span>
                   <strong className="font-mono">{selectedTrip.nomorSt || '-'}</strong>
                 </div>
               </div>
@@ -798,7 +809,7 @@ export default function PembayaranPage({
           {/* Seksi 2 */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+              <div className="w-7 h-7 rounded-lg bg-red-50 text-[#811317] flex items-center justify-center font-bold text-xs">
                 2
               </div>
               <h3 className="text-sm font-bold text-slate-800">
@@ -930,7 +941,7 @@ export default function PembayaranPage({
           {/* Seksi 4 */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <div className="w-7 h-7 rounded-lg bg-red-100 text-[#811317] flex items-center justify-center font-bold text-xs">
+              <div className="w-7 h-7 rounded-lg bg-red-50 text-[#811317] flex items-center justify-center font-bold text-xs">
                 4
               </div>
               <h3 className="text-sm font-bold text-slate-800">Pejabat Perbendaharaan Penandatangan</h3>
@@ -1012,7 +1023,7 @@ export default function PembayaranPage({
 
       {/* Modal Verifikasi & Persetujuan Nominal Khusus PPK */}
       {ppkReviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setPpkReviewModal(null)}
@@ -1134,7 +1145,7 @@ export default function PembayaranPage({
 
       {/* Modal Alasan Penolakan PPK */}
       {rejectPayModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setRejectPayModal(null)}
@@ -1205,7 +1216,7 @@ export default function PembayaranPage({
 
       {/* Detail Breakdown Modal */}
       {detailModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setDetailModal(null)}
@@ -1229,19 +1240,19 @@ export default function PembayaranPage({
             <div className="p-5 overflow-y-auto space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Sumber Dana</span>
+                  <span className="text-slate-500 block text-[11px]">Sumber Dana</span>
                   <strong>{detailModal.sumberDana}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">MAK</span>
+                  <span className="text-slate-500 block text-[11px]">MAK</span>
                   <strong>{detailModal.akunBelanja}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Status</span>
+                  <span className="text-slate-500 block text-[11px]">Status</span>
                   <strong className="text-[#811317]">{detailModal.status}</strong>
                 </div>
                 <div className="col-span-2 sm:col-span-3 pt-2 border-t border-slate-200">
-                  <span className="text-slate-400 block text-[10px]">Kode Kegiatan</span>
+                  <span className="text-slate-500 block text-[11px]">Kode Kegiatan</span>
                   <span className="font-mono text-[11px]">{detailModal.kodeKegiatan}</span>
                 </div>
               </div>

@@ -633,7 +633,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
         {isDasbor && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 inset-x-0 h-[280px] md:h-[320px] overflow-hidden select-none"
+            className="pointer-events-none app-hero-fade absolute top-0 inset-x-0 h-[210px] md:h-[250px] overflow-hidden select-none"
           >
             <div
               className="absolute inset-0"
@@ -773,15 +773,14 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             >
               <Menu className="w-4 h-4" />
             </button>
-            {isDasbor ? (
-              <div className="md:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/90 border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.04)] min-w-0">
-                <span className="w-2 h-2 rounded-full bg-[#811317] shrink-0" />
-                <span className="text-xs font-extrabold tracking-wide text-[#811317] truncate">
-                  PERDANA
-                </span>
-              </div>
-            ) : (
-              <span className="text-[15px] font-bold text-slate-900 md:text-sm md:font-semibold md:text-slate-600 truncate">
+            <div className="md:hidden inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/90 border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.04)] min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#811317] shrink-0" />
+              <span className="text-xs font-extrabold tracking-wide text-[#811317] truncate">
+                PERDANA
+              </span>
+            </div>
+            {!isDasbor && (
+              <span className="hidden md:block text-sm font-semibold text-slate-600 truncate">
                 {activeNavTitle}
               </span>
             )}
@@ -841,14 +840,15 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                       <button
                         type="button"
                         onClick={() => setNotifOpen(false)}
-                        className="text-slate-400 hover:text-slate-600"
+                        className="w-8 h-8 -mr-2 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100"
+                        aria-label="Tutup notifikasi"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
                     <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                       {notifItems.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-slate-400">
+                        <div className="p-6 text-center text-xs text-slate-500">
                           Belum ada notifikasi aktivitas.
                         </div>
                       ) : (
@@ -866,14 +866,14 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                               <span className="text-xs font-bold text-slate-900 truncate">
                                 {n.title}
                               </span>
-                              <span className="text-[10px] text-slate-400 shrink-0">
+                              <span className="text-[11px] text-slate-500 shrink-0">
                                 {new Date(n.timestamp).toLocaleDateString('id-ID', {
                                   day: '2-digit',
                                   month: 'short',
                                 })}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-500 line-clamp-2">{n.body}</p>
+                            <p className="text-xs text-slate-600 line-clamp-2">{n.body}</p>
                           </button>
                         ))
                       )}
@@ -915,7 +915,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
 
         <div
           ref={mainScrollRef}
-          className={`no-print app-main-scroll relative z-10 flex-1 overflow-y-auto overflow-x-hidden ${
+          className={`no-print app-main-scroll relative flex-1 overflow-y-auto overflow-x-hidden ${
             isDasbor ? 'px-4 sm:px-6 md:px-8 pt-1 sm:pt-2' : 'p-3.5 sm:p-5 md:p-8'
           } pb-24 md:pb-8`}
         >
@@ -1105,7 +1105,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                   ) : (
                     <Icon className="w-[18px] h-[18px]" />
                   )}
-                  <span className="text-[10px] leading-tight truncate max-w-full">{item.label}</span>
+                  <span className="text-[11px] leading-tight truncate max-w-full">{item.label}</span>
                 </button>
               );
             })}
@@ -1119,7 +1119,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
               }`}
             >
               <Menu className="w-[18px] h-[18px]" />
-              <span className="text-[10px] leading-tight">Menu</span>
+              <span className="text-[11px] leading-tight">Menu</span>
             </button>
           </div>
         </nav>

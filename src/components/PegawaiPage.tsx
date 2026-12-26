@@ -231,7 +231,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
               type="button"
               onClick={handleSyncOfficial}
               disabled={syncing}
-              className="w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+              className="w-full sm:w-auto bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />}
               <span>{syncing ? 'Menyinkronkan...' : 'Sinkron 37 Pegawai Resmi'}</span>
@@ -239,7 +239,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
             <button
               type="button"
               onClick={openCreate}
-              className="w-full sm:w-auto bg-[#811317] hover:bg-[#6C1518] text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-red-900/20 transition-all flex items-center justify-center gap-2"
+              className="w-full sm:w-auto bg-[#811317] hover:bg-[#6C1518] text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center justify-center gap-2"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Pegawai</span>
@@ -339,7 +339,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                 className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3"
               >
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#811317] text-white flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
+                  <div className="w-10 h-10 rounded-full bg-red-50 text-[#811317] border border-red-100 flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
                     {p.avatarDocId ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -375,21 +375,21 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                     <button
                       type="button"
                       onClick={() => openEdit(p)}
-                      className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5"
+                      className="flex-1 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5"
                     >
                       <Pencil className="w-3.5 h-3.5" /> Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => handleResetPassword(p)}
-                      className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold flex items-center justify-center gap-1"
+                      className="py-2 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1"
                     >
                       <KeyRound className="w-3.5 h-3.5" /> Reset
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(p)}
-                      className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold flex items-center justify-center"
+                      className="py-2 px-3 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-600 text-xs font-semibold flex items-center justify-center"
                       title="Nonaktifkan"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -416,7 +416,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                 {isAdmin && <th className="py-3.5 px-4 text-center">Aksi</th>}
               </tr>
             </thead>
-            <tbody className="text-sm text-slate-600 divide-y divide-slate-50">
+            <tbody className="text-sm text-slate-600 divide-y divide-slate-100">
               {sortedPegawai.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-16 text-center text-slate-400">
@@ -440,13 +440,13 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                               : 'bg-slate-100 text-slate-700';
 
                   return (
-                    <tr key={p.id} className="even:bg-slate-50/40 hover:bg-[#FDE8E8]/40 transition-colors">
+                    <tr key={p.id} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3.5 px-4 hidden sm:table-cell text-xs font-mono text-slate-700 whitespace-nowrap">
                         {p.gigit || '-'}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-[#E5484D] text-white flex items-center justify-center text-xs font-bold shadow-sm shrink-0 overflow-hidden">
+                          <div className="w-9 h-9 rounded-full bg-red-50 text-[#811317] border border-red-100 flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
                             {p.avatarDocId ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -492,7 +492,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                             <button
                               type="button"
                               onClick={() => openEdit(p)}
-                              className="p-2 rounded-lg hover:bg-emerald-50 text-emerald-600 transition-colors"
+                              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                               title="Edit Pegawai"
                             >
                               <Pencil className="w-4 h-4" />
@@ -500,7 +500,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                             <button
                               type="button"
                               onClick={() => handleResetPassword(p)}
-                              className="p-2 rounded-lg hover:bg-amber-50 text-amber-600 transition-colors"
+                              className="p-2 rounded-lg text-slate-500 hover:bg-amber-50 hover:text-amber-700 transition-colors"
                               title="Reset Kata Sandi"
                             >
                               <KeyRound className="w-4 h-4" />
@@ -508,7 +508,7 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
                             <button
                               type="button"
                               onClick={() => handleDelete(p)}
-                              className="p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors"
+                              className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition-colors"
                               title="Nonaktifkan"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -535,12 +535,13 @@ export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, on
           />
           <div className="relative z-10 bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center shrink-0">
-              <h3 className="text-lg font-bold text-[#811317]">
+              <h3 className="text-lg font-bold text-slate-900">
                 {form.id ? 'Edit Data Pegawai' : 'Tambah Pegawai Baru'}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
+                aria-label="Tutup"
                 className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />

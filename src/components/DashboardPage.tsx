@@ -19,13 +19,14 @@ import {
 } from 'lucide-react';
 import {
   formatRupiah,
-  formatTanggalSingkat,
+  formatRentangTanggal,
   hitungLamaHari,
   isUserParticipantInTrip,
   tanggalHariIni,
 } from '@/lib/perdana';
 import type { DashboardStats, LaporanItem, MenuId, PegawaiItem, PengajuanItem } from '@/lib/types';
 import ScheduleCalendar from './ScheduleCalendar';
+import TrenBarChart, { type TrenMode } from './TrenBarChart';
 
 interface Props {
   userName: string;
@@ -40,51 +41,6 @@ interface Props {
 
 const DONUT_RADIUS = 42;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
-
-type ChartMetricMode = 'usulan' | 'disetujui' | 'perbandingan';
-
-function KpiSparkline({
-  id,
-  strokeColor,
-  fillColor,
-  variant = 'rose',
-}: {
-  id: string;
-  strokeColor: string;
-  fillColor: string;
-  variant?: 'rose' | 'emerald' | 'amber';
-}) {
-  const path =
-    variant === 'emerald'
-      ? 'M 2 34 C 16 32, 22 18, 36 22 C 50 26, 56 12, 70 14 C 82 16, 88 8, 98 6'
-      : variant === 'amber'
-        ? 'M 2 30 C 18 28, 24 22, 38 24 C 52 26, 60 14, 74 18 C 84 21, 90 12, 98 10'
-        : 'M 2 34 C 16 30, 24 20, 38 24 C 52 28, 60 10, 76 14 C 86 16, 92 8, 98 5';
-
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 100 40"
-      className="pointer-events-none absolute right-2 bottom-1 w-24 h-11 opacity-85"
-    >
-      <defs>
-        <linearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor={fillColor} stopOpacity="0.32" />
-          <stop offset="100%" stopColor={fillColor} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${path} L 98 40 L 2 40 Z`} fill={`url(#${id})`} />
-      <path
-        d={path}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function getDateBadgeParts(isoDate: string): { day: string; month: string } {
   const d = new Date(isoDate);
@@ -108,7 +64,7 @@ export default function DashboardPage({
   onCreatePengajuan,
 }: Props) {
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
-  const [chartMode, setChartMode] = useState<ChartMetricMode>('usulan');
+  const [chartMode, setChartMode] = useState<TrenMode>('usulan');
 
   const todayIso = tanggalHariIni();
 
@@ -182,24 +138,16 @@ export default function DashboardPage({
   });
 
   // Data grafik tren 6 bulan
-  const monthlySeries = useMemo(() => {
-    const items = stats.chartLabels.map((label, idx) => ({
-      label,
-      shortLabel: label.split(' ')[0] || label,
-      usulan: stats.chartUsulan[idx] ?? 0,
-      disetujui: stats.chartDisetujui[idx] ?? 0,
-    }));
-    const rawMax = Math.max(1, ...items.flatMap((i) => [i.usulan, i.disetujui]));
-    const step = rawMax <= 4 ? 1 : Math.ceil(rawMax / 4);
-    const maxVal = step * 4;
-    const ticks = [0, step, step * 2, step * 3, maxVal];
-    const defaultActiveIdx = Math.max(0, items.length - 1);
-    return { items, maxVal, ticks, defaultActiveIdx };
-  }, [stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]);
-
-  const highlightedIdx =
-    hoveredMonthIdx !== null ? hoveredMonthIdx : monthlySeries.defaultActiveIdx;
-  const activeMonth = monthlySeries.items[highlightedIdx] ?? null;
+  const trenItems = useMemo(
+    () =>
+      stats.chartLabels.map((label, idx) => ({
+        label,
+        usulan: stats.chartUsulan[idx] ?? 0,
+        disetujui: stats.chartDisetujui[idx] ?? 0,
+      })),
+    [stats.chartLabels, stats.chartUsulan, stats.chartDisetujui]
+  );
+  const activeMonth = trenItems[hoveredMonthIdx ?? trenItems.length - 1] ?? null;
 
   // Data Kategori Penugasan (Donut SVG)
   const kategoriSummary = useMemo(() => {
@@ -276,7 +224,7 @@ export default function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('analitik')}
-            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
           >
             <BarChart3 className="w-3.5 h-3.5 text-[#811317]" />
             <span>Rekap BPK</span>
@@ -284,7 +232,7 @@ export default function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('pengajuan')}
-            className="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white backdrop-blur-sm border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
+            className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-all"
           >
             <FileText className="w-3.5 h-3.5 text-[#811317]" />
             <span>Daftar Usulan</span>
@@ -298,113 +246,99 @@ export default function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
+          className="group relative overflow-hidden bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
           <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
             <Send className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 relative z-10 w-full">
-            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Total Usulan</p>
+            <p className="text-xs font-medium text-slate-600">Total Usulan</p>
             <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mt-1">
               <span className="text-xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
                 {stats.total}
               </span>
               {pendingCount > 0 ? (
-                <span className="text-[10px] sm:text-[11px] font-semibold text-amber-600 tabular-nums">
+                <span className="text-[11px] sm:text-xs font-semibold text-amber-600 tabular-nums">
                   {pendingCount} proses
                 </span>
               ) : (
-                <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-600 tabular-nums">
-                  ↑ {pctBulanIni}%
+                <span className="text-[11px] sm:text-xs font-semibold text-emerald-600 tabular-nums">
+                  {pctBulanIni}% bulan ini
                 </span>
               )}
             </div>
           </div>
-          <KpiSparkline id="sparkUsulan" strokeColor="#E5989B" fillColor="#F4B8BE" variant="rose" />
         </button>
 
         {/* Card 2: Bulan Ini */}
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
+          className="group relative overflow-hidden bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
           <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
             <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 relative z-10 w-full">
-            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate capitalize">
+            <p className="text-xs font-medium text-slate-600 truncate capitalize">
               {bulanTahunLabel}
             </p>
             <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mt-1">
               <span className="text-xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
                 {stats.bulanIni}
               </span>
-              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 tabular-nums">
-                {pctBulanIni}% porsi
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 tabular-nums">
+                {pctBulanIni}% dari total
               </span>
             </div>
           </div>
-          <KpiSparkline id="sparkBulan" strokeColor="#E6A4AA" fillColor="#F5C2C7" variant="amber" />
         </button>
 
         {/* Card 3: Disetujui */}
         <button
           type="button"
           onClick={() => onNavigate('pengajuan')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
+          className="group relative overflow-hidden bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
           <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
             <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 relative z-10 w-full">
-            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Disetujui</p>
+            <p className="text-xs font-medium text-slate-600">Disetujui</p>
             <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mt-1">
               <span className="text-xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums leading-none">
                 {stats.disetujui}
               </span>
-              <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-600 tabular-nums">
-                ↑ {approvalRate}%
+              <span className="text-[11px] sm:text-xs font-semibold text-emerald-600 tabular-nums">
+                {approvalRate}% dari total
               </span>
             </div>
           </div>
-          <KpiSparkline
-            id="sparkDisetujui"
-            strokeColor="#7CC4A6"
-            fillColor="#86EFAC"
-            variant="emerald"
-          />
         </button>
 
         {/* Card 4: Total Realisasi */}
         <button
           type="button"
           onClick={() => onNavigate('pembayaran')}
-          className="group relative overflow-hidden bg-white/95 backdrop-blur-sm rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
+          className="group relative overflow-hidden bg-white rounded-2xl border border-slate-200/75 shadow-[0_8px_28px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_32px_rgba(129,19,23,0.09)] hover:-translate-y-0.5 transition-all p-3.5 sm:p-5 flex flex-col items-start sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left"
         >
           <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-rose-50 ring-4 ring-rose-50/60 flex items-center justify-center text-[#9A1B20] shrink-0 group-hover:scale-105 transition-transform">
             <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 relative z-10 w-full flex-1">
-            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Total Realisasi</p>
+            <p className="text-xs font-medium text-slate-600">Total Realisasi</p>
             <p
               className="text-[15px] sm:text-[20px] font-extrabold text-slate-900 truncate tabular-nums leading-tight mt-1"
               title={formatRupiah(stats.pengeluaran)}
             >
               {formatRupiah(stats.pengeluaran)}
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate tabular-nums mt-0.5">
+            <p className="text-[11px] sm:text-xs text-slate-500 leading-tight tabular-nums mt-1">
               {stats.disetujui > 0
-                ? `Rata-rata ${formatRupiah(avgRealisasi)}/ST`
+                ? `Rata-rata ${formatRupiah(avgRealisasi)} per ST`
                 : 'Belum ada realisasi SPJ'}
             </p>
           </div>
-          <KpiSparkline
-            id="sparkRealisasi"
-            strokeColor="#E5989B"
-            fillColor="#F4B8BE"
-            variant="rose"
-          />
         </button>
       </section>
 
@@ -431,7 +365,7 @@ export default function DashboardPage({
                   { id: 'usulan', label: 'Usulan' },
                   { id: 'disetujui', label: 'Disetujui' },
                   { id: 'perbandingan', label: 'Keduanya' },
-                ] as { id: ChartMetricMode; label: string }[]
+                ] as { id: TrenMode; label: string }[]
               ).map((tab) => (
                 <button
                   key={tab.id}
@@ -449,205 +383,23 @@ export default function DashboardPage({
             </div>
           </div>
 
-          <div className="w-full pt-2">
-            <svg
-              viewBox="0 0 600 226"
-              className="w-full h-48 sm:h-60 select-none overflow-visible"
-              role="img"
-              aria-label="Grafik tren perjalanan dinas 6 bulan terakhir"
-            >
-              {/* Horizontal dashed gridlines & Y ticks */}
-              {monthlySeries.ticks.map((tick) => {
-                const y = 190 - (tick / monthlySeries.maxVal) * 150;
-                return (
-                  <g key={tick}>
-                    <line
-                      x1="34"
-                      x2="588"
-                      y1={y}
-                      y2={y}
-                      stroke={tick === 0 ? '#e2e8f0' : '#f1f5f9'}
-                      strokeDasharray={tick === 0 ? undefined : '4 4'}
-                      strokeWidth="1"
-                    />
-                    <text
-                      x="24"
-                      y={y + 3.5}
-                      textAnchor="end"
-                      className="fill-slate-400 text-[11px] font-medium tabular-nums"
-                    >
-                      {tick}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Bars */}
-              {monthlySeries.items.map((item, idx) => {
-                const count = monthlySeries.items.length || 1;
-                const slotWidth = 546 / count;
-                const slotX = 38 + idx * slotWidth;
-                const centerX = slotX + slotWidth / 2;
-                const isActive = highlightedIdx === idx;
-
-                if (chartMode === 'perbandingan') {
-                  const barWidth = Math.min(22, Math.max(13, slotWidth * 0.22));
-                  const gap = 5;
-                  const hUsulan = (item.usulan / monthlySeries.maxVal) * 150;
-                  const hDisetujui = (item.disetujui / monthlySeries.maxVal) * 150;
-                  const yUsulan = 190 - hUsulan;
-                  const yDisetujui = 190 - hDisetujui;
-
-                  return (
-                    <g
-                      key={item.label}
-                      onMouseEnter={() => setHoveredMonthIdx(idx)}
-                      onMouseLeave={() => setHoveredMonthIdx(null)}
-                      className="cursor-pointer"
-                    >
-                      <rect
-                        x={slotX + 4}
-                        y="26"
-                        width={slotWidth - 8}
-                        height="164"
-                        rx="10"
-                        fill={isActive ? '#f8fafc' : 'transparent'}
-                      />
-                      <rect
-                        x={centerX - barWidth - gap / 2}
-                        y={item.usulan > 0 ? yUsulan : 187}
-                        width={barWidth}
-                        height={item.usulan > 0 ? Math.max(6, hUsulan) : 3}
-                        rx="6"
-                        fill={isActive ? '#7D0E12' : '#E7A6AE'}
-                      />
-                      <rect
-                        x={centerX + gap / 2}
-                        y={item.disetujui > 0 ? yDisetujui : 187}
-                        width={barWidth}
-                        height={item.disetujui > 0 ? Math.max(6, hDisetujui) : 3}
-                        rx="6"
-                        fill={isActive ? '#059669' : '#A7F3D0'}
-                      />
-                      {isActive && (
-                        <g transform={`translate(${centerX}, ${Math.min(yUsulan, yDisetujui) - 10})`}>
-                          <rect
-                            x="-26"
-                            y="-22"
-                            width="52"
-                            height="20"
-                            rx="7"
-                            fill="#ffffff"
-                            stroke="#e2e8f0"
-                            strokeWidth="1"
-                          />
-                          <text
-                            x="0"
-                            y="-8.5"
-                            textAnchor="middle"
-                            className="fill-slate-900 text-[10px] font-bold tabular-nums"
-                          >
-                            {item.usulan}/{item.disetujui}
-                          </text>
-                        </g>
-                      )}
-                      <text
-                        x={centerX}
-                        y="212"
-                        textAnchor="middle"
-                        className={`text-[11px] font-semibold ${
-                          isActive ? 'fill-slate-900' : 'fill-slate-500'
-                        }`}
-                      >
-                        {item.shortLabel}
-                      </text>
-                    </g>
-                  );
-                }
-
-                const val = chartMode === 'usulan' ? item.usulan : item.disetujui;
-                const barWidth = Math.min(44, Math.max(24, slotWidth * 0.44));
-                const h = (val / monthlySeries.maxVal) * 150;
-                const y = 190 - h;
-                const barFill = isActive
-                  ? chartMode === 'disetujui'
-                    ? '#047857'
-                    : '#7D0E12'
-                  : val > 0
-                    ? chartMode === 'disetujui'
-                      ? '#BBF7D0'
-                      : '#F2C5CA'
-                    : '#f1f5f9';
-
-                return (
-                  <g
-                    key={item.label}
-                    onMouseEnter={() => setHoveredMonthIdx(idx)}
-                    onMouseLeave={() => setHoveredMonthIdx(null)}
-                    className="cursor-pointer"
-                  >
-                    <rect
-                      x={slotX + 6}
-                      y="24"
-                      width={slotWidth - 12}
-                      height="168"
-                      rx="10"
-                      fill="transparent"
-                    />
-                    <rect
-                      x={centerX - barWidth / 2}
-                      y={val > 0 ? y : 187}
-                      width={barWidth}
-                      height={val > 0 ? Math.max(8, h) : 3}
-                      rx="7"
-                      fill={barFill}
-                      className="transition-all duration-200"
-                    />
-
-                    {/* Floating white tooltip pill above active bar (Reference Image 2) */}
-                    {isActive && (
-                      <g transform={`translate(${centerX}, ${(val > 0 ? y : 187) - 10})`}>
-                        <rect
-                          x="-18"
-                          y="-24"
-                          width="36"
-                          height="22"
-                          rx="8"
-                          fill="#ffffff"
-                          stroke="#e2e8f0"
-                          strokeWidth="1"
-                          style={{ filter: 'drop-shadow(0 3px 8px rgba(15,23,42,0.12))' }}
-                        />
-                        <polygon
-                          points="-4,-2 4,-2 0,3"
-                          fill="#ffffff"
-                        />
-                        <text
-                          x="0"
-                          y="-9.5"
-                          textAnchor="middle"
-                          className="fill-slate-900 text-[11px] font-bold tabular-nums"
-                        >
-                          {val}
-                        </text>
-                      </g>
-                    )}
-
-                    <text
-                      x={centerX}
-                      y="212"
-                      textAnchor="middle"
-                      className={`text-[11px] font-semibold ${
-                        isActive ? 'fill-slate-900 font-bold' : 'fill-slate-500'
-                      }`}
-                    >
-                      {item.shortLabel}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+          <TrenBarChart
+            items={trenItems}
+            mode={chartMode}
+            ariaLabel="Grafik tren perjalanan dinas 6 bulan terakhir"
+            className="flex-1 min-h-[220px]"
+            onActiveChange={setHoveredMonthIdx}
+          />
+          {chartMode === 'perbandingan' && (
+            <div className="flex items-center justify-center gap-4 text-xs text-slate-600 mt-2">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#811317]" /> Usulan
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> Disetujui
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Panel Personal: Agenda Dinas Saya — Adapted from Reference Image 2 */}
@@ -726,7 +478,7 @@ export default function DashboardPage({
                 <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
                   {myUpcomingTrips.length}
                 </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Jadwal Aktif</p>
+                <p className="text-[11px] font-medium text-slate-500 mt-1 leading-tight">Jadwal Aktif</p>
               </button>
               <button
                 type="button"
@@ -740,13 +492,13 @@ export default function DashboardPage({
                 >
                   {myPendingReports.length}
                 </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Perlu Laporan</p>
+                <p className="text-[11px] font-medium text-slate-500 mt-1 leading-tight">Perlu Laporan</p>
               </button>
               <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 text-left">
                 <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
                   {myDaysThisMonth}
                 </p>
-                <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Hari Bln Ini</p>
+                <p className="text-[11px] font-medium text-slate-500 mt-1 leading-tight">Hari Bulan Ini</p>
               </div>
             </div>
 
@@ -869,7 +621,7 @@ export default function DashboardPage({
                 <span className="text-xl font-bold text-slate-950 tabular-nums leading-none">
                   {kategoriSummary.total}
                 </span>
-                <span className="text-[10px] font-medium text-slate-400 mt-1">Usulan</span>
+                <span className="text-[11px] font-medium text-slate-500 mt-1">Usulan</span>
               </div>
             </div>
 
@@ -884,7 +636,7 @@ export default function DashboardPage({
                     {kategoriSummary.sek}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 pl-4 tabular-nums">
+                <p className="text-[11px] text-slate-500 pl-4 tabular-nums">
                   {kategoriSummary.sekPct}% dari total
                 </p>
               </div>
@@ -898,7 +650,7 @@ export default function DashboardPage({
                     {kategoriSummary.kom}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 pl-4 tabular-nums">
+                <p className="text-[11px] text-slate-500 pl-4 tabular-nums">
                   {kategoriSummary.komPct}% dari total
                 </p>
               </div>
@@ -913,7 +665,7 @@ export default function DashboardPage({
               <Car className="w-4 h-4 text-[#811317]" />
               <span>Moda Transportasi</span>
             </h3>
-            <span className="text-[11px] font-medium text-slate-400">Distribusi</span>
+            <span className="text-[11px] font-medium text-slate-500">Distribusi</span>
           </div>
 
           <div className="space-y-3.5">
@@ -923,7 +675,7 @@ export default function DashboardPage({
                   <span className="font-medium text-slate-700 truncate">{item.label}</span>
                   <span className="font-semibold text-slate-900 tabular-nums shrink-0">
                     {item.count}{' '}
-                    <span className="text-[11px] font-normal text-slate-400">({item.pct}%)</span>
+                    <span className="text-[11px] font-normal text-slate-500">({item.pct}%)</span>
                   </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
@@ -1046,7 +798,7 @@ export default function DashboardPage({
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono font-semibold text-slate-400 shrink-0">
+                      <span className="text-[11px] font-mono font-semibold text-slate-500 shrink-0">
                         {item.nomorSt || item.kodePengajuan}
                       </span>
                       <span className="text-slate-300">·</span>
@@ -1064,10 +816,7 @@ export default function DashboardPage({
                       </span>
                       <span className="text-slate-300">·</span>
                       <span>
-                        {formatTanggalSingkat(item.tglBerangkat)}
-                        {item.tglKembali && item.tglKembali !== item.tglBerangkat
-                          ? ` – ${formatTanggalSingkat(item.tglKembali)}`
-                          : ''}
+                        {formatRentangTanggal(item.tglBerangkat, item.tglKembali)}
                       </span>
                     </p>
                   </div>
@@ -1079,7 +828,6 @@ export default function DashboardPage({
                       <span className={`w-1.5 h-1.5 rounded-full ${dotCls}`} />
                       {item.status}
                     </span>
-                    <CheckCircle2 className="w-4 h-4 text-slate-200 hidden sm:block" />
                   </div>
                 </button>
               );

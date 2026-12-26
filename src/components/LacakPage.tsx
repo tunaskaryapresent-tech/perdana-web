@@ -112,15 +112,19 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
   }, [activeTrip, relLaporan, relPembayaran]);
 
   return (
-    <div className="fade-in w-full max-w-4xl mx-auto pb-10 space-y-6">
+    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
       <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Lacak Pengajuan</h2>
 
       <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
-        <div className="flex flex-col sm:flex-row gap-3">
+        <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="lacak-pengajuan">
+          Pilih perjalanan dinas
+        </label>
+        <div>
           <select
+            id="lacak-pengajuan"
             value={selectedKode}
             onChange={(e) => setSelectedKode(e.target.value)}
-            className="flex-1 px-4 py-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
+            className="w-full min-w-0 px-4 py-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#881C1F]"
           >
             {pengajuan.length === 0 ? (
               <option value="">Belum ada pengajuan</option>
@@ -150,7 +154,7 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div>
             {milestones.map((m, idx) => {
               const iconBg =
                 m.state === 'done'
@@ -161,7 +165,15 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
                       ? 'bg-amber-100 text-amber-700 border-amber-200'
                       : 'bg-slate-100 text-slate-400 border-slate-200';
               return (
-                <div key={idx} className="flex items-start gap-4">
+                <div key={idx} className="relative flex items-start gap-3 sm:gap-4 pb-5 last:pb-0">
+                  {idx < milestones.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-5 -ml-px top-10 bottom-0 w-0.5 ${
+                        m.state === 'done' ? 'bg-emerald-200' : 'bg-slate-200'
+                      }`}
+                    />
+                  )}
                   <div
                     className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 ${iconBg}`}
                   >
@@ -176,7 +188,7 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
                   <div className="flex-1 min-w-0 bg-slate-50/70 p-4 rounded-xl border border-slate-100">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="text-sm font-bold text-slate-900">{m.title}</h4>
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${iconBg}`}>
+                      <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${iconBg}`}>
                         {m.status}
                       </span>
                     </div>

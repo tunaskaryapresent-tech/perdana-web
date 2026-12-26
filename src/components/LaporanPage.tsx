@@ -233,14 +233,6 @@ export default function LaporanPage({
 
   return (
     <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
-      <input
-        ref={scanInputRef}
-        type="file"
-        accept=".pdf,.jpg,.jpeg,.png"
-        className="hidden"
-        onChange={handleFileScanChange}
-      />
-
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Laporan Perjalanan</h2>
         <div className="bg-white p-1 rounded-xl border border-slate-200/80 shadow-sm inline-flex w-full sm:w-auto">
@@ -373,7 +365,7 @@ export default function LaporanPage({
                     <button
                       type="button"
                       onClick={() => onPrintLaporan(l)}
-                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                     >
                       <Printer className="w-3.5 h-3.5" /> Cetak Draft
                     </button>
@@ -389,7 +381,9 @@ export default function LaporanPage({
                         ) : (
                           <Upload className="w-3.5 h-3.5" />
                         )}
-                        Upload Scan TTD Basah
+                        <span>
+                          Upload Scan TTD<span className="hidden sm:inline"> Basah</span>
+                        </span>
                       </button>
                     )}
                   </div>
@@ -479,7 +473,7 @@ export default function LaporanPage({
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="bg-[#FDE8E8] p-5 rounded-2xl border border-[#F4EBEB] space-y-3">
+              <div className="bg-red-50 p-5 rounded-2xl border border-red-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold text-[#811317]">
                     Pengajuan Terpilih: {selectedTrips.length} perjalanan dinas
@@ -515,7 +509,7 @@ export default function LaporanPage({
                     <button
                       type="button"
                       onClick={handleExpandDescription}
-                      className="bg-purple-100 hover:bg-purple-200 text-purple-800 text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5"
+                      className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-bold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5"
                     >
                       <Sparkles className="w-3.5 h-3.5" /> Susun Format Laporan Resmi
                     </button>
@@ -593,6 +587,14 @@ export default function LaporanPage({
           )}
         </div>
       )}
+
+      <input
+        ref={scanInputRef}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        className="hidden"
+        onChange={handleFileScanChange}
+      />
     </div>
   );
 }

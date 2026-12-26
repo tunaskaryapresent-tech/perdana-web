@@ -26,6 +26,8 @@ import {
   cariUserDiList,
   checkScheduleConflicts,
   formatLamaHari,
+  formatBulanTahun,
+  formatRentangTanggal,
   formatTanggalIndo,
   hitungBobotHierarkiPegawai,
   isKetuaUser,
@@ -413,7 +415,7 @@ export default function PengajuanPage({
           >
             <ArrowLeft className="w-4 h-4" /> Kembali
           </button>
-          <h2 className="text-lg md:text-2xl font-bold text-[#811317]">
+          <h2 className="text-lg md:text-2xl font-bold tracking-tight text-slate-900 text-center">
             {editingId
               ? editingWasRejected
                 ? `Ajukan Ulang ${editingKode || ''}`
@@ -612,7 +614,7 @@ export default function PengajuanPage({
                 </p>
                 {liveConflicts.map((c, idx) => (
                   <p key={idx} className="text-[11px] text-amber-800">
-                    • <strong>{c.nama}</strong> sudah terjadwal di <em>{c.judul}</em> ({c.tglBerangkat} s.d. {c.tglKembali})
+                    • <strong>{c.nama}</strong> sudah terjadwal di <em>{c.judul}</em> ({formatRentangTanggal(c.tglBerangkat, c.tglKembali)})
                   </p>
                 ))}
               </div>
@@ -668,7 +670,7 @@ export default function PengajuanPage({
                     ) : busyConflict ? (
                       <span
                         className="text-[11px] font-semibold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md shrink-0"
-                        title={`Sedang bertugas: ${busyConflict.judul} (${busyConflict.tglBerangkat} s.d. ${busyConflict.tglKembali})`}
+                        title={`Sedang bertugas: ${busyConflict.judul} (${formatRentangTanggal(busyConflict.tglBerangkat, busyConflict.tglKembali)})`}
                       >
                         Sedang Dinas
                       </span>
@@ -709,7 +711,7 @@ export default function PengajuanPage({
 
         {/* Conflict Confirmation Modal */}
         {conflictModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
               onClick={() => setConflictModalOpen(false)}
@@ -807,7 +809,7 @@ export default function PengajuanPage({
                   {activeDetail.status}
                 </span>
               </div>
-              <h2 className="text-xl md:text-2xl font-bold text-[#811317] break-words [overflow-wrap:anywhere]">
+              <h2 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 break-words [overflow-wrap:anywhere]">
                 {activeDetail.judul}
               </h2>
               <p className="text-sm text-slate-600 mt-1 flex items-start gap-1.5 break-words [overflow-wrap:anywhere]">
@@ -817,7 +819,7 @@ export default function PengajuanPage({
             </div>
             {activeDetail.nomorSt && (
               <div className="bg-red-50 border border-red-100 rounded-xl px-4 py-2.5 text-xs shrink-0">
-                <span className="text-slate-500 block text-[10px]">Nomor Surat Tugas</span>
+                <span className="text-slate-500 block text-[11px]">Nomor Surat Tugas</span>
                 <span className="font-bold text-[#811317] font-mono">{activeDetail.nomorSt}</span>
               </div>
             )}
@@ -825,21 +827,21 @@ export default function PengajuanPage({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-slate-400 font-medium mb-1">Berangkat</p>
+              <p className="text-slate-500 font-medium mb-1">Berangkat</p>
               <p className="font-bold text-slate-800">{formatTanggalIndo(activeDetail.tglBerangkat)}</p>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-slate-400 font-medium mb-1">Kembali</p>
+              <p className="text-slate-500 font-medium mb-1">Kembali</p>
               <p className="font-bold text-slate-800">{formatTanggalIndo(activeDetail.tglKembali)}</p>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-slate-400 font-medium mb-1">Lama / Kategori</p>
+              <p className="text-slate-500 font-medium mb-1">Lama / Kategori</p>
               <p className="font-bold text-slate-800">
                 {formatLamaHari(activeDetail.tglBerangkat, activeDetail.tglKembali)} • {activeDetail.kategori}
               </p>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl">
-              <p className="text-slate-400 font-medium mb-1">Transportasi / Paket</p>
+              <p className="text-slate-500 font-medium mb-1">Transportasi / Paket</p>
               <p className="font-bold text-slate-800">
                 {activeDetail.transportasi} ({activeDetail.paket})
               </p>
@@ -847,7 +849,7 @@ export default function PengajuanPage({
           </div>
 
           <div className="text-sm text-slate-700 space-y-1.5 min-w-0">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Deskripsi &amp; Alamat</p>
+            <p className="text-xs font-semibold text-slate-500">Deskripsi &amp; Alamat</p>
             <p className="whitespace-pre-line text-justify leading-relaxed break-words [overflow-wrap:anywhere]">
               {activeDetail.deskripsi}
             </p>
@@ -857,7 +859,7 @@ export default function PengajuanPage({
           </div>
 
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+            <p className="text-xs font-semibold text-slate-500 mb-3">
               Daftar Peserta ({pesertaSorted.length})
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -885,7 +887,7 @@ export default function PengajuanPage({
 
           {activeDetail.undanganDocId && (
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Lampiran Undangan</p>
+              <p className="text-xs font-semibold text-slate-500 mb-2">Lampiran Undangan</p>
               <a
                 href={`/api/documents/${activeDetail.undanganDocId}`}
                 target="_blank"
@@ -991,7 +993,7 @@ export default function PengajuanPage({
                 <button
                   type="button"
                   onClick={() => onPrintDocument('sppd', activeDetail)}
-                  className="bg-slate-800 hover:bg-slate-900 text-white py-3 px-4 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
+                  className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 py-3 px-4 rounded-xl text-sm font-semibold shadow-sm flex items-center justify-center gap-2"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Cetak SPPD ({pesertaSorted.length})</span>
@@ -1003,7 +1005,7 @@ export default function PengajuanPage({
 
         {/* Modal Alasan Penolakan Pengajuan */}
         {rejectModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
               onClick={() => setRejectModalOpen(false)}
@@ -1091,7 +1093,7 @@ export default function PengajuanPage({
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto">
           {FILTER_TABS.map((tab) => {
             const active = filterStatus === tab;
             return (
@@ -1111,8 +1113,8 @@ export default function PengajuanPage({
           })}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <div className="relative sm:col-span-6">
+        <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5">
+          <div className="relative col-span-2 sm:col-span-6">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -1130,7 +1132,7 @@ export default function PengajuanPage({
             <option value="Semua">Semua Bulan</option>
             {availableMonths.map((ym) => (
               <option key={ym} value={ym}>
-                Bulan {ym}
+                {formatBulanTahun(ym)}
               </option>
             ))}
           </select>
@@ -1187,7 +1189,7 @@ export default function PengajuanPage({
                       <MapPin className="w-3.5 h-3.5 text-[#811317] shrink-0" /> {p.tujuan}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" /> {p.tglBerangkat} s.d. {p.tglKembali}
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" /> {formatRentangTanggal(p.tglBerangkat, p.tglKembali)}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Car className="w-3.5 h-3.5 text-slate-400" /> {p.transportasi}
@@ -1209,7 +1211,7 @@ export default function PengajuanPage({
                     <button
                       type="button"
                       onClick={() => openEditPengajuan(p)}
-                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-1.5"
+                      className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold whitespace-nowrap flex items-center gap-1.5"
                     >
                       <RotateCcw className="w-3.5 h-3.5" /> Ajukan Ulang
                     </button>
@@ -1218,7 +1220,7 @@ export default function PengajuanPage({
                     <button
                       type="button"
                       onClick={() => openEditPengajuan(p)}
-                      className="flex-1 md:flex-none justify-center px-3 py-2.5 md:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+                      className="flex-1 md:flex-none justify-center px-3 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                       title="Edit pengajuan"
                     >
                       <Pencil className="w-3.5 h-3.5" /> Edit
@@ -1229,14 +1231,14 @@ export default function PengajuanPage({
                       <button
                         type="button"
                         onClick={() => onPrintDocument('st', p)}
-                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#811317] text-xs font-bold flex items-center gap-1.5"
+                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                       >
                         <Printer className="w-3.5 h-3.5" /> ST
                       </button>
                       <button
                         type="button"
                         onClick={() => onPrintDocument('sppd', p)}
-                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5"
+                        className="flex-1 md:flex-none justify-center px-3.5 py-2.5 md:py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
                       >
                         <Printer className="w-3.5 h-3.5" /> SPPD
                       </button>
@@ -1257,11 +1259,11 @@ export default function PengajuanPage({
                       type="button"
                       disabled={deletingId === p.id}
                       onClick={() => handleDeletePengajuan(p)}
-                      className="px-3 py-2.5 md:py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200/70 text-red-600 text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50"
+                      className="px-3 py-2.5 md:py-2 rounded-xl bg-white hover:bg-red-50 border border-red-200 text-red-600 text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50"
                       title={p.status.startsWith('Menunggu') ? 'Batalkan pengajuan' : 'Hapus pengajuan (Admin)'}
+                      aria-label={p.status.startsWith('Menunggu') ? 'Batalkan pengajuan' : 'Hapus pengajuan'}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span className="md:hidden">Hapus</span>
                     </button>
                   )}
                 </div>
