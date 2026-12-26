@@ -163,6 +163,29 @@ export function formatTanggalSingkat(dateStr?: string | null): string {
   return String(dateStr);
 }
 
+const bulanPendek = (idx: number) => BULAN_INDO[idx].slice(0, 3);
+
+/** Rentang tanggal ringkas: "8–10 Sep 2026", "30 Des 2026 – 2 Jan 2027". */
+export function formatRentangTanggal(mulai?: string | null, selesai?: string | null): string {
+  const a = String(mulai || '').slice(0, 10);
+  const b = String(selesai || '').slice(0, 10) || a;
+  if (!isTanggalIso(a) || !isTanggalIso(b)) return `${mulai || '-'} s.d. ${selesai || '-'}`;
+  const [y1, m1, d1] = a.split('-').map(Number);
+  const [y2, m2, d2] = b.split('-').map(Number);
+  const akhir = `${d2} ${bulanPendek(m2 - 1)} ${y2}`;
+  if (a === b) return akhir;
+  if (y1 !== y2) return `${d1} ${bulanPendek(m1 - 1)} ${y1} – ${akhir}`;
+  if (m1 !== m2) return `${d1} ${bulanPendek(m1 - 1)} – ${akhir}`;
+  return `${d1}–${akhir}`;
+}
+
+/** "2026-12" menjadi "Desember 2026". */
+export function formatBulanTahun(ym: string): string {
+  const [y, m] = ym.split('-');
+  const nama = BULAN_INDO[Number(m) - 1];
+  return nama ? `${nama} ${y}` : ym;
+}
+
 export function formatRupiah(value: number): string {
   const num = Number(value) || 0;
   return 'Rp ' + Math.round(num).toLocaleString('id-ID');

@@ -159,7 +159,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
           <div className="grid grid-cols-7 gap-1">
             {calendarCells.map((cell, idx) => {
               if (!cell.iso || cell.day === null) {
-                return <div key={`empty-${idx}`} className="h-14 sm:h-16 rounded-xl bg-slate-50/40" />;
+                return <div key={`empty-${idx}`} className="h-14 sm:h-16 rounded-xl bg-slate-50/60" />;
               }
               const isSelected = cell.iso === selectedIso;
               const isToday = cell.iso === todayIso;
@@ -176,7 +176,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
                       ? 'border-[#811317] bg-red-50/50 ring-1 ring-[#811317]/20'
                       : cell.trips.length > 0
                         ? 'border-slate-200 bg-white hover:border-slate-300'
-                        : 'border-slate-100 bg-slate-50/40 hover:bg-slate-50'
+                        : 'border-slate-100 bg-white hover:bg-slate-50'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full">
@@ -192,7 +192,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
                       {cell.day}
                     </span>
                     {cell.trips.length > 0 && (
-                      <span className="text-[10px] font-bold text-slate-500 tabular-nums">{cell.trips.length}</span>
+                      <span className="text-[11px] font-bold text-slate-500 tabular-nums">{cell.trips.length}</span>
                     )}
                   </div>
 
@@ -219,7 +219,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
           </p>
           <div className="mt-3 space-y-2.5 flex-1 max-h-[340px] overflow-y-auto pr-0.5">
             {selectedDayTrips.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400">
+              <div className="py-10 text-center text-xs text-slate-500">
                 Tidak ada jadwal perjalanan dinas pada tanggal ini.
               </div>
             ) : (
@@ -233,14 +233,14 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
                           isKom ? 'bg-slate-100 text-slate-700' : 'bg-red-50 text-[#811317]'
                         }`}
                       >
                         {trip.kategori}
                       </span>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                           trip.status === 'Disetujui'
                             ? 'bg-emerald-50 text-emerald-700'
                             : 'bg-amber-50 text-amber-700'

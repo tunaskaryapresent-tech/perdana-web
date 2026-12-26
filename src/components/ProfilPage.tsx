@@ -134,7 +134,7 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
   if (!user) return null;
 
   return (
-    <div className="fade-in w-full max-w-5xl mx-auto pb-10 space-y-6">
+    <div className="fade-in w-full max-w-6xl mx-auto pb-10 space-y-6">
       <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Profil</h2>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -207,15 +207,15 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
 
               <div className="w-full text-left space-y-3 pt-4 border-t border-slate-100 text-sm">
                 <div>
-                  <p className="text-xs text-slate-400 font-medium">NIP / GIGIT</p>
+                  <p className="text-xs text-slate-500 font-medium">NIP / GIGIT</p>
                   <p className="font-semibold text-slate-800 font-mono">{user.gigit}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-400 font-medium">Pangkat / Golongan</p>
+                  <p className="text-xs text-slate-500 font-medium">Pangkat / Golongan</p>
                   <p className="font-semibold text-slate-800">{user.golongan}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-400 font-medium">Subbagian</p>
+                  <p className="text-xs text-slate-500 font-medium">Subbagian</p>
                   <p className="font-semibold text-slate-800 leading-snug">{user.subbagian}</p>
                 </div>
               </div>
@@ -284,7 +284,7 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
 
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5">
               <h4 className="text-sm font-bold text-slate-800 mb-4 pb-3 border-b border-slate-100 flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-slate-700" /> Ubah Kata Sandi
+                <KeyRound className="w-4 h-4 text-[#811317]" /> Ubah Kata Sandi
               </h4>
               <form onSubmit={handleSavePassword} className="space-y-3">
                 <div>
@@ -320,7 +320,7 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
                 <button
                   type="submit"
                   disabled={savingPwd}
-                  className="w-full bg-slate-800 hover:bg-slate-900 text-white py-2.5 rounded-xl text-sm font-semibold shadow-sm flex justify-center items-center gap-2 disabled:opacity-60"
+                  className="w-full bg-[#811317] hover:bg-[#6C1518] text-white py-2.5 rounded-xl text-sm font-semibold shadow-sm flex justify-center items-center gap-2 disabled:opacity-60"
                 >
                   {savingPwd && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Simpan Kata Sandi</span>
@@ -346,8 +346,8 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
                       <span className="font-bold text-slate-800">{log.action}</span>
                       <span className="text-slate-500"> — {log.keterangan}</span>
                     </div>
-                    <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                      {new Date(log.timestamp).toLocaleString('id-ID')}
+                    <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                      {new Date(log.timestamp).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
                     </span>
                   </div>
                 ))

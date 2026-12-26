@@ -243,9 +243,9 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
   }, [pegawai]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto h-[calc(100vh-8.5rem)] md:h-[calc(100vh-7.5rem)] flex flex-col gap-3">
+    <div className="w-full max-w-6xl mx-auto h-[calc(100dvh-11rem)] md:h-[calc(100dvh-8rem)] flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <h2 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Chat Internal</h2>
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Chat Internal</h2>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -337,7 +337,7 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold text-slate-900 truncate">{room.name}</p>
                         {room.lastMessageAt && (
-                          <span className="text-[10px] text-slate-400 shrink-0">
+                          <span className="text-[11px] text-slate-500 shrink-0">
                             {new Date(room.lastMessageAt).toLocaleTimeString('id-ID', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -442,21 +442,21 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
                           </div>
                         )}
                         <div
-                          className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 text-xs shadow-sm ${
+                          className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${
                             isMine
                               ? 'bg-[#811317] text-white rounded-br-sm'
                               : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'
                           }`}
                         >
                           {!isMine && activeRoom.type === 'GROUP' && (
-                            <p className="text-[10px] font-bold text-[#811317] mb-0.5">
+                            <p className="text-[11px] font-bold text-[#811317] mb-0.5">
                               {m.senderName}
                             </p>
                           )}
                           <p className="whitespace-pre-wrap break-words leading-relaxed">{m.content}</p>
                           <p
-                            className={`text-[9px] mt-1 text-right ${
-                              isMine ? 'text-white/70' : 'text-slate-400'
+                            className={`text-[11px] mt-1 text-right ${
+                              isMine ? 'text-white/80' : 'text-slate-500'
                             }`}
                           >
                             {new Date(m.createdAt).toLocaleTimeString('id-ID', {
@@ -504,7 +504,7 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
 
       {/* Modal Start Direct Chat or Create Group */}
       {newChatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/40"
             onClick={() => setNewChatModal(null)}
@@ -605,7 +605,7 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-slate-800 truncate">{p.namaLengkap}</p>
-                            <p className="text-[10px] text-slate-500 truncate">{p.jabatan}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{p.jabatan}</p>
                           </div>
                         </label>
                       );
