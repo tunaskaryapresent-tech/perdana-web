@@ -244,6 +244,8 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     deskripsi: l.deskripsi,
     fotoDocId: l.fotoDocId,
     fotoFileName: l.fotoFileName,
+    foto2DocId: l.foto2DocId,
+    foto3DocId: l.foto3DocId,
     hotelDocId: l.hotelDocId,
     hotelFileName: l.hotelFileName,
     bensinDocId: l.bensinDocId,

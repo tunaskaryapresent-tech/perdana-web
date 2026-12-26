@@ -73,6 +73,9 @@ model Laporan {
   deskripsi        String
   fotoDocId        Int?
   fotoFileName     String   @default("")
+  /// Kosong pada laporan lama, yang hanya punya satu dokumentasi. Foto ke-3 opsional.
+  foto2DocId       Int?
+  foto3DocId       Int?
   hotelDocId       Int?
   hotelFileName    String   @default("")
   bensinDocId      Int?

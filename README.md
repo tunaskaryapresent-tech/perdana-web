@@ -16,7 +16,7 @@ Dimigrasi penuh dari **Google Apps Script + Google Sheets / Baserow** ke arsitek
 4. **Pembayaran Perjalanan Dinas (PMK SBM)**:
    - Terkunci otomatis hingga Laporan TTD Basah berstatus Selesai.
    - Pembebanan anggaran **APBN (DIPA KPU)**, **Dana Hibah Pilkada (NPHD)**, dan **Hibah Pemprov**, pemilihan MAK (`524111`–`521219`), rincian 5 komponen biaya PMK SBM per peserta, kalkulasi Grand Total + *terbilang*, serta cetak **RPD** dan **Kuitansi** resmi per peserta.
-5. **Laporan Perjalanan Dinas**: Penggabungan 1–2 perjalanan disetujui, penyusun format deskripsi resmi, unggah dokumentasi & bukti hotel/transport ke PostgreSQL, cetak **Draft Laporan** (dengan foto tersemat), serta unggah **Scan TTD Basah (PDF)**.
+5. **Laporan Perjalanan Dinas**: Penggabungan 1–2 perjalanan disetujui, penyusun format deskripsi resmi, unggah 2–3 foto kegiatan & bukti hotel/transport ke PostgreSQL, cetak **Draft Laporan** (dengan foto tersemat), serta unggah **Scan TTD Basah (PDF)**.
 6. **Analitik & Rekapitulasi (Format BPK)**: Filter mingguan/bulanan/tahunan, grafik frekuensi, ekspor **Excel BPK 21 kolom** (header 2 baris ter-merge + baris `TOTAL KESELURUHAN`), dan cetak **PDF Rekap BPK**.
 7. **Lacak Pengajuan**: Linimasa real-time 4 tahapan dari pengajuan hingga pencairan pembayaran.
 8. **Pengaturan Hak Akses (RBAC)**: Matriks hak akses dinamis (`Admin`, `Sekretaris`, `Pegawai` × 9 menu) tersimpan di PostgreSQL.
