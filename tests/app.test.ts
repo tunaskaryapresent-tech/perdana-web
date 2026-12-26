@@ -227,6 +227,23 @@ describe('akun', () => {
     assert.equal((await reset(otp)).status, 429);
   });
 
+  test('OTP reset hanya dikirim setelah pegawai menyimpan email asli', async () => {
+    const siti = await loginAs('Siti');
+    const { email: bawaan } = await app.db.user.findFirstOrThrow({ where: { namaBelakang: 'Siti' } });
+    assert.match(bawaan, /@kpu\.go\.id$/);
+    const tamu = app.client();
+    const sebelum = app.mails.length;
+    const ditolak = await tamu('/api/auth', { action: 'requestOtp', email: bawaan });
+    assert.equal(app.mails.length, sebelum);
+
+    const asli = 'siti@example.com';
+    assert.equal((await siti('/api/profile', { action: 'updateKontak', email: asli, telepon: '0800' })).status, 200);
+    const terkirim = await tamu('/api/auth', { action: 'requestOtp', email: asli });
+    assert.deepEqual(terkirim.body, ditolak.body);
+    assert.equal(app.mails.length, sebelum + 1);
+    assert.deepEqual(app.mails.at(-1)?.to, [asli]);
+  });
+
   test('sesi gugur saat sandi direset atau akun dinonaktifkan', async () => {
     const lama = await loginAs('Siti');
     const baru = await loginAs('Siti');

@@ -611,7 +611,8 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   <div>
                     <h2 className="text-xl font-bold text-slate-900">Lupa Kata Sandi</h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Masukkan email terdaftar untuk menerima kode OTP
+                      Masukkan email yang tersimpan di Profil Anda untuk menerima kode OTP. Email bawaan
+                      @kpu.go.id tidak dapat menerima kode; minta Admin mengisi email asli Anda.
                     </p>
                   </div>
 
