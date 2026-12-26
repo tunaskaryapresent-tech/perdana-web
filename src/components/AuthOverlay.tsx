@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
+  ClipboardList,
+  ExternalLink,
   Eye,
   EyeOff,
   FileCheck2,
@@ -12,12 +15,14 @@ import {
   Loader2,
   LockKeyhole,
   Mail,
-  QrCode,
+  PieChart,
   RefreshCw,
-  ShieldCheck,
+  Route,
+  Wallet,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
+import { SimkasLogo } from './SimkasLogo';
 
 interface Props {
   onLoginSuccess: (user: SessionUser, message: string) => void;
@@ -28,24 +33,45 @@ type AuthView = 'login' | 'register' | 'verify-register' | 'forgot' | 'reset' | 
 
 const REMEMBER_USER_KEY = 'perdana_remembered_user';
 
-const SHOWCASE_SLIDES = [
+const SIMKAS_URL = 'https://simkas-web-alpha.vercel.app';
+
+const BANNERS = [
   {
-    icon: ShieldCheck,
-    title: 'Sistem Terpadu & Akuntabel',
+    id: 'tentang',
+    label: 'Informasi Aplikasi',
+    title: 'Apa itu PERDANA?',
     description:
-      'Pengajuan perjalanan dinas, penerbitan Surat Tugas, dan SPPD terintegrasi untuk tata kelola KPU Kabupaten Sukabumi.',
+      'Aplikasi perjalanan dinas pegawai KPU Kabupaten Sukabumi, dari pengajuan sampai pembayaran.',
+    points: [
+      { icon: FileCheck2, text: 'Ajukan perjalanan, cetak Surat Tugas' },
+      { icon: Route, text: 'Lacak status pengajuan kapan saja' },
+      { icon: ClipboardList, text: 'Susun laporan perjalanan dinas' },
+      { icon: Wallet, text: 'Cetak rincian biaya dan kuitansi' },
+    ],
   },
   {
-    icon: FileCheck2,
-    title: 'Realisasi & PMK SBM Otomatis',
-    description:
-      'Kalkulasi RPD, kuitansi, uang harian, dan validasi pagu anggaran lebih cepat sesuai standar biaya masukan.',
+    id: 'alur',
+    label: 'Cara Penggunaan',
+    title: '4 Langkah Perjalanan Dinas',
+    description: 'Pembayaran baru bisa diproses setelah laporan bertanda tangan selesai diunggah.',
+    points: [
+      { icon: null, text: 'Isi pengajuan dan pilih peserta' },
+      { icon: null, text: 'Tunggu persetujuan, Surat Tugas terbit' },
+      { icon: null, text: 'Unggah laporan bertanda tangan' },
+      { icon: null, text: 'Pembayaran diproses' },
+    ],
   },
   {
-    icon: QrCode,
-    title: 'Verifikasi QR & Arsip BPK',
+    id: 'simkas',
+    label: 'Aplikasi Lainnya',
+    title: 'Kenali SIMKAS',
     description:
-      'Setiap dokumen dilengkapi kode QR verifikasi keaslian digital serta rekap pertanggungjawaban siap audit.',
+      'Sistem Informasi Manajemen Kas, aplikasi pengelolaan keuangan KPU Kabupaten Sukabumi.',
+    points: [
+      { icon: PieChart, text: 'Pantau pagu anggaran DIPA dan POK' },
+      { icon: Wallet, text: 'Catat belanja APBN dan dana hibah' },
+      { icon: BookOpen, text: 'Pembukuan BKU dan laporan keuangan' },
+    ],
   },
 ];
 
@@ -55,6 +81,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [bannerPaused, setBannerPaused] = useState(false);
   const [alert, setAlert] = useState<{
     type: 'success' | 'error';
     msg: string;
@@ -81,12 +108,14 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
     }
   }, []);
 
+  // Berhenti saat disorot agar banner bisa dibaca dan tautannya diklik.
   useEffect(() => {
+    if (bannerPaused) return;
     const timer = window.setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length);
-    }, 5500);
+      setActiveSlide((prev) => (prev + 1) % BANNERS.length);
+    }, 8000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [bannerPaused, activeSlide]);
 
   async function callAuth(body: Record<string, string>) {
     setLoading(true);
@@ -227,12 +256,11 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
     }
   }
 
-  const slide = SHOWCASE_SLIDES[activeSlide];
-  const SlideIcon = slide.icon;
+  const banner = BANNERS[activeSlide];
 
   return (
     <div
-      className="min-h-[100dvh] w-full relative overflow-hidden flex flex-col items-center justify-center p-4 sm:p-6 md:p-8"
+      className="min-h-[100dvh] w-full relative overflow-clip flex flex-col items-center justify-center p-4 sm:p-6 md:p-8"
       style={{
         background:
           'radial-gradient(circle at 14% 16%, #F9E6E7 0%, #F3F5F8 42%, #ECEFF4 100%)',
@@ -738,9 +766,13 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
             </div>
           </div>
 
-          {/* RIGHT PANEL: Deep Maroon Gradient Showcase with Subtle Animations (Desktop Only) */}
+          {/* RIGHT PANEL: Banner informasi aplikasi (Desktop Only) */}
           <div
-            className="hidden lg:flex lg:col-span-6 relative flex-col items-center justify-center p-10 text-white overflow-hidden select-none"
+            onMouseEnter={() => setBannerPaused(true)}
+            onMouseLeave={() => setBannerPaused(false)}
+            onFocus={() => setBannerPaused(true)}
+            onBlur={() => setBannerPaused(false)}
+            className="hidden lg:flex lg:col-span-6 relative flex-col items-center justify-center p-10 text-white overflow-clip select-none"
             style={{
               background:
                 'radial-gradient(circle at 50% 34%, #9E1B20 0%, #7C1115 38%, #54080B 78%, #320305 100%)',
@@ -758,67 +790,60 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
               style={{ background: 'radial-gradient(circle, rgba(248,113,113,0.4) 0%, transparent 70%)' }}
             />
 
-            {/* Floating Translucent Feature Card */}
-            <div className="relative z-10 mt-2 mb-8">
-              <div className="relative w-52 h-64 rounded-[26px] bg-white/[0.08] border border-white/20 backdrop-blur-md shadow-[0_28px_60px_rgba(32,2,4,0.52)] flex flex-col items-center justify-center overflow-hidden">
-                {/* Concentric subtle rings */}
-                <div
-                  aria-hidden="true"
-                  className="absolute w-44 h-44 rounded-full border border-white/10"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute w-32 h-32 rounded-full border border-white/15"
-                />
-                {/* Slowly orbiting glowing accent dot along the outer ring */}
-                <div
-                  aria-hidden="true"
-                  className="absolute w-44 h-44 animate-perdana-orbit"
-                  style={{ animationDuration: '14s' }}
-                >
-                  <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_12px_4px_rgba(255,255,255,0.85)]" />
-                </div>
-
-                {/* Center frosted rounded-square icon tile */}
-                <div
-                  key={`icon-${activeSlide}`}
-                  className="relative z-10 w-20 h-20 rounded-2xl bg-white/15 border border-white/25 shadow-inner flex items-center justify-center animate-perdana-logo-float"
-                >
-                  <SlideIcon className="w-9 h-9 text-white drop-shadow-sm" />
-                </div>
-
-                {/* Decorative 3 dots inside glass card */}
-                <div className="absolute bottom-5 flex items-center gap-1.5">
-                  <span className="w-1 h-1 rounded-full bg-white/90" />
-                  <span className="w-1 h-1 rounded-full bg-white/50" />
-                  <span className="w-1 h-1 rounded-full bg-white/50" />
-                </div>
-              </div>
-            </div>
-
-            {/* Slide Title & Description */}
             <div
-              key={`text-${activeSlide}`}
-              className="relative z-10 text-center max-w-[330px] min-h-[104px] flex flex-col items-center justify-start animate-perdana-view"
+              key={banner.id}
+              className="relative z-10 w-full max-w-[340px] min-h-[430px] flex flex-col justify-center animate-perdana-view"
             >
-              <h2 className="text-[22px] font-bold tracking-tight text-white leading-snug">
-                {slide.title}
+              <div className="flex items-center gap-3">
+                {banner.id === 'simkas' ? (
+                  <SimkasLogo />
+                ) : (
+                  <PerdanaLogo size="lg" variant="glass" />
+                )}
+                <span className="text-xs font-semibold text-rose-100">{banner.label}</span>
+              </div>
+
+              <h2 className="text-[22px] font-bold tracking-tight text-white leading-snug mt-5">
+                {banner.title}
               </h2>
-              <p className="text-xs sm:text-[13px] text-rose-100/90 leading-relaxed mt-2.5">
-                {slide.description}
+              <p className="text-[13px] text-rose-100/90 leading-relaxed mt-2">
+                {banner.description}
               </p>
+
+              <ul className="mt-5 rounded-2xl bg-white/[0.08] border border-white/15 divide-y divide-white/10">
+                {banner.points.map(({ icon: Icon, text }, idx) => (
+                  <li key={text} className="flex items-center gap-3 px-4 py-3">
+                    <span className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0 text-xs font-bold">
+                      {Icon ? <Icon className="w-4 h-4" aria-hidden="true" /> : idx + 1}
+                    </span>
+                    <span className="text-[13px] leading-snug text-white">{text}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {banner.id === 'simkas' && (
+                <a
+                  href={SIMKAS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 self-start inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-[#811317] hover:bg-rose-50 transition-colors"
+                >
+                  Buka SIMKAS
+                  <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                </a>
+              )}
             </div>
 
             {/* Bottom Carousel Indicators (• • —) */}
             <div className="relative z-10 flex items-center gap-2 mt-5">
-              {SHOWCASE_SLIDES.map((s, idx) => {
+              {BANNERS.map((b, idx) => {
                 const active = idx === activeSlide;
                 return (
                   <button
-                    key={s.title}
+                    key={b.id}
                     type="button"
                     onClick={() => setActiveSlide(idx)}
-                    aria-label={`Slide ${idx + 1}: ${s.title}`}
+                    aria-label={`Banner ${idx + 1}: ${b.title}`}
                     className={`h-1.5 rounded-full transition-all duration-300 ${
                       active ? 'w-7 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/65'
                     }`}
