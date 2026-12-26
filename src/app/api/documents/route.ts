@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/app-data';
+import { detectDocumentMime } from '@/lib/document-type';
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,7 +13,6 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const fileName = String(body.fileName || '').trim();
-    const mimeType = String(body.mimeType || 'application/octet-stream').trim();
     const rawBase64 = String(body.base64Data || '').trim();
     const category = String(body.category || 'LAMPIRAN').trim();
     const refCode = String(body.refCode || '').trim();
@@ -25,6 +25,15 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(base64Data, 'base64');
     if (buffer.length > 5 * 1024 * 1024) {
       return NextResponse.json({ ok: false, message: 'Ukuran berkas maksimal 5 MB.' }, { status: 400 });
+    }
+
+    // Jenis berkas ditentukan dari isinya, bukan dari pengakuan browser.
+    const mimeType = detectDocumentMime(buffer);
+    if (!mimeType) {
+      return NextResponse.json(
+        { ok: false, message: 'Hanya berkas PDF, JPG, PNG, atau WEBP yang dapat diunggah.' },
+        { status: 400 }
+      );
     }
 
     const doc = await prisma.document.create({

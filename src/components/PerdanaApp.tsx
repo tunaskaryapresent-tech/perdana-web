@@ -950,6 +950,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 <div className={activePage === 'pegawai' ? 'block' : 'hidden'}>
                   <MemoPegawaiPage
                     pegawai={appData.pegawai}
+                    pendaftar={appData.pendaftar}
                     isAdmin={session.role === 'Admin'}
                     onRefresh={fetchAppData}
                     onToast={showToast}

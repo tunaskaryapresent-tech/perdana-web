@@ -17,6 +17,7 @@ import type { PegawaiItem, RoleName } from '@/lib/types';
 
 interface Props {
   pegawai: PegawaiItem[];
+  pendaftar: PegawaiItem[];
   isAdmin: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error') => void;
@@ -39,12 +40,14 @@ const emptyForm = {
   isKomisaris: false,
 };
 
-export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Props) {
+export default function PegawaiPage({ pegawai, pendaftar, isAdmin, onRefresh, onToast }: Props) {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [approvingId, setApprovingId] = useState(0);
+  const [temporaryPassword, setTemporaryPassword] = useState<{ nama: string; value: string } | null>(null);
 
   const sortedPegawai = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -151,7 +154,7 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
   }
 
   async function handleResetPassword(p: PegawaiItem) {
-    if (!confirm(`Reset kata sandi "${p.namaLengkap}" ke kata sandi default ("kpu")?`)) return;
+    if (!confirm(`Reset kata sandi "${p.namaLengkap}" ke kata sandi sementara yang baru?`)) return;
     try {
       const res = await fetch('/api/pegawai', {
         method: 'POST',
@@ -160,13 +163,33 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
       });
       const json = await res.json();
       onToast(json.message || 'Selesai', json.ok ? 'success' : 'error');
+      if (json.temporaryPassword) setTemporaryPassword({ nama: p.namaLengkap, value: json.temporaryPassword });
     } catch {
       onToast('Gagal mereset kata sandi.', 'error');
     }
   }
 
-  async function handleDelete(p: PegawaiItem) {
-    if (!confirm(`Nonaktifkan pegawai "${p.namaLengkap}"?`)) return;
+  async function handleApprove(p: PegawaiItem) {
+    if (!confirm(`Aktifkan akun "${p.namaLengkap}" (${p.email})? Pastikan orang ini benar pegawai.`)) return;
+    setApprovingId(p.id);
+    try {
+      const res = await fetch('/api/pegawai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'approveRegistration', id: p.id }),
+      });
+      const json = await res.json();
+      onToast(json.message || 'Selesai', json.ok ? 'success' : 'error');
+      if (json.ok) await onRefresh();
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    } finally {
+      setApprovingId(0);
+    }
+  }
+
+  async function handleDelete(p: PegawaiItem, question = `Nonaktifkan pegawai "${p.namaLengkap}"?`) {
+    if (!confirm(question)) return;
     try {
       const res = await fetch('/api/pegawai', {
         method: 'POST',
@@ -224,6 +247,57 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
           </div>
         )}
       </div>
+
+      {isAdmin && temporaryPassword && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-start justify-between gap-3">
+          <p>
+            Kata sandi sementara <strong>{temporaryPassword.nama}</strong>:{' '}
+            <span className="font-mono font-bold select-all">{temporaryPassword.value}</span>
+            <span className="block text-xs mt-1">
+              Catat sekarang, karena tidak akan ditampilkan lagi. Minta pegawai menggantinya di menu Profil.
+            </span>
+          </p>
+          <button type="button" onClick={() => setTemporaryPassword(null)} aria-label="Tutup">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {isAdmin && pendaftar.length > 0 && (
+        <div className="bg-white rounded-2xl border border-amber-200 shadow-sm p-4 space-y-3">
+          <h3 className="text-sm font-bold text-slate-900">Menunggu Persetujuan ({pendaftar.length})</h3>
+          {pendaftar.map((p) => (
+            <div
+              key={p.id}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 pt-3"
+            >
+              <div className="min-w-0 text-xs text-slate-600">
+                <p className="text-sm font-semibold text-slate-900">{p.namaLengkap}</p>
+                <p className="break-all">
+                  {p.email} • mengaku sebagai {p.jabatan}
+                </p>
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={approvingId === p.id}
+                  onClick={() => handleApprove(p)}
+                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-60"
+                >
+                  Setujui
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(p, `Tolak pendaftaran "${p.namaLengkap}"?`)}
+                  className="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold"
+                >
+                  Tolak
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Search bar */}
       <div className="relative max-w-md">
@@ -494,7 +568,8 @@ export default function PegawaiPage({ pegawai, isAdmin, onRefresh, onToast }: Pr
                     required={!form.id}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder={form.id ? '••••••••' : 'Default: kpu'}
+                    minLength={8}
+                    placeholder={form.id ? '••••••••' : 'Minimal 8 karakter'}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
                   />
                 </div>

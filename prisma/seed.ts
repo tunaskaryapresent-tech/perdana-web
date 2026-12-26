@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { DAFTAR_PEGAWAI_RESMI } from '../src/lib/seed-data';
@@ -6,13 +7,6 @@ import { DEFAULT_ROLE_MAP } from '../src/lib/perdana';
 const prisma = new PrismaClient();
 
 export async function runSeed(client: PrismaClient = prisma) {
-  const adminPass = process.env.DEFAULT_ADMIN_PASSWORD || 'admin';
-  const staffPass = process.env.DEFAULT_STAFF_PASSWORD || 'kpu';
-  const [adminHash, staffHash] = await Promise.all([
-    bcrypt.hash(adminPass, 10),
-    bcrypt.hash(staffPass, 10),
-  ]);
-
   // 1. Seed Role Access Matrix
   for (const [role, menus] of Object.entries(DEFAULT_ROLE_MAP)) {
     await client.roleAccess.upsert({
@@ -28,6 +22,15 @@ export async function runSeed(client: PrismaClient = prisma) {
   // 2. Seed Default Admin & 37 Official KPU Kab. Sukabumi Employees
   const userCount = await client.user.count();
   if (userCount === 0) {
+    const adminPass = process.env.DEFAULT_ADMIN_PASSWORD;
+    if (!adminPass) {
+      throw new Error('DEFAULT_ADMIN_PASSWORD wajib disetel sebelum mengisi database kosong.');
+    }
+    // Akun pegawai dikunci dengan sandi acak; Admin memberi sandi lewat tombol Reset.
+    const [adminHash, staffHash] = await Promise.all([
+      bcrypt.hash(adminPass, 10),
+      bcrypt.hash(randomBytes(24).toString('base64url'), 10),
+    ]);
     await client.user.create({
       data: {
         kodeUser: 'USR-0001',

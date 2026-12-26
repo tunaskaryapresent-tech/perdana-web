@@ -24,7 +24,7 @@ interface Props {
   onToast: (msg: string, type?: 'success' | 'error') => void;
 }
 
-type AuthView = 'login' | 'register' | 'verify-register' | 'forgot' | 'reset';
+type AuthView = 'login' | 'register' | 'verify-register' | 'forgot' | 'reset' | 'replace-default';
 
 const REMEMBER_USER_KEY = 'perdana_remembered_user';
 
@@ -58,7 +58,6 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
   const [alert, setAlert] = useState<{
     type: 'success' | 'error';
     msg: string;
-    otpCode?: string;
   } | null>(null);
 
   const [username, setUsername] = useState('');
@@ -121,6 +120,10 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
         // ignore
       }
       onLoginSuccess(res.user, res.message || 'Berhasil masuk.');
+    } else if (res.needsNewPassword) {
+      setNewPassword('');
+      setView('replace-default');
+      setAlert({ type: 'error', msg: res.message });
     } else if (res.needsOtp) {
       if (res.resolvedEmail) setEmail(res.resolvedEmail);
       setOtp('');
@@ -130,6 +133,21 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
       const msg = res.message || 'Nama pengguna atau kata sandi tidak valid.';
       setAlert({ type: 'error', msg });
       onToast(msg, 'error');
+    }
+  }
+
+  async function handleReplaceDefaultPassword(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await callAuth({
+      action: 'replaceDefaultPassword',
+      username: username.trim(),
+      password,
+      newPassword,
+    });
+    if (res.ok && res.user) {
+      onLoginSuccess(res.user, 'Kata sandi baru tersimpan. Selamat datang!');
+    } else {
+      setAlert({ type: 'error', msg: res.message || 'Gagal menyimpan kata sandi baru.' });
     }
   }
 
@@ -146,7 +164,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
     if (res.ok) {
       setOtp('');
       setView('verify-register');
-      setAlert({ type: 'success', msg: res.message, otpCode: res.otpPreview });
+      setAlert({ type: 'success', msg: res.message });
     } else {
       setAlert({ type: 'error', msg: res.message || 'Gagal memproses pendaftaran.' });
     }
@@ -155,7 +173,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
   async function handleResendRegisterOtp() {
     const res = await callAuth({ action: 'resendRegisterOtp', email: email.trim() });
     if (res.ok) {
-      setAlert({ type: 'success', msg: res.message, otpCode: res.otpPreview });
+      setAlert({ type: 'success', msg: res.message });
     } else {
       setAlert({ type: 'error', msg: res.message || 'Gagal mengirim ulang OTP.' });
     }
@@ -182,7 +200,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
     if (res.ok) {
       setOtp('');
       setView('reset');
-      setAlert({ type: 'success', msg: res.message, otpCode: res.otpPreview });
+      setAlert({ type: 'success', msg: res.message });
     } else {
       setAlert({ type: 'error', msg: res.message || 'Gagal mengirim OTP.' });
     }
@@ -279,7 +297,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     Daftar Akun Pegawai
                   </h1>
                   <p className="text-xs sm:text-[13px] text-slate-500 mt-1.5">
-                    Lengkapi data pegawai untuk verifikasi kode OTP.
+                    Lengkapi data pegawai untuk verifikasi kode OTP. Akun aktif setelah disetujui Admin.
                   </p>
                 </div>
               )}
@@ -293,20 +311,6 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   }`}
                 >
                   <p className="font-medium">{alert.msg}</p>
-                  {alert.otpCode && (
-                    <div className="mt-2.5 p-2.5 bg-white border border-amber-300 rounded-xl flex items-center justify-between gap-2">
-                      <span className="font-mono font-extrabold text-base tracking-[0.22em] text-[#7A1014]">
-                        {alert.otpCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setOtp(alert.otpCode || '')}
-                        className="px-3 py-1 rounded-lg bg-[#7A1014] text-white text-[11px] font-semibold hover:bg-[#59090C] transition-colors"
-                      >
-                        Isi Otomatis
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -489,10 +493,10 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     <input
                       type="password"
                       required
-                      minLength={6}
+                      minLength={8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
+                      placeholder="Minimal 8 karakter"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                     />
                   </div>
@@ -572,7 +576,7 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                     ) : (
                       <CheckCircle2 className="w-4 h-4" />
                     )}
-                    <span>Aktifkan Akun</span>
+                    <span>Verifikasi Email</span>
                   </button>
 
                   <button
@@ -672,16 +676,57 @@ export default function AuthOverlay({ onLoginSuccess, onToast }: Props) {
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Kata sandi baru (min. 6 karakter)"
+                    placeholder="Kata sandi baru (min. 8 karakter)"
                     className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
                   />
 
                   <button
                     type="submit"
                     disabled={loading || otp.length < 6}
+                    className="w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] disabled:opacity-60 transition-all"
+                  >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Simpan Kata Sandi</span>
+                  </button>
+                </form>
+              )}
+
+              {/* VIEW 6: GANTI SANDI BAWAAN */}
+              {view === 'replace-default' && (
+                <form
+                  key="replace-default"
+                  onSubmit={handleReplaceDefaultPassword}
+                  className="space-y-4 animate-perdana-view"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAlert(null);
+                      setView('login');
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#811317] transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" /> Kembali
+                  </button>
+
+                  <h2 className="text-xl font-bold text-slate-900">Buat Kata Sandi Baru</h2>
+
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Kata sandi baru (min. 8 karakter)"
+                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200/90 bg-[#F4F5F7] focus:bg-white text-sm focus:outline-none focus:border-[#811317] focus:ring-4 focus:ring-[#811317]/10 transition-all"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={loading}
                     className="w-full bg-gradient-to-r from-[#9B1C21] via-[#7A1014] to-[#4A0508] hover:brightness-110 text-white font-semibold py-3.5 rounded-full text-sm flex items-center justify-center gap-2 shadow-[0_12px_26px_-6px_rgba(122,16,20,0.52)] disabled:opacity-60 transition-all"
                   >
                     {loading && <Loader2 className="w-4 h-4 animate-spin" />}

@@ -17,7 +17,10 @@ const dbUrl =
   process.env.POSTGRES_PRISMA_URL ||
   process.env.POSTGRES_URL;
 
-if (dbUrl) {
+if (process.env.VERCEL_ENV === 'preview') {
+  // Preview dapat memakai database yang sama dengan production, jadi skema tidak boleh diubah dari sini.
+  console.log('Build preview — melewati prisma db push.');
+} else if (dbUrl) {
   console.log('DATABASE_URL terdeteksi — menyinkronkan skema Prisma ke PostgreSQL...');
   run('npx prisma db push --skip-generate', { DATABASE_URL: dbUrl });
 } else {

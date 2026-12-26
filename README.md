@@ -29,7 +29,7 @@ Dimigrasi penuh dari **Google Apps Script + Google Sheets / Baserow** ke arsitek
    npm install
    ```
 2. **Konfigurasi Environment Variables**
-   Salin `.env.example` menjadi `.env` lalu isi `DATABASE_URL` dan `JWT_SECRET`.
+   Salin `.env.example` menjadi `.env` lalu isi `DATABASE_URL`, `JWT_SECRET`, dan `DEFAULT_ADMIN_PASSWORD`.
 3. **Sinkronisasi skema & seed database**
    ```bash
    npm run db:push
@@ -41,16 +41,18 @@ Dimigrasi penuh dari **Google Apps Script + Google Sheets / Baserow** ke arsitek
    ```
    Buka `http://localhost:3000`.
 
-### Akun Default Setelah Seed
-- **Administrator**: `Admin` / `admin` *(segera ubah kata sandi setelah login pertama)*
-- **Sekretaris**: `Aris` / `kpu`
-- **Pegawai lainnya**: Nama panggilan (mis. `Nanang`, `Eri`, `Kasmin`) / `kpu`
+### Akun Setelah Seed
+- **Administrator**: nama pengguna `Admin`, kata sandi dari `DEFAULT_ADMIN_PASSWORD` (wajib diganti pada login pertama).
+- **Pegawai**: terkunci sampai Admin memberi kata sandi sementara lewat **Data Pegawai → Reset**.
+- **Pendaftar baru**: aktif setelah verifikasi email dan disetujui Admin di **Data Pegawai**.
+
+Wewenang menyetujui berasal dari **Peran Sistem** (Admin, Ketua, Sekretaris, PPK), bukan dari teks jabatan.
 
 ## Deploy ke Vercel
 
 1. Hubungkan repositori `perdana-web` ke dashboard Vercel.
 2. Tambahkan integrasi **Neon Postgres** (atau PostgreSQL lain).
-3. Pasang Environment Variables: `DATABASE_URL`, `DIRECT_URL`, dan `JWT_SECRET`.
+3. Pasang Environment Variables: `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, dan `DEFAULT_ADMIN_PASSWORD` (untuk database kosong).
 4. Build otomatis menjalankan `prisma generate`, `prisma db push`, dan `next build`; database otomatis ter-seed saat akses pertama.
 
 ## Lisensi

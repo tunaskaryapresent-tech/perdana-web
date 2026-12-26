@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { canManagePembayaran } from '@/lib/access';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
@@ -39,6 +40,12 @@ export async function POST(req: NextRequest) {
     const action = String(body.action || 'create');
 
     if (action === 'resubmit') {
+      if (!(await canManagePembayaran(session))) {
+        return NextResponse.json(
+          { ok: false, message: 'Anda tidak memiliki hak untuk mengajukan pembayaran.' },
+          { status: 403 }
+        );
+      }
       const id = Number(body.id);
       const detailBiayaRaw: PesertaBiayaItem[] = Array.isArray(body.detailBiaya) ? body.detailBiaya : [];
       if (!id || detailBiayaRaw.length === 0) {
@@ -93,10 +100,10 @@ export async function POST(req: NextRequest) {
       try {
         const [trip, allUsers] = await Promise.all([
           prisma.pengajuan.findUnique({ where: { kodePengajuan: existing.kodePengajuan } }),
-          prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } }),
+          prisma.user.findMany({ where: { statusData: 'ACTIVE' } }),
         ]);
         const ppkEmails = allUsers
-          .filter((u) => isPpkUser(u, { namaPpk: namaPpkVal, nipPpk: nipPpkVal }) && u.email && u.email.includes('@'))
+          .filter((u) => isPpkUser(u) && u.email && u.email.includes('@'))
           .map((u) => u.email);
         if (ppkEmails.length > 0) {
           await sendPerdanaNotificationEmail({
@@ -154,13 +161,26 @@ export async function POST(req: NextRequest) {
 
       // KHUSUS PPK: Persetujuan/penolakan nominal pembayaran wajib dilakukan oleh PPK
       const actorDb = await prisma.user.findUnique({ where: { id: session.id } });
-      if (!isPpkUser(actorDb || session, existing)) {
+      if (!isPpkUser(actorDb)) {
         return NextResponse.json(
           {
             ok: false,
             message: 'Persetujuan nominal pembayaran hanya dapat dilakukan oleh PPK.',
           },
           { status: 403 }
+        );
+      }
+
+      if (existing.createdBy === session.namaLengkap) {
+        return NextResponse.json(
+          { ok: false, message: 'Pembayaran yang Anda ajukan sendiri harus diproses oleh PPK lain.' },
+          { status: 403 }
+        );
+      }
+      if (!existing.status.startsWith('Menunggu')) {
+        return NextResponse.json(
+          { ok: false, message: `Pembayaran ini sudah berstatus ${existing.status}.` },
+          { status: 409 }
         );
       }
 
@@ -203,7 +223,7 @@ export async function POST(req: NextRequest) {
           });
           if (trip) {
             const allUsers = await prisma.user.findMany({
-              where: { statusData: { not: 'DELETED' } },
+              where: { statusData: 'ACTIVE' },
               select: { namaBelakang: true, namaLengkap: true, email: true },
             });
             const pesertaNames = parseDaftarPeserta(trip.peserta, allUsers);
@@ -257,6 +277,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Create new PMK payment submission -> Menunggu PPK
+    if (!(await canManagePembayaran(session))) {
+      return NextResponse.json(
+        { ok: false, message: 'Anda tidak memiliki hak untuk mengajukan pembayaran.' },
+        { status: 403 }
+      );
+    }
+
     const kodePengajuan = String(body.kodePengajuan || '').trim();
     const detailBiayaRaw: PesertaBiayaItem[] = Array.isArray(body.detailBiaya) ? body.detailBiaya : [];
 
@@ -326,10 +353,10 @@ export async function POST(req: NextRequest) {
     try {
       const [trip, allUsers] = await Promise.all([
         prisma.pengajuan.findUnique({ where: { kodePengajuan } }),
-        prisma.user.findMany({ where: { statusData: { not: 'DELETED' } } }),
+        prisma.user.findMany({ where: { statusData: 'ACTIVE' } }),
       ]);
       const ppkEmails = allUsers
-        .filter((u) => isPpkUser(u, { namaPpk: namaPpkVal, nipPpk: nipPpkVal }) && u.email && u.email.includes('@'))
+        .filter((u) => isPpkUser(u) && u.email && u.email.includes('@'))
         .map((u) => u.email);
       if (ppkEmails.length > 0) {
         await sendPerdanaNotificationEmail({

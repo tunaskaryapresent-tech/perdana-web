@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { isUserParticipantInTrip } from '@/lib/perdana';
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,6 +25,48 @@ export async function POST(req: NextRequest) {
       const existing = await prisma.laporan.findUnique({ where: { id } });
       if (!existing) {
         return NextResponse.json({ ok: false, message: 'Laporan tidak ditemukan.' }, { status: 404 });
+      }
+
+      if (existing.status.includes('Selesai') && session.role !== 'Admin') {
+        return NextResponse.json(
+          { ok: false, message: 'Laporan ini sudah Selesai. Hanya Admin yang dapat mengganti scan TTD.' },
+          { status: 409 }
+        );
+      }
+
+      const [trips, activeUsers, doc] = await Promise.all([
+        prisma.pengajuan.findMany({
+          where: { kodePengajuan: { in: existing.pengajuanIds.split(',').map((s) => s.trim()) } },
+          select: { peserta: true, createdBy: true },
+        }),
+        prisma.user.findMany({
+          where: { statusData: 'ACTIVE' },
+          select: { id: true, kodeUser: true, namaBelakang: true, namaLengkap: true },
+        }),
+        prisma.document.findUnique({
+          where: { id: finalTtdDocId },
+          select: { category: true, uploadedBy: true },
+        }),
+      ]);
+      const canUpload =
+        session.role === 'Admin' ||
+        session.role === 'Sekretaris' ||
+        existing.createdBy === session.namaLengkap ||
+        trips.some(
+          (t) =>
+            t.createdBy === session.namaLengkap || isUserParticipantInTrip(session, t.peserta, activeUsers)
+        );
+      if (!canUpload) {
+        return NextResponse.json(
+          { ok: false, message: 'Hanya peserta, pembuat laporan, Sekretaris, atau Admin yang dapat mengunggah scan TTD.' },
+          { status: 403 }
+        );
+      }
+      if (!doc || doc.category !== 'SCAN_TTD' || doc.uploadedBy !== session.namaLengkap) {
+        return NextResponse.json(
+          { ok: false, message: 'Berkas scan TTD tidak ditemukan. Silakan unggah ulang.' },
+          { status: 400 }
+        );
       }
 
       await prisma.laporan.update({

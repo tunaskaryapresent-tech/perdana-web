@@ -50,7 +50,7 @@ export async function GET() {
         take: 80,
       }),
       prisma.user.findMany({
-        where: { statusData: { not: 'DELETED' } },
+        where: { statusData: 'ACTIVE' },
         select: { id: true, kodeUser: true, namaBelakang: true, namaLengkap: true },
       }),
       prisma.pengajuan.findMany({
@@ -156,8 +156,6 @@ export async function GET() {
             select: {
               kodePembayaran: true,
               kodePengajuan: true,
-              namaPpk: true,
-              nipPpk: true,
               totalKeseluruhan: true,
             },
           })
@@ -250,7 +248,7 @@ export async function GET() {
         const pay = pmbMap.get(log.targetId);
         const trip = pay ? pjnMap.get(pay.kodePengajuan) : undefined;
         const isParticipant = trip ? isUserParticipantInTrip(currentUser, trip.peserta, allUsers) : false;
-        const isDesignatedPpk = pay ? isPpkUser(currentUser, pay) : isPpkUser(currentUser);
+        const isDesignatedPpk = isPpkUser(currentUser);
 
         if (!isPejabat && !isDesignatedPpk && !isParticipant) continue;
 
