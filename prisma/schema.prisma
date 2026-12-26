@@ -50,6 +50,8 @@ model Pengajuan {
   status           String    @default("Menunggu Sekretaris")
   nomorSt          String    @default("")
   nomorSppd        String    @default("")
+  /// Teks Dasar (satu butir per baris) saat ST disetujui. Kosong = ST lama, memakai Dasar bawaan.
+  dasarSt          String    @default("")
   undanganDocId    Int?
   undanganFileName String    @default("")
   createdBy        String    @default("")
@@ -179,6 +181,13 @@ model RateLimit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+/// Pengaturan aplikasi yang bisa diubah Admin.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
 
 /// Nomor urut ST/SPD terakhir per kategori. Tidak pernah mundur walau pengajuan dihapus.

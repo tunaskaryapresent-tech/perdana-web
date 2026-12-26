@@ -1045,6 +1045,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                 <div className={activePage === 'pengaturan' ? 'block' : 'hidden'}>
                   <MemoPengaturanPage
                     roleMap={appData.roleMap}
+                    dasarSt={appData.dasarSt}
                     isAdmin={session.role === 'Admin'}
                     onRefresh={fetchAppData}
                     onToast={showToast}

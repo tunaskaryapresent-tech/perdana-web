@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Save, ShieldCheck } from 'lucide-react';
 import { ALL_MENUS } from '@/lib/perdana';
+import DasarStCard from './DasarStCard';
 import type { MenuId, RoleName } from '@/lib/types';
 
 interface Props {
   roleMap: Record<string, MenuId[]>;
+  dasarSt: string[];
   isAdmin: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, type?: 'success' | 'error') => void;
@@ -14,13 +16,15 @@ interface Props {
 
 const ROLES: RoleName[] = ['Admin', 'Ketua', 'Sekretaris', 'PPK', 'Bendahara', 'Pegawai'];
 
-export default function PengaturanPage({ roleMap, isAdmin, onRefresh, onToast }: Props) {
+export default function PengaturanPage({ roleMap, dasarSt, isAdmin, onRefresh, onToast }: Props) {
   const [draft, setDraft] = useState<Record<string, MenuId[]>>(roleMap);
   const [saving, setSaving] = useState(false);
 
+  // Dibandingkan isinya, supaya centang yang belum disimpan tidak hilang saat data dimuat ulang
+  const roleMapKey = JSON.stringify(roleMap);
   useEffect(() => {
-    setDraft(roleMap);
-  }, [roleMap]);
+    setDraft(JSON.parse(roleMapKey));
+  }, [roleMapKey]);
 
   function togglePermission(role: RoleName, menuId: MenuId) {
     if (!isAdmin) return;
@@ -117,6 +121,8 @@ export default function PengaturanPage({ roleMap, isAdmin, onRefresh, onToast }:
           </table>
         </div>
       </div>
+
+      {isAdmin && <DasarStCard dasarSt={dasarSt} onRefresh={onRefresh} onToast={onToast} />}
     </div>
   );
 }

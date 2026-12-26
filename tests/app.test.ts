@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { dasarStPengajuan } from '../src/lib/dasar-st';
 import { ADMIN_PASSWORD, startApp, type Client, type TestApp } from './helpers';
 
 let app: TestApp;
@@ -152,6 +153,26 @@ test('pembayaran: pengaju, nama di formulir, dan Admin tidak bisa menyetujui', a
   assert.equal((await putuskanBayar(pegawai, bayar!.id)).status, 403, 'nama ditulis sebagai PPK');
   assert.equal((await putuskanBayar(admin, bayar!.id)).status, 403);
   assert.equal((await putuskanBayar(ppk, bayar!.id)).status, 403, 'PPK atas pengajuannya sendiri');
+});
+
+test('Dasar ST: hanya Admin yang mengubah, dan ST yang sudah terbit tidak ikut berubah', async () => {
+  const simpan = (c: Client, dasarSt: string[]) => c('/api/dasar-st', { dasarSt });
+  const dasar = async (id: number) => (await app.db.pengajuan.findUniqueOrThrow({ where: { id } })).dasarSt;
+  const semula = (await data()).dasarSt;
+
+  const lama = await buatPengajuan(pegawai, 'Dasar lama', '2027-04-01');
+  assert.equal((await putuskan(sekretaris, lama.id)).status, 200);
+  const baru = await buatPengajuan(pegawai, 'Dasar baru', '2027-04-02');
+
+  assert.equal((await simpan(sekretaris, ['x'])).status, 403);
+  assert.equal((await simpan(admin, [' ', ''])).status, 400);
+  assert.equal((await simpan(admin, ['1. Peraturan\n A;', '', 'Peraturan B;'])).status, 200);
+  assert.deepEqual((await data()).dasarSt, ['Peraturan A;', 'Peraturan B;']);
+
+  assert.equal((await putuskan(sekretaris, baru.id)).status, 200);
+  assert.equal(await dasar(baru.id), 'Peraturan A;\nPeraturan B;');
+  assert.equal(await dasar(lama.id), semula.join('\n'));
+  assert.match(dasarStPengajuan({ dasarSt: '' })[1], /Nomor 1 Tahun 2022/, 'ST sebelum fitur ini tetap memakai teks lama');
 });
 
 test('halaman verifikasi publik tidak menampilkan nama dan tujuan', async () => {

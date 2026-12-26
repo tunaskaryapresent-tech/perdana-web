@@ -22,6 +22,7 @@
 ## 2. Pengelolaan RBAC & Keamanan
 
 - Admin dapat mengatur menu yang dapat diakses oleh peran `Admin`, `Sekretaris`, dan `Pegawai` melalui menu **Pengaturan**.
+- Admin dapat mengubah butir **Dasar** pada Surat Tugas di menu **Pengaturan**. Perubahan berlaku untuk ST yang disetujui sesudahnya; ST yang sudah terbit tidak berubah.
 - Seluruh kata sandi dienkripsi menggunakan **bcrypt** dan setiap aksi penting tercatat di **Audit Log**.
 - Pendaftar baru harus memverifikasi email, lalu disetujui Admin di menu **Data Pegawai**.
 - Wewenang menyetujui mengikuti **Peran Sistem**, bukan teks jabatan. Pengaju pembayaran tidak dapat menyetujui pengajuannya sendiri.

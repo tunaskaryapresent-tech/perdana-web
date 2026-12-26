@@ -16,6 +16,7 @@ import {
   tanggalHariIni,
   terbilang,
 } from '@/lib/perdana';
+import { dasarStPengajuan } from '@/lib/dasar-st';
 import type { BpkRow, SpipPrintRequestData } from '@/lib/excel';
 import type {
   LaporanItem,
@@ -253,8 +254,10 @@ export default function PrintDocumentsModal({
         : `Bahwa ${rawMaksud || p.judul}`;
       const maksudUntuk = rawMaksud.replace(/^bahwa\s+/i, '') || p.judul;
       const tglPenetapan = formatTanggalIndo(p.tglBerangkat || tanggalHariIni());
-      const isDense = pesertaList.length >= 4 || rawMaksud.length > 180;
-      const isVeryDense = pesertaList.length >= 8 || rawMaksud.length > 320;
+      const dasarList = dasarStPengajuan(p);
+      const dasarLen = dasarList.join('').length;
+      const isDense = pesertaList.length >= 4 || rawMaksud.length > 180 || dasarLen > 1400;
+      const isVeryDense = pesertaList.length >= 8 || rawMaksud.length > 320 || dasarLen > 2000;
       const maxNamaLen = Math.max(
         ...pesertaList.map((n) => (cariUserDiList(n, pegawai)?.namaLengkap || n).length),
         0
@@ -306,9 +309,9 @@ export default function PrintDocumentsModal({
             </colgroup>
             <tbody>
               <tr>
-                <td className="align-top py-0.5">Menimbang</td>
-                <td className="align-top py-0.5 text-center">:</td>
-                <td className="align-top py-0.5">
+                <td className="align-top">Menimbang</td>
+                <td className="align-top text-center">:</td>
+                <td className="align-top">
                   <table className="w-full table-fixed border-collapse">
                     <colgroup>
                       <col style={{ width: '20px' }} />
@@ -316,12 +319,12 @@ export default function PrintDocumentsModal({
                     </colgroup>
                     <tbody>
                       <tr>
-                        <td className="align-top pb-1">1.</td>
-                        <td className="align-top pb-1 text-justify doc-wrap-text">{maksudBahwa}</td>
+                        <td className="align-top pb-0.5">1.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">{maksudBahwa}</td>
                       </tr>
                       <tr>
-                        <td className="align-top pb-1.5">2.</td>
-                        <td className="align-top pb-1.5 text-justify doc-wrap-text">
+                        <td className="align-top pb-0.5">2.</td>
+                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
                           Bahwa sehubungan dengan hal tersebut diatas angka 1 perlu ditetapkan Surat
                           Tugas {ttd.jabatanTtd} Komisi Pemilihan Umum Kabupaten Sukabumi
                         </td>
@@ -332,59 +335,21 @@ export default function PrintDocumentsModal({
               </tr>
 
               <tr>
-                <td className="align-top pt-1.5">Dasar</td>
-                <td className="align-top pt-1.5 text-center">:</td>
-                <td className="align-top pt-1.5">
+                <td className="align-top">Dasar</td>
+                <td className="align-top text-center">:</td>
+                <td className="align-top">
                   <table className="w-full table-fixed border-collapse">
                     <colgroup>
                       <col style={{ width: '20px' }} />
                       <col />
                     </colgroup>
                     <tbody>
-                      <tr>
-                        <td className="align-top pb-0.5">1.</td>
-                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Undang-undang Nomor 1 Tahun 2004 tentang Perbendaharaan Negara;
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="align-top pb-0.5">2.</td>
-                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Undang-undang nomor 7 Tahun 2017 tentang Pemilihan Umum sebagaimana diubah
-                          dengan Peraturan Pemerintah Pengganti Undang-Undang Nomor 1 Tahun 2022
-                          tentang Perubahan Atas Undang-Undang Nomor 7 Tahun 2017 tentang Pemilihan
-                          Umum;
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="align-top pb-0.5">3.</td>
-                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan menteri Keuangan RI Nomor 113 Tahun 2012 tentang Perjalanan Dinas
-                          Dalam Negeri Bagi Pejabat negara, Pegawai Negeri dan pegawai tidak Tetap;
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="align-top pb-0.5">4.</td>
-                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan Dirjen Perbendaharaan Nomor 22 Tahun 2013 tentang Ketentuan lebih
-                          Lanjut Pelaksanaan Perjalanan Dinas;
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="align-top pb-0.5">5.</td>
-                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan Pemerintah Nomor 60 Tahun 2008 tentang Sistem Pengendalian Intern
-                          Pemerintah;
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="align-top pb-0.5">6.</td>
-                        <td className="align-top pb-0.5 text-justify doc-wrap-text">
-                          Peraturan KPU nomor 14 Tahun 2020 tentang Tugas, Fungsi, Susunan Organisasi
-                          dan Tata kerja Sekretariat Jenderal KPU, KPU Provinsi dan Sekretariat KPU
-                          Kabupaten Kota;
-                        </td>
-                      </tr>
+                      {dasarList.map((butir, idx) => (
+                        <tr key={idx}>
+                          <td className="align-top pb-0.5">{idx + 1}.</td>
+                          <td className="align-top pb-0.5 text-justify doc-wrap-text">{butir}</td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </td>

@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { runSeed } from '../../prisma/seed';
+import { ambilDasarSt } from './dasar-st-db';
 import { DEFAULT_ROLE_MAP, SATKER_CONFIG, normalizeRoleName } from './perdana';
 import type {
   AppDataPayload,
@@ -165,7 +166,7 @@ export function computeDashboardStats(
 export async function getAppData(session: SessionUser | null): Promise<AppDataPayload> {
   await ensureInitialized();
 
-  const [usersRaw, pengajuanRaw, laporanRaw, pembayaranRaw, rolesRaw, logsRaw] = await Promise.all([
+  const [usersRaw, pengajuanRaw, laporanRaw, pembayaranRaw, rolesRaw, logsRaw, dasarSt] = await Promise.all([
     prisma.user.findMany({ where: { statusData: { not: 'DELETED' } }, orderBy: { id: 'asc' } }),
     prisma.pengajuan.findMany({ orderBy: { id: 'desc' } }),
     prisma.laporan.findMany({ orderBy: { id: 'desc' } }),
@@ -176,6 +177,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
       orderBy: { id: 'desc' },
       take: 120,
     }),
+    ambilDasarSt(),
   ]);
 
   const toPegawaiItem = (u: (typeof usersRaw)[number]): PegawaiItem => {
@@ -222,6 +224,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     status: p.status,
     nomorSt: p.nomorSt,
     nomorSppd: p.nomorSppd,
+    dasarSt: p.dasarSt,
     undanganDocId: p.undanganDocId,
     undanganFileName: p.undanganFileName,
     createdBy: p.createdBy,
@@ -332,6 +335,7 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     laporan,
     pembayaran,
     roleMap,
+    dasarSt,
     logs,
     stats: computeDashboardStats(pengajuan, pembayaran),
   };
