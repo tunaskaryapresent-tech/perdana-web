@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Camera, Clock, KeyRound, Loader2, Mail, PieChart, Trash2 } from 'lucide-react';
+import { hasDeliverableEmail } from '@/lib/email-address';
 import { isUserParticipantInTrip } from '@/lib/perdana';
 import { uploadDocumentSafe } from '@/lib/upload';
 import type { AuditLogItem, PegawaiItem, PengajuanItem } from '@/lib/types';
@@ -260,6 +261,11 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#881C1F]"
                   />
+                  {!hasDeliverableEmail(user?.email || '') && (
+                    <p className="mt-1.5 text-xs text-amber-700">
+                      Isi email asli Anda. Email ini dipakai untuk menerima kode OTP saat lupa kata sandi.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Telepon / WhatsApp</label>

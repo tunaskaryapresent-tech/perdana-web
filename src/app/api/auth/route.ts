@@ -9,6 +9,7 @@ import {
   verifyPassword,
 } from '@/lib/auth';
 import { appendAuditLog, ensureInitialized, generateNextCode } from '@/lib/app-data';
+import { hasDeliverableEmail } from '@/lib/email-address';
 import { sendPerdanaEmail } from '@/lib/mailer';
 import { isDefaultPassword, validateNewPassword } from '@/lib/password';
 import { normalizeRoleName } from '@/lib/perdana';
@@ -62,12 +63,6 @@ type LoginIdentity = {
 
 function loginIdentifiers(u: LoginIdentity): string[] {
   return [u.namaBelakang, u.namaLengkap, u.gigit, u.email, u.kodeUser].map(clean).filter((v) => v && v !== '-');
-}
-
-/** Alamat @kpu.go.id hasil seed adalah alamat tebakan, jadi OTP tidak boleh dikirim ke sana. */
-function hasDeliverableEmail(email: string): boolean {
-  const value = clean(email);
-  return value.includes('@') && !value.endsWith('@kpu.go.id') && value !== 'admin@kpu.sukabumi.go.id';
 }
 
 async function findActiveUser(identifier: string) {
@@ -278,7 +273,12 @@ export async function POST(req: NextRequest) {
       if (!(await consumeRateLimit(`otp-ip:${ip}`, 30, 60))) return tooMany();
 
       const user = await findActiveUser(identifier);
-      if (user && hasDeliverableEmail(user.email) && (await consumeRateLimit(`otp-send:${user.id}`, 5, 60))) {
+      // Alasan hanya dicatat di log server; pengunjung tetap mendapat jawaban yang sama.
+      if (!user) {
+        console.warn('OTP reset tidak dikirim: tidak ada akun aktif yang cocok.');
+      } else if (!hasDeliverableEmail(user.email)) {
+        console.warn(`OTP reset tidak dikirim: ${user.kodeUser} belum punya email asli.`);
+      } else if (await consumeRateLimit(`otp-send:${user.id}`, 5, 60)) {
         const otpCode = generateOtp6();
         await prisma.user.update({
           where: { id: user.id },
