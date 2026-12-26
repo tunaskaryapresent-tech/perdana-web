@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Users } from 'lucide-react';
-import { formatTanggalIndo, parseDaftarPeserta } from '@/lib/perdana';
+import { formatTanggalIndo, isPengajuanBerlaku, parseDaftarPeserta } from '@/lib/perdana';
 import type { PegawaiItem, PengajuanItem } from '@/lib/types';
 
 interface Props {
@@ -38,7 +38,7 @@ export default function ScheduleCalendar({ pengajuan, pegawai }: Props) {
   const [selectedIso, setSelectedIso] = useState<string>(todayIso);
 
   const activeTrips = useMemo(
-    () => pengajuan.filter((p) => p.status !== 'Ditolak' && p.tglBerangkat && p.tglKembali),
+    () => pengajuan.filter((p) => isPengajuanBerlaku(p.status) && p.tglBerangkat && p.tglKembali),
     [pengajuan]
   );
 

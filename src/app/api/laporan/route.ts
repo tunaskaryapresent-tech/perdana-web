@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       const [trips, activeUsers, doc] = await Promise.all([
         prisma.pengajuan.findMany({
           where: { kodePengajuan: { in: existing.pengajuanIds.split(',').map((s) => s.trim()) } },
-          select: { peserta: true, createdBy: true },
+          select: { peserta: true, createdBy: true, status: true },
         }),
         prisma.user.findMany({
           where: { statusData: 'ACTIVE' },
@@ -49,6 +49,12 @@ export async function POST(req: NextRequest) {
           select: { category: true, uploadedBy: true },
         }),
       ]);
+      if (trips.length > 0 && trips.every((t) => t.status === 'Dibatalkan')) {
+        return NextResponse.json(
+          { ok: false, message: 'Surat Tugas perjalanan ini sudah dibatalkan, jadi laporannya tidak dapat diselesaikan.' },
+          { status: 409 }
+        );
+      }
       const canUpload =
         session.role === 'Admin' ||
         session.role === 'Sekretaris' ||

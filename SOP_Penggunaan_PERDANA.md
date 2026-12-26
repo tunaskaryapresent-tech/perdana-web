@@ -8,6 +8,7 @@
    - Sistem memeriksa **bentrok jadwal** secara real-time untuk seluruh peserta terpilih.
    - Kategori **Sekretariat** masuk antrean *Menunggu Sekretaris* (dapat disetujui Sekretaris atau Admin); kategori **Komisioner** masuk antrean *Menunggu Admin*.
    - Setelah disetujui, sistem menerbitkan **Nomor ST & SPPD otomatis** dan dokumen **ST** serta **SPPD** per peserta siap dicetak/simpan PDF.
+   - ST yang sudah terbit dibatalkan lewat tombol **Batalkan ST** di halaman Detail, dengan alasan, oleh pejabat yang berwenang menyetujuinya atau Admin. Statusnya menjadi **Dibatalkan**; nomor dan riwayatnya tetap tersimpan. ST yang pembayarannya masih berjalan atau sudah disetujui tidak bisa dibatalkan.
 3. **Laporan Perjalanan Dinas**:
    - Setelah kegiatan selesai, pilih 1–2 perjalanan disetujui pada menu **Laporan Perjalanan → Buat Laporan Baru**.
    - Lengkapi uraian kegiatan dan unggah foto dokumentasi (wajib) beserta bukti hotel/BBM (opsional).

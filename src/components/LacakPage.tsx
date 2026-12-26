@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, MapPin, Search, XCircle } from 'lucide-react';
-import { formatRupiah, formatTanggalIndo } from '@/lib/perdana';
+import { formatRupiah, formatTanggalIndo, isPengajuanBerlaku } from '@/lib/perdana';
 import type { LaporanItem, PembayaranItem, PengajuanItem } from '@/lib/types';
 
 interface Props {
@@ -42,7 +42,7 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
     const pjnState =
       activeTrip.status === 'Disetujui'
         ? 'done'
-        : activeTrip.status === 'Ditolak'
+        : !isPengajuanBerlaku(activeTrip.status)
           ? 'rejected'
           : 'active';
 
@@ -55,7 +55,7 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
         : 'active';
 
     const pmbState = !relPembayaran
-      ? relLaporan?.status.includes('Selesai')
+      ? relLaporan?.status.includes('Selesai') && activeTrip.status === 'Disetujui'
         ? 'active'
         : 'pending'
       : relPembayaran.status === 'Disetujui'
@@ -82,7 +82,9 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
               ? `Pengajuan ditolak oleh ${activeTrip.approvedBy || 'Pimpinan'}${
                   activeTrip.catatanPenolakan ? ` — Alasan: ${activeTrip.catatanPenolakan}` : ''
                 }`
-              : `Sedang ${activeTrip.status}`,
+              : activeTrip.status === 'Dibatalkan'
+                ? `ST ${activeTrip.nomorSt} dibatalkan oleh ${activeTrip.dibatalkanOleh} — Alasan: ${activeTrip.alasanPembatalan}`
+                : `Sedang ${activeTrip.status}`,
         status: activeTrip.status,
         state: pjnState,
       },
@@ -104,8 +106,14 @@ export default function LacakPage({ pengajuan, laporan, pembayaran }: Props) {
                 ? ` — Alasan PPK: ${relPembayaran.catatanPenolakan}`
                 : ''
             }`
-          : 'Menunggu penyelesaian Laporan TTD Basah untuk pengajuan pembayaran.',
-        status: relPembayaran ? relPembayaran.status : 'Menunggu Pengajuan',
+          : activeTrip.status === 'Dibatalkan'
+            ? 'Tidak ada pembayaran karena Surat Tugas dibatalkan.'
+            : 'Menunggu penyelesaian Laporan TTD Basah untuk pengajuan pembayaran.',
+        status: relPembayaran
+          ? relPembayaran.status
+          : activeTrip.status === 'Dibatalkan'
+            ? 'Tidak Diajukan'
+            : 'Menunggu Pengajuan',
         state: pmbState,
       },
     ];

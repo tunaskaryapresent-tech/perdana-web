@@ -231,6 +231,9 @@ export async function getAppData(session: SessionUser | null): Promise<AppDataPa
     approvedBy: p.approvedBy,
     approvedAt: p.approvedAt ? p.approvedAt.toISOString() : null,
     catatanPenolakan: p.catatanPenolakan || '',
+    alasanPembatalan: p.alasanPembatalan,
+    dibatalkanOleh: p.dibatalkanOleh,
+    dibatalkanAt: p.dibatalkanAt ? p.dibatalkanAt.toISOString() : null,
     createdAt: p.createdAt.toISOString(),
   }));
 

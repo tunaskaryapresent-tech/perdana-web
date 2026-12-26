@@ -10,6 +10,7 @@ import {
   parseDaftarPeserta,
   resolveSignatory,
   sortPesertaByHierarki,
+  tanggalWib,
 } from '@/lib/perdana';
 
 export const dynamic = 'force-dynamic';
@@ -97,6 +98,7 @@ export default async function VerifikasiDokumenPage({
 
   const isApproved = trip.status === 'Disetujui';
   const isRejected = trip.status === 'Ditolak';
+  const isCancelled = trip.status === 'Dibatalkan';
 
   return (
     <div className="min-h-screen bg-slate-100 py-8 px-4">
@@ -128,14 +130,14 @@ export default async function VerifikasiDokumenPage({
             className={`rounded-2xl p-4 border flex items-center gap-3 ${
               isApproved
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : isRejected
+                : isRejected || isCancelled
                   ? 'bg-red-50 border-red-200 text-red-900'
                   : 'bg-amber-50 border-amber-200 text-amber-900'
             }`}
           >
             {isApproved ? (
               <ShieldCheck className="w-7 h-7 text-emerald-600 shrink-0" />
-            ) : isRejected ? (
+            ) : isRejected || isCancelled ? (
               <XCircle className="w-7 h-7 text-red-600 shrink-0" />
             ) : (
               <Clock className="w-7 h-7 text-amber-600 shrink-0" />
@@ -146,13 +148,24 @@ export default async function VerifikasiDokumenPage({
                   ? 'DOKUMEN SAH & TERVERIFIKASI'
                   : isRejected
                     ? 'PENGAJUAN DITOLAK'
+                    : isCancelled
+                      ? 'SURAT TUGAS DIBATALKAN'
                     : `STATUS: ${trip.status.toUpperCase()}`}
               </p>
               <p className="text-xs opacity-85 mt-0.5">
                 {isApproved
                   ? `Surat Tugas & SPD ini tercatat resmi dalam basis data PERDANA KPU Kabupaten Sukabumi.`
-                  : 'Pengajuan perjalanan dinas ini belum berstatus disetujui.'}
+                  : isCancelled
+                    ? `Surat Tugas & SPD ini tidak berlaku lagi${
+                        trip.dibatalkanAt ? ` sejak ${formatTanggalIndo(tanggalWib(trip.dibatalkanAt))}` : ''
+                      }.`
+                    : 'Pengajuan perjalanan dinas ini belum berstatus disetujui.'}
               </p>
+              {isCancelled && session && (
+                <p className="text-xs opacity-85 mt-0.5 break-words">
+                  Dibatalkan oleh {trip.dibatalkanOleh}. Alasan: {trip.alasanPembatalan}
+                </p>
+              )}
             </div>
           </div>
         </div>

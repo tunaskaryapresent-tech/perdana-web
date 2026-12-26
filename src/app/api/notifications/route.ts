@@ -28,6 +28,7 @@ const RELEVANT_ACTIONS = [
   'Create Pengajuan',
   'Ajukan Ulang Pengajuan',
   'Update Status Pengajuan',
+  'Batalkan ST',
   'Create Laporan',
   'Upload TTD Laporan',
   'Create Pembayaran',
@@ -132,7 +133,8 @@ export async function GET() {
       if (
         log.action === 'Create Pengajuan' ||
         log.action === 'Ajukan Ulang Pengajuan' ||
-        log.action === 'Update Status Pengajuan'
+        log.action === 'Update Status Pengajuan' ||
+        log.action === 'Batalkan ST'
       ) {
         if (log.targetId) pjnCodes.add(log.targetId);
       } else if (log.action === 'Create Laporan' || log.action === 'Upload TTD Laporan') {
@@ -196,7 +198,8 @@ export async function GET() {
       if (
         log.action === 'Create Pengajuan' ||
         log.action === 'Ajukan Ulang Pengajuan' ||
-        log.action === 'Update Status Pengajuan'
+        log.action === 'Update Status Pengajuan' ||
+        log.action === 'Batalkan ST'
       ) {
         const trip = pjnMap.get(log.targetId);
         const isParticipant = trip ? isUserParticipantInTrip(currentUser, trip.peserta, allUsers) : false;
@@ -208,9 +211,11 @@ export async function GET() {
             ? `Pengajuan Baru (${log.targetId})`
             : log.action === 'Ajukan Ulang Pengajuan'
               ? `Pengajuan Diajukan Ulang (${log.targetId})`
-              : log.keterangan.includes('Disetujui')
-                ? `Perjalanan Dinas Disetujui (${log.targetId})`
-                : `Pengajuan Ditolak (${log.targetId})`;
+              : log.action === 'Batalkan ST'
+                ? `Surat Tugas Dibatalkan (${log.targetId})`
+                : log.keterangan.includes('Disetujui')
+                  ? `Perjalanan Dinas Disetujui (${log.targetId})`
+                  : `Pengajuan Ditolak (${log.targetId})`;
 
         eventItems.push({
           id: log.id,

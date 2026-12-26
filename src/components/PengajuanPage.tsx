@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Ban,
   Calendar,
   Car,
   CheckCircle2,
@@ -23,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  bisaMemutuskanSt,
   cariUserDiList,
   checkScheduleConflicts,
   formatLamaHari,
@@ -30,11 +32,10 @@ import {
   formatRentangTanggal,
   formatTanggalIndo,
   hitungBobotHierarkiPegawai,
-  isKetuaUser,
   isKomisionerUser,
-  isSekretarisUser,
   parseDaftarPeserta,
   sortPesertaByHierarki,
+  tanggalWib,
 } from '@/lib/perdana';
 import { uploadDocumentSafe } from '@/lib/upload';
 import type { PegawaiItem, PengajuanItem, RoleName, ScheduleConflict } from '@/lib/types';
@@ -52,7 +53,7 @@ interface Props {
   onPrintDocument: (type: 'st' | 'sppd', item: PengajuanItem) => void;
 }
 
-const FILTER_TABS = ['Semua', 'Menunggu Sekretaris', 'Menunggu Admin', 'Disetujui', 'Ditolak'] as const;
+const FILTER_TABS = ['Semua', 'Menunggu Sekretaris', 'Menunggu Admin', 'Disetujui', 'Ditolak', 'Dibatalkan'] as const;
 
 export default function PengajuanPage({
   pengajuan,
@@ -79,6 +80,8 @@ export default function PengajuanPage({
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   // Create form state
   const [judul, setJudul] = useState('');
@@ -226,7 +229,11 @@ export default function PengajuanPage({
     const isPending = p.status.startsWith('Menunggu');
     const confirmMsg = isPending
       ? `Batalkan & hapus pengajuan "${p.judul}" (${p.kodePengajuan})?`
-      : `Hapus permanen pengajuan "${p.judul}" (${p.kodePengajuan}${p.nomorSt ? ` • ${p.nomorSt}` : ''})?\n\nLaporan dan Pembayaran yang terhubung dengan pengajuan ini juga akan ikut dihapus.`;
+      : `Hapus permanen pengajuan "${p.judul}" (${p.kodePengajuan}${p.nomorSt ? ` • ${p.nomorSt}` : ''})?\n\nLaporan dan Pembayaran yang terhubung dengan pengajuan ini juga akan ikut dihapus.${
+          p.status === 'Disetujui'
+            ? '\n\nJika ST hanya perlu dibatalkan, pakai tombol Batalkan ST di halaman Detail agar nomor dan riwayatnya tetap tersimpan.'
+            : ''
+        }`;
     if (!confirm(confirmMsg)) return;
     setDeletingId(p.id);
     try {
@@ -394,9 +401,34 @@ export default function PengajuanPage({
     }
   }
 
+  async function handleBatalkanSt() {
+    if (!activeDetail || !cancelReason.trim()) return;
+    setUpdatingStatus(true);
+    try {
+      const res = await fetch('/api/pengajuan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'batalkanSt', id: activeDetail.id, alasan: cancelReason.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        onToast(json.message || 'Gagal membatalkan Surat Tugas.', 'error');
+        return;
+      }
+      onToast(json.message);
+      setCancelModalOpen(false);
+      await onRefresh();
+    } catch {
+      onToast('Gagal menghubungi server.', 'error');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
+
   function statusBadgeClass(status: string) {
     if (status === 'Disetujui') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
     if (status === 'Ditolak') return 'bg-red-50 text-red-700 border-red-200';
+    if (status === 'Dibatalkan') return 'bg-slate-100 text-slate-700 border-slate-300';
     return 'bg-amber-50 text-amber-700 border-amber-200';
   }
 
@@ -777,12 +809,8 @@ export default function PengajuanPage({
   // ===================== DETAIL VIEW =====================
   if (view === 'detail' && activeDetail) {
     const pesertaSorted = sortPesertaByHierarki(parseDaftarPeserta(activeDetail.peserta, pegawai), pegawai);
-    const canAct =
-      activeDetail.status.startsWith('Menunggu') &&
-      (userRole === 'Admin' ||
-        (isSekretarisUser(currentUser || { role: userRole }) && activeDetail.kategori === 'Sekretariat') ||
-        (isKetuaUser(currentUser || { role: userRole }) &&
-          activeDetail.kategori.toLowerCase().includes('komisioner')));
+    const berwenang = bisaMemutuskanSt(currentUser || { role: userRole }, activeDetail.kategori);
+    const canAct = berwenang && activeDetail.status.startsWith('Menunggu');
 
     return (
       <div className="fade-in w-full max-w-4xl mx-auto pb-10 space-y-5">
@@ -925,6 +953,24 @@ export default function PengajuanPage({
             </div>
           )}
 
+          {activeDetail.status === 'Dibatalkan' && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-700 flex items-start gap-2.5">
+              <Ban className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900">
+                  Surat Tugas dibatalkan oleh {activeDetail.dibatalkanOleh}
+                  {activeDetail.dibatalkanAt
+                    ? ` pada ${formatTanggalIndo(tanggalWib(new Date(activeDetail.dibatalkanAt)))}`
+                    : ''}
+                </p>
+                <p className="mt-0.5 leading-relaxed break-words">Alasan: {activeDetail.alasanPembatalan}</p>
+                {activeDetail.approvedBy && (
+                  <p className="mt-0.5 text-slate-500">Sebelumnya disetujui oleh {activeDetail.approvedBy}.</p>
+                )}
+              </div>
+            </div>
+          )}
+
           {(canModifyPending(activeDetail) || canDeletePengajuan(activeDetail)) && (
             <div className="flex flex-wrap gap-2.5 pt-2">
               {canModifyPending(activeDetail) && (
@@ -999,9 +1045,88 @@ export default function PengajuanPage({
                   <span>Cetak SPPD ({pesertaSorted.length})</span>
                 </button>
               </div>
+              {berwenang && (
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => {
+                    setCancelReason('');
+                    setCancelModalOpen(true);
+                  }}
+                  className="mt-3 w-full bg-white hover:bg-red-50 text-red-600 border border-red-200 py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Ban className="w-4 h-4" />
+                  <span>Batalkan ST</span>
+                </button>
+              )}
             </div>
           )}
         </div>
+
+        {/* Modal Pembatalan ST */}
+        {cancelModalOpen && (
+          <div className="!m-0 fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+              onClick={() => setCancelModalOpen(false)}
+            />
+            <div
+              role="dialog"
+              aria-labelledby="judul-batalkan-st"
+              className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200"
+            >
+              <div className="p-5 border-b border-slate-100 bg-red-50/70 flex items-center justify-between">
+                <h3 id="judul-batalkan-st" className="text-sm font-bold text-red-900 flex items-center gap-2">
+                  <Ban className="w-4 h-4 text-red-600" /> Batalkan Surat Tugas
+                </h3>
+                <button
+                  type="button"
+                  aria-label="Tutup"
+                  onClick={() => setCancelModalOpen(false)}
+                  className="w-7 h-7 rounded-full hover:bg-red-100 text-red-700 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-5 space-y-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  <span className="font-mono font-bold text-slate-800">{activeDetail.nomorSt}</span> tidak berlaku lagi dan
+                  tidak bisa diaktifkan kembali. Nomor dan riwayatnya tetap tersimpan, dan nomornya tidak dipakai ulang.
+                </p>
+                <label htmlFor="alasan-batalkan-st" className="block text-xs font-semibold text-slate-700">
+                  Alasan pembatalan
+                </label>
+                <textarea
+                  id="alasan-batalkan-st"
+                  rows={3}
+                  maxLength={500}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Contoh: kegiatan ditunda oleh penyelenggara"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#811317]"
+                />
+              </div>
+              <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                >
+                  Kembali
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingStatus || !cancelReason.trim()}
+                  onClick={handleBatalkanSt}
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {updatingStatus && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Batalkan ST
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Modal Alasan Penolakan Pengajuan */}
         {rejectModalOpen && (
@@ -1174,7 +1299,13 @@ export default function PengajuanPage({
                       {p.status}
                     </span>
                     {p.nomorSt && (
-                      <span className="text-xs font-mono text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
+                      <span
+                        className={`text-xs font-mono px-2.5 py-0.5 rounded-md ${
+                          p.status === 'Dibatalkan'
+                            ? 'text-slate-500 bg-slate-100 line-through'
+                            : 'text-emerald-700 bg-emerald-50'
+                        }`}
+                      >
                         {p.nomorSt}
                       </span>
                     )}
@@ -1199,6 +1330,11 @@ export default function PengajuanPage({
                     </span>
                   </div>
 
+                  {p.status === 'Dibatalkan' && (
+                    <div className="mt-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-700">
+                      <span className="font-bold">Alasan dibatalkan:</span> {p.alasanPembatalan}
+                    </div>
+                  )}
                   {p.status === 'Ditolak' && p.catatanPenolakan && (
                     <div className="mt-2 px-3 py-2 rounded-xl bg-red-50 border border-red-200/80 text-xs text-red-800">
                       <span className="font-bold">Alasan ditolak:</span> {p.catatanPenolakan}

@@ -61,6 +61,11 @@ export default function LaporanPage({
   // Histori laporan selalu tetap tersimpan & tampil lengkap (tapi 1 perjalanan hanya boleh buat laporan 1x)
   const visibleLaporan = laporan;
 
+  const kodeDibatalkan = useMemo(
+    () => new Set(pengajuan.filter((p) => p.status === 'Dibatalkan').map((p) => p.kodePengajuan)),
+    [pengajuan]
+  );
+
   // Pengajuan yang sudah memiliki laporan
   const reportedCodes = useMemo(() => {
     const set = new Set<string>();
@@ -273,6 +278,8 @@ export default function LaporanPage({
                 .filter(Boolean);
               const sudahMasukPembayaran =
                 linkedCodes.length > 0 && linkedCodes.every((c) => paidPengajuanCodes.has(c));
+              const kodeBatal = linkedCodes.filter((c) => kodeDibatalkan.has(c));
+              const semuaBatal = kodeBatal.length > 0 && kodeBatal.length === linkedCodes.length;
               return (
                 <div
                   key={l.id}
@@ -295,6 +302,11 @@ export default function LaporanPage({
                       >
                         {l.status}
                       </span>
+                      {kodeBatal.length > 0 && (
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                          ST Dibatalkan{semuaBatal ? '' : `: ${kodeBatal.join(', ')}`}
+                        </span>
+                      )}
                       {sudahMasukPembayaran && (
                         <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                           Masuk Pembayaran
@@ -369,7 +381,7 @@ export default function LaporanPage({
                     >
                       <Printer className="w-3.5 h-3.5" /> Cetak Draft
                     </button>
-                    {!selesai && (
+                    {!selesai && !semuaBatal && (
                       <button
                         type="button"
                         disabled={uploadingTtd}

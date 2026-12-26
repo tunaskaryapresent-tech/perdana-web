@@ -169,9 +169,14 @@ export default function PembayaranPage({
     // Pembayaran yang ditolak diperbaiki lewat "Ajukan Ulang", bukan dibuat baru
     const alreadyPaidCodes = new Set(pembayaran.map((m) => m.kodePengajuan.trim()));
     return pengajuan.filter(
-      (p) => validCodes.has(p.kodePengajuan) && !alreadyPaidCodes.has(p.kodePengajuan)
+      (p) => p.status === 'Disetujui' && validCodes.has(p.kodePengajuan) && !alreadyPaidCodes.has(p.kodePengajuan)
     );
   }, [laporan, pengajuan, pembayaran]);
+
+  const kodeDibatalkan = useMemo(
+    () => new Set(pengajuan.filter((p) => p.status === 'Dibatalkan').map((p) => p.kodePengajuan)),
+    [pengajuan]
+  );
 
   const availablePayMonths = useMemo(() => {
     const set = new Set<string>();
@@ -636,6 +641,11 @@ export default function PembayaranPage({
                       <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badge}`}>
                         {item.status.startsWith('Menunggu') ? 'Menunggu PPK' : item.status}
                       </span>
+                      {kodeDibatalkan.has(item.kodePengajuan) && (
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-slate-100 text-slate-700 border-slate-300">
+                          ST Dibatalkan
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-base font-bold text-slate-900 break-words [overflow-wrap:anywhere]">
                       {item.judulPengajuan}
@@ -659,7 +669,7 @@ export default function PembayaranPage({
                       item.status === 'Disetujui' ? 'grid grid-cols-2' : 'flex flex-wrap'
                     } md:flex items-center gap-2 shrink-0 w-full md:w-auto`}
                   >
-                    {item.status === 'Ditolak' && (
+                    {item.status === 'Ditolak' && !kodeDibatalkan.has(item.kodePengajuan) && (
                       <button
                         type="button"
                         onClick={() => openResubmitPayment(item)}

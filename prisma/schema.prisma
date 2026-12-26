@@ -58,6 +58,10 @@ model Pengajuan {
   approvedBy       String    @default("")
   approvedAt       DateTime?
   catatanPenolakan String    @default("")
+  /// Terisi saat ST yang sudah terbit dibatalkan; nomor ST dan data persetujuannya tetap disimpan.
+  alasanPembatalan String    @default("")
+  dibatalkanOleh   String    @default("")
+  dibatalkanAt     DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

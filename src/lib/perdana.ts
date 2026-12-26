@@ -111,9 +111,13 @@ export const BULAN_INDO = [
 
 export const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-/** Tanggal hari ini di Sukabumi (WIB) sebagai YYYY-MM-DD, tidak bergantung zona waktu server. */
+/** Tanggal di Sukabumi (WIB) sebagai YYYY-MM-DD, tidak bergantung zona waktu server. */
+export function tanggalWib(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(date);
+}
+
 export function tanggalHariIni(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  return tanggalWib(new Date());
 }
 
 export function isTanggalIso(value: string): boolean {
@@ -674,6 +678,20 @@ export function isUserParticipantInTrip(
   return false;
 }
 
+/** Pengajuan yang ditolak atau dibatalkan tidak lagi mengisi jadwal peserta. */
+export function isPengajuanBerlaku(status: string): boolean {
+  return status !== 'Ditolak' && status !== 'Dibatalkan';
+}
+
+/** Pejabat yang berwenang atas ST suatu kategori: menyetujui, menolak, dan membatalkan. */
+export function bisaMemutuskanSt(user: Parameters<typeof isSekretarisUser>[0], kategori: string): boolean {
+  return (
+    isAdminUser(user) ||
+    (isSekretarisUser(user) && kategori === 'Sekretariat') ||
+    (isKetuaUser(user) && kategori.toLowerCase().includes('komisioner'))
+  );
+}
+
 export function checkScheduleConflicts(
   pesertaList: string[],
   tglBerangkat: string,
@@ -695,7 +713,7 @@ export function checkScheduleConflicts(
 
   const conflicts: ScheduleConflict[] = [];
   for (const p of existingPengajuan) {
-    if (p.kodePengajuan === excludeKode || p.status === 'Ditolak') continue;
+    if (p.kodePengajuan === excludeKode || !isPengajuanBerlaku(p.status)) continue;
     const pStart = new Date(p.tglBerangkat.slice(0, 10)).getTime();
     const pEnd = new Date(p.tglKembali.slice(0, 10)).getTime();
     if (Number.isNaN(pStart) || Number.isNaN(pEnd)) continue;
