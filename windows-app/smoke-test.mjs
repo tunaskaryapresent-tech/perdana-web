@@ -39,7 +39,8 @@ async function waitFor(check, what) {
   console.log(await fetch('http://127.0.0.1:9222/json').then((r) => r.text(), (e) => `Port 9222: ${e.cause ?? e}`));
   console.log(powershell(`Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object -First 1 -ExpandProperty CommandLine
     Get-Process | Where-Object ProcessName -match 'PERDANA|msedgewebview2' | Format-Table Id, ProcessName, MainWindowTitle | Out-String
-    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue | Format-List Message | Out-String`));
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue | Format-List Message | Out-String
+    exit 0`));
   throw new Error(`Tidak tercapai dalam 30 detik: ${what}`, { cause: lastError });
 }
 
@@ -81,6 +82,8 @@ console.log('OK pemasang menunggu aplikasi ditutup');
 
 const download = path.join(homedir(), 'Downloads', 'UJI_PERDANA.txt');
 rmSync(download, { force: true });
+// Playwright mengalihkan unduhan ke folder sementara. Kembalikan ke perilaku asli aplikasi.
+await (await browser.newBrowserCDPSession()).send('Browser.setDownloadBehavior', { behavior: 'default' });
 await page.evaluate(() => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['isi rekap']));
