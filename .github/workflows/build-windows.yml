@@ -1,0 +1,89 @@
+name: Build PERDANA Windows
+
+on:
+  pull_request:
+    paths:
+      - 'windows-app/**'
+      - '.github/workflows/build-windows.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'windows-app/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows-app
+        shell: pwsh
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read version
+        id: version
+        run: |
+          $version = ([xml](Get-Content Perdana.csproj)).Project.PropertyGroup.Version
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build app
+        run: dotnet build -c Release
+
+      - name: Build installer
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { choco install nsis -y --no-progress }
+          & $makensis "-DVERSION=${{ steps.version.outputs.version }}" installer.nsi
+          exit $LASTEXITCODE
+
+      - name: Install and try the app
+        run: |
+          npm install --no-save --no-package-lock playwright-core@1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node smoke-test.mjs
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layar-uji
+          path: windows-app/screenshots
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PERDANA-Windows
+          path: windows-app/bin/PERDANA-Setup.exe
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PERDANA-Windows
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.build.outputs.version }}-windows
+          name: PERDANA Windows (v${{ needs.build.outputs.version }})
+          body: |
+            ## PERDANA — KPU Kabupaten Sukabumi untuk Windows
+
+            Unduh dan buka `PERDANA-Setup.exe`. Tidak perlu akun administrator. Membutuhkan Windows 10 versi 1903 atau yang lebih baru.
+          files: PERDANA-Setup.exe
+          # Tautan "latest" tetap menuju APK Android.
+          make_latest: false

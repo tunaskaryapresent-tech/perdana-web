@@ -1,0 +1,114 @@
+// Memasang PERDANA-Setup.exe di Windows lalu mencoba aplikasinya. Dijalankan oleh workflow Build PERDANA Windows.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+
+const HOME = 'https://perdana-web.vercel.app/';
+const setup = path.resolve('bin/PERDANA-Setup.exe');
+const installDir = path.join(process.env.LOCALAPPDATA, 'Programs', 'PERDANA');
+const exe = path.join(installDir, 'PERDANA.exe');
+mkdirSync('screenshots', { recursive: true });
+
+function powershell(script) {
+  return execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+}
+
+function captureDesktop(name) {
+  const file = path.resolve('screenshots', name);
+  powershell(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $i.Save('${file}')`);
+}
+
+async function waitFor(check, what) {
+  for (let i = 0; i < 60; i += 1) {
+    const result = await check();
+    if (result) return result;
+    await sleep(500);
+  }
+  throw new Error(`Tidak tercapai dalam 30 detik: ${what}`);
+}
+
+const start = (browserArgs) =>
+  spawn(exe, [], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: browserArgs } });
+
+async function close(app) {
+  powershell(`(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`);
+  await waitFor(() => app.exitCode !== null, 'aplikasi tertutup');
+}
+
+assert.equal(spawnSync(setup, ['/S']).status, 0, 'pemasangan gagal');
+assert.ok(existsSync(exe));
+
+let app = start('--remote-debugging-port=9222');
+const browser = await waitFor(() => chromium.connectOverCDP('http://127.0.0.1:9222').catch(() => null), 'WebView2 aktif');
+const context = browser.contexts()[0];
+const page = await waitFor(() => context.pages().find((p) => p.url().startsWith(HOME)), 'halaman PERDANA terbuka');
+await page.locator('input[type="password"]').first().waitFor({ timeout: 30_000 });
+assert.match(await page.evaluate(() => navigator.userAgent), /PERDANA-Windows\/\d/);
+await sleep(3000);
+captureDesktop('1-masuk.png');
+console.log('OK halaman masuk tampil');
+
+assert.equal(await page.evaluate(() => Notification.permission), 'granted');
+console.log('OK notifikasi diizinkan');
+
+assert.equal(spawnSync(exe, [], { timeout: 15_000 }).status, 0, 'aplikasi kedua harus langsung selesai');
+assert.equal(app.exitCode, null);
+console.log('OK hanya satu aplikasi yang berjalan');
+
+assert.equal(spawnSync(setup, ['/S']).status, 2, 'pemasang harus menolak saat aplikasi terbuka');
+console.log('OK pemasang menunggu aplikasi ditutup');
+
+const download = path.join(homedir(), 'Downloads', 'UJI_PERDANA.txt');
+rmSync(download, { force: true });
+await page.evaluate(() => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['isi rekap']));
+  a.download = 'UJI_PERDANA.txt';
+  a.click();
+});
+await waitFor(() => existsSync(download), 'berkas tersimpan di Downloads');
+assert.equal(readFileSync(download, 'utf8'), 'isi rekap');
+console.log('OK unduhan tersimpan');
+
+await page.evaluate(() => {
+  const a = document.createElement('a');
+  a.href = '/icon-192.png';
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.click();
+});
+await waitFor(() => context.pages().find((p) => p.url().endsWith('/icon-192.png')), 'dokumen terbuka di jendela baru');
+await sleep(1500);
+captureDesktop('2-dokumen.png');
+console.log('OK dokumen terbuka di jendela PERDANA');
+
+const pagesBefore = context.pages().length;
+await page.evaluate(() => { location.href = 'https://example.com/'; });
+await sleep(3000);
+assert.ok(page.url().startsWith(HOME), 'situs lain tidak boleh terbuka di jendela PERDANA');
+assert.equal(context.pages().length, pagesBefore);
+console.log('OK situs lain tidak dibuka di dalam aplikasi');
+
+await browser.close();
+if (app.exitCode === null) powershell(`Stop-Process -Id ${app.pid} -Force`);
+await waitFor(() => app.exitCode !== null || app.signalCode !== null, 'aplikasi berhenti');
+await sleep(3000);
+
+app = start('--host-resolver-rules="MAP perdana-web.vercel.app 127.0.0.1:9"');
+await sleep(12_000);
+captureDesktop('3-tanpa-internet.png');
+await close(app);
+console.log('OK tampilan tanpa internet difoto');
+
+await sleep(3000);
+execFileSync(path.join(installDir, 'Uninstall.exe'), ['/S']);
+await waitFor(() => !existsSync(exe), 'aplikasi terhapus');
+console.log('OK aplikasi bisa dihapus');

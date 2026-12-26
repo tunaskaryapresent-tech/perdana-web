@@ -61,6 +61,22 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres npm tes
 
 Workflow **Build PERDANA Android APK** membutuhkan secret `PERDANA_KEYSTORE_BASE64` dan `PERDANA_KEYSTORE_PASS`. Simpan cadangannya: tanpa kunci yang sama, pembaruan tidak bisa dipasang di atas versi lama. Naikkan `versionCode` di setiap rilis.
 
+## Aplikasi Windows
+
+Kode ada di `windows-app/`: jendela WebView2 yang memuat situs PERDANA, jadi pembaruan situs langsung berlaku tanpa memasang ulang. Workflow **Build PERDANA Windows** membuat `PERDANA-Setup.exe`, mencobanya di Windows, dan menerbitkannya di GitHub Releases setelah masuk ke `main`. Naikkan `<Version>` di `Perdana.csproj` di setiap rilis.
+
+Membuat pemasang di komputer sendiri (butuh .NET SDK 8 dan NSIS):
+
+```bash
+cd windows-app
+dotnet build -c Release
+makensis -DVERSION=1.0.0 installer.nsi
+```
+
+## iPhone dan iPad
+
+Buka situs PERDANA di Safari, ketuk **Bagikan** lalu **Tambah ke Layar Utama**. PERDANA terbuka layar penuh seperti aplikasi biasa.
+
 ## Deploy ke Vercel
 
 1. Hubungkan repositori `perdana-web` ke dashboard Vercel.
