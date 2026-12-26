@@ -52,6 +52,12 @@ function start(browserArgs) {
   return spawn(exe);
 }
 
+// Playwright tidak melihat jendela yang dibuat aplikasi, jadi daftar jendela dibaca langsung dari WebView2.
+async function openUrls() {
+  const targets = await (await fetch('http://127.0.0.1:9222/json')).json();
+  return targets.filter((t) => t.type === 'page').map((t) => t.url);
+}
+
 async function close(app) {
   powershell(`(Get-Process -Id ${app.pid}).CloseMainWindow() | Out-Null`);
   await waitFor(() => app.exitCode !== null, 'aplikasi tertutup');
@@ -101,16 +107,15 @@ await page.evaluate(() => {
   a.rel = 'noopener noreferrer';
   a.click();
 });
-await waitFor(() => context.pages().find((p) => p.url().endsWith('/icon-192.png')), 'dokumen terbuka di jendela baru');
+await waitFor(async () => (await openUrls()).includes(`${HOME}icon-192.png`), 'dokumen terbuka di jendela baru');
 await sleep(1500);
 captureDesktop('2-dokumen.png');
 console.log('OK dokumen terbuka di jendela PERDANA');
 
-const pagesBefore = context.pages().length;
+const urlsBefore = (await openUrls()).sort();
 await page.evaluate(() => { location.href = 'https://example.com/'; });
 await sleep(3000);
-assert.ok(page.url().startsWith(HOME), 'situs lain tidak boleh terbuka di jendela PERDANA');
-assert.equal(context.pages().length, pagesBefore);
+assert.deepEqual((await openUrls()).sort(), urlsBefore, 'situs lain tidak boleh terbuka di jendela PERDANA');
 console.log('OK situs lain tidak dibuka di dalam aplikasi');
 
 await browser.close();
