@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { DEFAULT_ROLE_MAP, isBendaharaUser, isPpkUser } from '@/lib/perdana';
-import type { AppDataPayload, MenuId, SessionUser } from '@/lib/types';
+import type { AppDataPayload, ChatSummary, MenuId, SessionUser } from '@/lib/types';
 import { PerdanaLogo } from './PerdanaLogo';
 import AuthOverlay from './AuthOverlay';
 import DashboardPage from './DashboardPage';
@@ -108,9 +108,13 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   const [notifItems, setNotifItems] = useState<NotifEventItem[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [chatUnread, setChatUnread] = useState(0);
+  const lastChatMessageIdRef = useRef<number | null>(null);
   const seenNotifIdsRef = useRef<Set<number>>(new Set());
   const initializedNotifRef = useRef<boolean>(false);
   const lastActiveRef = useRef<number>(Date.now());
+  const activePageRef = useRef(activePage);
+  activePageRef.current = activePage;
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -161,8 +165,10 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
   useEffect(() => {
     if (!session) return;
     let active = true;
+    lastChatMessageIdRef.current = null;
+    setChatUnread(0);
 
-    const triggerDeviceNotification = (item: NotifEventItem) => {
+    const triggerDeviceNotification = (item: Pick<NotifEventItem, 'id' | 'title' | 'body'>) => {
       try {
         if (typeof window !== 'undefined' && window.PerdanaAndroid?.showNotification) {
           window.PerdanaAndroid.showNotification(item.title, item.body, item.id);
@@ -183,12 +189,27 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
       }
     };
 
+    // Isi pesan sengaja tidak ditampilkan karena notifikasi bisa muncul di layar terkunci.
+    const notifyNewChat = (chat: ChatSummary) => {
+      const chatOpen = activePageRef.current === 'chat' && document.visibilityState === 'visible';
+      if (!chatOpen) setChatUnread(chat.unread);
+      const previous = lastChatMessageIdRef.current;
+      lastChatMessageIdRef.current = Math.max(previous ?? 0, chat.latest?.messageId ?? 0);
+      if (previous === null || chatOpen || !chat.latest || chat.latest.messageId <= previous) return;
+      triggerDeviceNotification({
+        id: 800_000_000 + chat.latest.roomId,
+        title: `Pesan baru dari ${chat.latest.senderName}`,
+        body: chat.latest.roomName ? `Di grup ${chat.latest.roomName}` : 'Chat pribadi',
+      });
+    };
+
     const pollNotifications = async (isInitial: boolean) => {
       try {
         const res = await fetch('/api/notifications', { cache: 'no-store' });
         if (!res.ok) return;
         const json = await res.json();
         if (!active || !json.ok || !Array.isArray(json.items)) return;
+        if (json.chat) notifyNewChat(json.chat as ChatSummary);
         const list = json.items as NotifEventItem[];
         setNotifItems(list);
 
@@ -571,6 +592,15 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     <span className={`truncate ${sidebarCollapsed ? 'md:hidden' : ''}`}>
                       {item.label}
                     </span>
+                    {item.id === 'chat' && chatUnread > 0 && (
+                      <span
+                        className={`ml-auto min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
+                          active ? 'bg-[#811317] text-white' : 'bg-white text-[#811317]'
+                        } ${sidebarCollapsed ? 'md:hidden' : ''}`}
+                      >
+                        {chatUnread > 99 ? '99+' : chatUnread}
+                      </span>
+                    )}
                   </button>
                 );
               }
@@ -790,15 +820,20 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
             <button
               type="button"
               onClick={() => handleNavigate('chat')}
-              className={`w-9 h-9 border rounded-full flex items-center justify-center shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors ${
+              className={`relative w-9 h-9 border rounded-full flex items-center justify-center shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors ${
                 activePage === 'chat'
                   ? 'bg-[#811317] text-white border-[#811317]'
                   : 'bg-white/95 hover:bg-rose-50 hover:text-[#811317] border-slate-200/80 text-slate-600'
               }`}
-              aria-label="Chat Internal"
+              aria-label={chatUnread > 0 ? `Chat Internal, ${chatUnread} belum dibaca` : 'Chat Internal'}
               title="Chat Grup & Pribadi"
             >
               <MessageSquare className="w-4 h-4" />
+              {chatUnread > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#B91C1C] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                  {chatUnread > 9 ? '9+' : chatUnread}
+                </span>
+              )}
             </button>
 
             {/* Notification Bell */}
@@ -1036,6 +1071,7 @@ export default function PerdanaApp({ initialSession }: { initialSession: Session
                     currentUserId={appData.currentUser?.id || session.id}
                     pegawai={appData.pegawai}
                     isActive={activePage === 'chat'}
+                    onUnreadChange={setChatUnread}
                     onToast={showToast}
                   />
                 </div>

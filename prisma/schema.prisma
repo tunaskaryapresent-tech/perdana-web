@@ -157,21 +157,44 @@ model ChatRoom {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   messages  ChatMessage[]
+  reads     ChatRead[]
 
   @@index([type])
   @@index([updatedAt])
 }
 
 model ChatMessage {
-  id         Int      @id @default(autoincrement())
+  id         Int           @id @default(autoincrement())
   roomId     Int
   senderId   Int
   senderName String
   content    String
-  createdAt  DateTime @default(now())
-  room       ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  /// Dibuat di perangkat pengirim, agar kirim ulang tidak menggandakan pesan.
+  clientId   String?
+  replyToId  Int?
+  docId      Int?
+  docName    String        @default("")
+  docMime    String        @default("")
+  /// Terisi = pesan dihapus pengirimnya; isi dan lampirannya sudah dikosongkan.
+  deletedAt  DateTime?
+  createdAt  DateTime      @default(now())
+  room       ChatRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  replyTo    ChatMessage?  @relation("Balasan", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies    ChatMessage[] @relation("Balasan")
 
   @@index([roomId, id])
+}
+
+/// Pesan terakhir yang sudah dibaca tiap pegawai di tiap ruang chat.
+model ChatRead {
+  roomId     Int
+  userId     Int
+  lastReadId Int      @default(0)
+  updatedAt  DateTime @updatedAt
+  room       ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, userId])
+  @@index([userId])
 }
 
 /// Penghitung percobaan login, OTP, dan pendaftaran.

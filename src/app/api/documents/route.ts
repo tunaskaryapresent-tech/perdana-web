@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/app-data';
+import { CHAT_DOC_CATEGORY, canOpenChatDocument } from '@/lib/chat';
 import { detectDocumentMime } from '@/lib/document-type';
 
 export async function POST(req: NextRequest) {
@@ -19,6 +20,11 @@ export async function POST(req: NextRequest) {
 
     if (!fileName || !rawBase64) {
       return NextResponse.json({ ok: false, message: 'Berkas dokumen kosong atau tidak valid.' }, { status: 400 });
+    }
+
+    const isChat = category === CHAT_DOC_CATEGORY;
+    if (isChat && !(await canOpenChatDocument(refCode, session.id))) {
+      return NextResponse.json({ ok: false, message: 'Akses ruang chat ditolak.' }, { status: 403 });
     }
 
     const base64Data = rawBase64.includes(',') ? rawBase64.split(',')[1] : rawBase64;
@@ -48,7 +54,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await appendAuditLog(session.kodeUser, session.nama, 'Upload Dokumen', refCode || `DOC-${doc.id}`, `${category}: ${fileName}`);
+    // Isi percakapan tidak masuk audit log, begitu juga nama lampirannya.
+    if (!isChat) await appendAuditLog(session.kodeUser, session.nama, 'Upload Dokumen', refCode || `DOC-${doc.id}`, `${category}: ${fileName}`);
 
     return NextResponse.json({
       ok: true,
@@ -56,6 +63,7 @@ export async function POST(req: NextRequest) {
       data: {
         id: doc.id,
         fileName: doc.fileName,
+        mimeType: doc.mimeType,
         url: `/api/documents/${doc.id}`,
       },
     });
