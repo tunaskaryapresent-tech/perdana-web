@@ -49,7 +49,7 @@ jobs:
 
       - name: Install and try the app
         run: |
-          npm install --no-save --no-package-lock playwright-core@1
+          npm install --prefix . --no-save --no-package-lock playwright-core@1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node smoke-test.mjs
           exit $LASTEXITCODE

@@ -32,6 +32,9 @@ async function waitFor(check, what) {
     if (result) return result;
     await sleep(500);
   }
+  captureDesktop('gagal.png');
+  console.log(powershell(`Get-Process | Where-Object ProcessName -match 'PERDANA|msedgewebview2' | Format-Table Id, ProcessName, MainWindowTitle | Out-String
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue | Format-List Message | Out-String`));
   throw new Error(`Tidak tercapai dalam 30 detik: ${what}`);
 }
 
