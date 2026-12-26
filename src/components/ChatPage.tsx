@@ -39,6 +39,8 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
 
   const lastMsgIdRef = useRef<number>(0);
   const loadedRoomIdRef = useRef<number | null>(null);
+  const activeRoomIdRef = useRef<number | null>(null);
+  activeRoomIdRef.current = activeRoomId;
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
 
   const scrollMessagesToBottom = useCallback((smooth: boolean) => {
@@ -76,6 +78,8 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
       const after = incremental ? lastMsgIdRef.current : 0;
       const res = await fetch(`/api/chat?roomId=${roomId}&afterId=${after}`, { cache: 'no-store' });
       const json = await res.json();
+      // Abaikan jawaban untuk ruang yang sudah ditinggalkan agar pesan tidak tercampur
+      if (activeRoomIdRef.current !== roomId) return;
       if (res.ok && json.ok && Array.isArray(json.messages)) {
         const incoming = json.messages as ChatMessageItem[];
         if (incremental) {
@@ -140,8 +144,8 @@ export default function ChatPage({ currentUserId, pegawai, isActive = true, onTo
         onToast(json.message || 'Gagal mengirim pesan.', 'error');
         return;
       }
-      if (json.message) {
-        const msg = json.message as ChatMessageItem;
+      const msg = json.message as ChatMessageItem | undefined;
+      if (msg && msg.roomId === activeRoomIdRef.current) {
         setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
         lastMsgIdRef.current = Math.max(lastMsgIdRef.current, msg.id);
         scrollMessagesToBottom(true);

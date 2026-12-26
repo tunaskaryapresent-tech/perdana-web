@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { appendAuditLog } from '@/lib/app-data';
+import { createWithNextCode, withLock } from '@/lib/db-guard';
 import { isUserParticipantInTrip } from '@/lib/perdana';
 
 export async function POST(req: NextRequest) {
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
 
     // Create new report combining 1 or 2 approved Pengajuan
     const pengajuanCodes: string[] = Array.isArray(body.pengajuanIds)
-      ? body.pengajuanIds.map(String).filter(Boolean)
+      ? [...new Set<string>(body.pengajuanIds.map(String).filter(Boolean))]
       : [];
     const deskripsi = String(body.deskripsi || '').trim();
 
@@ -109,38 +110,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, message: 'Deskripsi hasil kegiatan wajib diisi.' }, { status: 400 });
     }
 
+    if (!Number(body.fotoDocId)) {
+      return NextResponse.json({ ok: false, message: 'Dokumentasi kegiatan wajib diunggah.' }, { status: 400 });
+    }
+
     const selectedTrips = await prisma.pengajuan.findMany({
       where: { kodePengajuan: { in: pengajuanCodes }, status: 'Disetujui' },
     });
 
-    if (selectedTrips.length === 0) {
+    if (selectedTrips.length !== pengajuanCodes.length) {
       return NextResponse.json(
-        { ok: false, message: 'Perjalanan dinas yang dipilih belum berstatus Disetujui.' },
-        { status: 400 }
-      );
-    }
-
-    // Cegah pembuatan laporan ganda untuk perjalanan yang sudah pernah dibuat laporannya
-    const existingReports = await prisma.laporan.findMany({
-      select: { kodeLaporan: true, pengajuanIds: true },
-    });
-    const alreadyReported = new Set<string>();
-    for (const r of existingReports) {
-      r.pengajuanIds
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .forEach((c) => alreadyReported.add(c));
-    }
-    const duplicateCodes = selectedTrips
-      .map((t) => t.kodePengajuan)
-      .filter((code) => alreadyReported.has(code));
-    if (duplicateCodes.length > 0) {
-      return NextResponse.json(
-        {
-          ok: false,
-          message: `Perjalanan ${duplicateCodes.join(', ')} sudah memiliki Laporan Perjalanan Dinas dan tidak dapat dibuat laporan kembali.`,
-        },
+        { ok: false, message: 'Semua perjalanan dinas yang dipilih harus berstatus Disetujui.' },
         { status: 400 }
       );
     }
@@ -149,26 +129,47 @@ export async function POST(req: NextRequest) {
     const judulGabungan =
       String(body.judulGabungan || '').trim() || uniqueTitles.join(' & ');
 
-    const kodeLaporan = await generateNextCode('laporan', 'LPR');
+    // Cegah pembuatan laporan ganda untuk perjalanan yang sudah pernah dibuat laporannya
+    const result = await createWithNextCode('laporan', 'LPR', (kodeLaporan) =>
+      withLock('laporan', async (tx) => {
+        const existingReports = await tx.laporan.findMany({ select: { pengajuanIds: true } });
+        const alreadyReported = new Set(
+          existingReports.flatMap((r) => r.pengajuanIds.split(',').map((s) => s.trim()))
+        );
+        const duplicateCodes = pengajuanCodes.filter((code) => alreadyReported.has(code));
+        if (duplicateCodes.length > 0) return { duplicateCodes };
 
-    await prisma.laporan.create({
-      data: {
-        kodeLaporan,
-        pengajuanIds: selectedTrips.map((t) => t.kodePengajuan).join(','),
-        judulGabungan,
-        deskripsi,
-        fotoDocId: body.fotoDocId ? Number(body.fotoDocId) : null,
-        fotoFileName: String(body.fotoFileName || ''),
-        hotelDocId: body.hotelDocId ? Number(body.hotelDocId) : null,
-        hotelFileName: String(body.hotelFileName || ''),
-        bensinDocId: body.bensinDocId ? Number(body.bensinDocId) : null,
-        bensinFileName: String(body.bensinFileName || ''),
-        lainDocId: body.lainDocId ? Number(body.lainDocId) : null,
-        lainFileName: String(body.lainFileName || ''),
-        status: 'Menunggu TTD Basah',
-        createdBy: session.namaLengkap,
-      },
-    });
+        await tx.laporan.create({
+          data: {
+            kodeLaporan,
+            pengajuanIds: selectedTrips.map((t) => t.kodePengajuan).join(','),
+            judulGabungan,
+            deskripsi,
+            fotoDocId: Number(body.fotoDocId),
+            fotoFileName: String(body.fotoFileName || ''),
+            hotelDocId: body.hotelDocId ? Number(body.hotelDocId) : null,
+            hotelFileName: String(body.hotelFileName || ''),
+            bensinDocId: body.bensinDocId ? Number(body.bensinDocId) : null,
+            bensinFileName: String(body.bensinFileName || ''),
+            lainDocId: body.lainDocId ? Number(body.lainDocId) : null,
+            lainFileName: String(body.lainFileName || ''),
+            status: 'Menunggu TTD Basah',
+            createdBy: session.namaLengkap,
+          },
+        });
+        return { kodeLaporan };
+      })
+    );
+    if (!result.kodeLaporan) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: `Perjalanan ${result.duplicateCodes?.join(', ')} sudah memiliki Laporan Perjalanan Dinas dan tidak dapat dibuat laporan kembali.`,
+        },
+        { status: 400 }
+      );
+    }
+    const kodeLaporan = result.kodeLaporan;
 
     await appendAuditLog(
       session.kodeUser,

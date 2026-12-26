@@ -13,6 +13,7 @@ import {
   parseDaftarPeserta,
   resolveSignatory,
   sortPesertaByHierarki,
+  tanggalHariIni,
   terbilang,
 } from '@/lib/perdana';
 import type { BpkRow, SpipPrintRequestData } from '@/lib/excel';
@@ -167,7 +168,7 @@ export default function PrintDocumentsModal({
 
   if (!request) return null;
 
-  const todayStr = formatTanggalSingkat(new Date().toISOString().slice(0, 10));
+  const todayStr = formatTanggalSingkat(tanggalHariIni());
 
   const paperConfig = (() => {
     switch (request.type) {
@@ -251,7 +252,7 @@ export default function PrintDocumentsModal({
         ? rawMaksud
         : `Bahwa ${rawMaksud || p.judul}`;
       const maksudUntuk = rawMaksud.replace(/^bahwa\s+/i, '') || p.judul;
-      const tglPenetapan = formatTanggalIndo(p.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const tglPenetapan = formatTanggalIndo(p.tglBerangkat || tanggalHariIni());
       const isDense = pesertaList.length >= 4 || rawMaksud.length > 180;
       const isVeryDense = pesertaList.length >= 8 || rawMaksud.length > 320;
       const maxNamaLen = Math.max(
@@ -1346,8 +1347,8 @@ export default function PrintDocumentsModal({
       const lamaHari = hitungLamaHari(m.tglBerangkat, m.tglKembali);
       const rawKet = (relatedTrip?.deskripsi || m.judulPengajuan || '').trim();
       const ketBahwa = /^bahwa\b/i.test(rawKet) ? rawKet : `Bahwa ${rawKet}`;
-      const tglSingkat = formatTanggalSingkat(m.tglBerangkat || new Date().toISOString().slice(0, 10));
-      const tglIndo = formatTanggalIndo(m.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const tglSingkat = formatTanggalSingkat(m.tglBerangkat || tanggalHariIni());
+      const tglIndo = formatTanggalIndo(m.tglBerangkat || tanggalHariIni());
       const fmtNum = (n: number) => Math.round(Number(n) || 0).toLocaleString('id-ID');
 
       return (
@@ -1626,7 +1627,7 @@ export default function PrintDocumentsModal({
     // =========================================================================
   function renderKuitansiSheets(m: PembayaranItem, trailingPageBreak = false) {
       const relatedTrip = allPengajuan.find((p) => p.kodePengajuan === m.kodePengajuan);
-      const tglSingkat = formatTanggalSingkat(m.tglBerangkat || new Date().toISOString().slice(0, 10));
+      const tglSingkat = formatTanggalSingkat(m.tglBerangkat || tanggalHariIni());
       const rawKet = (relatedTrip?.deskripsi || m.judulPengajuan || '').trim();
       const ketBahwa = /^bahwa\b/i.test(rawKet) ? rawKet : `Bahwa ${rawKet}`;
       const fmtNum = (n: number) => Math.round(Number(n) || 0).toLocaleString('id-ID');

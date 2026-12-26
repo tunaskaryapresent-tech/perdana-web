@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Camera, Clock, KeyRound, Loader2, Mail, PieChart, Trash2 } from 'lucide-react';
-import { parseDaftarPeserta } from '@/lib/perdana';
+import { isUserParticipantInTrip } from '@/lib/perdana';
 import { uploadDocumentSafe } from '@/lib/upload';
 import type { AuditLogItem, PegawaiItem, PengajuanItem } from '@/lib/types';
 
@@ -28,12 +28,7 @@ export default function ProfilPage({ user, pengajuan, logs, onRefresh, onToast }
 
   const personalStats = useMemo(() => {
     if (!user) return { disetujui: 0, menunggu: 0, ditolak: 0 };
-    const cleanFull = user.namaLengkap.toLowerCase();
-    const cleanShort = user.namaBelakang.toLowerCase();
-    const mine = pengajuan.filter((p) => {
-      const list = parseDaftarPeserta(p.peserta).map((n) => n.toLowerCase());
-      return list.some((n) => n.includes(cleanShort) || cleanFull.includes(n) || n.includes(cleanFull));
-    });
+    const mine = pengajuan.filter((p) => isUserParticipantInTrip(user, p.peserta));
     return {
       disetujui: mine.filter((p) => p.status === 'Disetujui').length,
       menunggu: mine.filter((p) => p.status.startsWith('Menunggu')).length,

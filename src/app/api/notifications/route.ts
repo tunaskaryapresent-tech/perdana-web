@@ -9,6 +9,7 @@ import {
   isPpkUser,
   isSekretarisUser,
   isUserParticipantInTrip,
+  tanggalHariIni,
 } from '@/lib/perdana';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +41,7 @@ export async function GET() {
       return NextResponse.json({ ok: false, message: 'Unauthorized' }, { status: 401 });
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = tanggalHariIni();
 
     const [actorDb, logs, allUsers, approvedTripsForReminder, completedReports] = await Promise.all([
       prisma.user.findUnique({ where: { id: session.id } }),

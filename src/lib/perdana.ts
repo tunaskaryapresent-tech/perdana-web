@@ -111,6 +111,21 @@ export const BULAN_INDO = [
 
 export const HARI_INDO = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+/** Tanggal hari ini di Sukabumi (WIB) sebagai YYYY-MM-DD, tidak bergantung zona waktu server. */
+export function tanggalHariIni(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+}
+
+export function isTanggalIso(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+}
+
+export function normalizeKategori(raw: unknown): 'Komisioner' | 'Sekretariat' {
+  return String(raw || '').toLowerCase().includes('komisioner') ? 'Komisioner' : 'Sekretariat';
+}
+
 export function formatTanggalIndo(dateStr?: string | null): string {
   if (!dateStr) return '-';
   const parts = String(dateStr).slice(0, 10).split('-');
@@ -193,7 +208,7 @@ export function hitungHariKerjaSejak(tglKembali?: string | null, refDateIso?: st
   const startParts = String(tglKembali).slice(0, 10).split('-').map(Number);
   if (startParts.length !== 3 || startParts.some((n) => Number.isNaN(n))) return 0;
 
-  const endStr = refDateIso || new Date().toISOString().slice(0, 10);
+  const endStr = refDateIso || tanggalHariIni();
   const endParts = endStr.slice(0, 10).split('-').map(Number);
   if (endParts.length !== 3 || endParts.some((n) => Number.isNaN(n))) return 0;
 
@@ -313,6 +328,8 @@ export function parseDaftarPeserta(
 export function cariUserDiList<T extends Partial<PegawaiItem>>(nama: string, dbUsers: T[]): T | null {
   if (!nama || !Array.isArray(dbUsers)) return null;
   const clean = String(nama).trim().toLowerCase();
+  const exact = dbUsers.find((u) => String(u.namaLengkap || '').trim().toLowerCase() === clean);
+  if (exact) return exact;
   return (
     dbUsers.find((u) => {
       const nl = String(u.namaLengkap || '').trim().toLowerCase();

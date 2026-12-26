@@ -2,18 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { canManagePembayaran } from '@/lib/access';
 import { getSessionUser } from '@/lib/auth';
-import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { appendAuditLog } from '@/lib/app-data';
+import { createWithNextCode, withLock } from '@/lib/db-guard';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
 import { cariUserDiList, formatRupiah, isPpkUser, parseDaftarPeserta } from '@/lib/perdana';
 import type { PesertaBiayaItem } from '@/lib/types';
 
+/** Satu perjalanan hanya boleh punya satu pembayaran yang sedang berjalan atau sudah disetujui. */
+function lockKey(kodePengajuan: string): string {
+  return `pembayaran:${kodePengajuan}`;
+}
+
 function sanitizeBiayaList(raw: PesertaBiayaItem[]): PesertaBiayaItem[] {
   return raw.map((item) => {
-    const harian = Math.max(0, Number(item.harian) || 0);
-    const transport = Math.max(0, Number(item.transport) || 0);
-    const bensin = Math.max(0, Number(item.bensin) || 0);
-    const hotel = Math.max(0, Number(item.hotel) || 0);
-    const representasi = Math.max(0, Number(item.representasi) || 0);
+    const harian = Math.max(0, Math.round(Number(item.harian) || 0));
+    const transport = Math.max(0, Math.round(Number(item.transport) || 0));
+    const bensin = Math.max(0, Math.round(Number(item.bensin) || 0));
+    const hotel = Math.max(0, Math.round(Number(item.hotel) || 0));
+    const representasi = Math.max(0, Math.round(Number(item.representasi) || 0));
     return {
       nama: String(item.nama || '-'),
       nip: String(item.nip || '-'),
@@ -77,24 +83,37 @@ export async function POST(req: NextRequest) {
       const namaPpkVal = String(body.namaPpk || existing.namaPpk);
       const nipPpkVal = String(body.nipPpk || existing.nipPpk);
 
-      await prisma.pembayaran.update({
-        where: { id },
-        data: {
-          detailBiayaJson: JSON.stringify(sanitized),
-          totalKeseluruhan,
-          sumberDana: String(body.sumberDana || existing.sumberDana),
-          akunBelanja: String(body.akunBelanja || existing.akunBelanja),
-          kodeKegiatan: String(body.kodeKegiatan || existing.kodeKegiatan),
-          namaPpk: namaPpkVal,
-          nipPpk: nipPpkVal,
-          namaBendahara: String(body.namaBendahara || existing.namaBendahara),
-          nipBendahara: String(body.nipBendahara || existing.nipBendahara),
-          status: 'Menunggu PPK',
-          catatanPenolakan: '',
-          approvedBy: '',
-          approvedAt: null,
-        },
+      const activePayment = await withLock(lockKey(existing.kodePengajuan), async (tx) => {
+        const active = await tx.pembayaran.findFirst({
+          where: { kodePengajuan: existing.kodePengajuan, status: { not: 'Ditolak' } },
+        });
+        if (active) return active;
+        await tx.pembayaran.update({
+          where: { id },
+          data: {
+            detailBiayaJson: JSON.stringify(sanitized),
+            totalKeseluruhan,
+            sumberDana: String(body.sumberDana || existing.sumberDana),
+            akunBelanja: String(body.akunBelanja || existing.akunBelanja),
+            kodeKegiatan: String(body.kodeKegiatan || existing.kodeKegiatan),
+            namaPpk: namaPpkVal,
+            nipPpk: nipPpkVal,
+            namaBendahara: String(body.namaBendahara || existing.namaBendahara),
+            nipBendahara: String(body.nipBendahara || existing.nipBendahara),
+            status: 'Menunggu PPK',
+            catatanPenolakan: '',
+            approvedBy: '',
+            approvedAt: null,
+          },
+        });
+        return null;
       });
+      if (activePayment) {
+        return NextResponse.json(
+          { ok: false, message: `Perjalanan ini sudah masuk ke proses pembayaran (${activePayment.kodePembayaran}).` },
+          { status: 409 }
+        );
+      }
 
       // Kirim notifikasi email non-blocking ke PPK
       try {
@@ -200,17 +219,27 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      await prisma.pembayaran.update({
-        where: { id },
-        data: {
-          status: statusBaru,
-          detailBiayaJson: finalDetailJson,
-          totalKeseluruhan: finalTotal,
-          catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
-          approvedBy: session.namaLengkap,
-          approvedAt: new Date(),
-        },
+      const blocked = await withLock(lockKey(existing.kodePengajuan), async (tx) => {
+        const paid =
+          statusBaru === 'Disetujui' &&
+          (await tx.pembayaran.findFirst({
+            where: { kodePengajuan: existing.kodePengajuan, status: 'Disetujui', id: { not: id } },
+          }));
+        if (paid) return `Perjalanan ini sudah dibayar lewat ${paid.kodePembayaran}. Tolak pembayaran ganda ini.`;
+        const { count } = await tx.pembayaran.updateMany({
+          where: { id, status: existing.status, updatedAt: existing.updatedAt },
+          data: {
+            status: statusBaru,
+            detailBiayaJson: finalDetailJson,
+            totalKeseluruhan: finalTotal,
+            catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
+            approvedBy: session.namaLengkap,
+            approvedAt: new Date(),
+          },
+        });
+        return count === 0 ? 'Pembayaran ini baru saja diubah pengguna lain. Muat ulang lalu periksa kembali.' : null;
       });
+      if (blocked) return NextResponse.json({ ok: false, message: blocked }, { status: 409 });
 
       // Catatan: Pagu DIPA di SIMKAS TIDAK dikurangi otomatis oleh PERDANA.
       // Realisasi di SIMKAS hanya bertambah saat kuitansi dicatat langsung di aplikasi SIMKAS.
@@ -294,20 +323,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Cegah pengajuan pembayaran ganda untuk perjalanan yang sama
-    const existingPayment = await prisma.pembayaran.findFirst({
-      where: {
-        kodePengajuan,
-        status: { not: 'Ditolak' },
-      },
-    });
-    if (existingPayment) {
-      return NextResponse.json(
-        { ok: false, message: `Perjalanan ${kodePengajuan} sudah masuk ke proses pembayaran (${existingPayment.kodePembayaran}).` },
-        { status: 400 }
-      );
-    }
-
     // Verify Laporan TTD Basah is complete
     const completedReports = await prisma.laporan.findMany({
       where: { status: { contains: 'Selesai' } },
@@ -327,27 +342,62 @@ export async function POST(req: NextRequest) {
 
     const sanitized = sanitizeBiayaList(detailBiayaRaw);
     const totalKeseluruhan = sanitized.reduce((sum, item) => sum + item.total, 0);
-    const kodePembayaran = await generateNextCode('pembayaran', 'PMB');
+    if (totalKeseluruhan <= 0) {
+      return NextResponse.json(
+        { ok: false, message: 'Total biaya pembayaran harus lebih besar dari Rp 0.' },
+        { status: 400 }
+      );
+    }
+
+    // PPK tidak boleh menyetujui ajuannya sendiri, jadi tanpa PPK lain ajuan ini akan macet selamanya.
+    const activeUsers = await prisma.user.findMany({ where: { statusData: 'ACTIVE' } });
+    if (!activeUsers.some((u) => isPpkUser(u) && u.id !== session.id)) {
+      return NextResponse.json(
+        { ok: false, message: 'Tidak ada PPK lain yang dapat menyetujui. Minta Bendahara atau Admin yang mengajukan.' },
+        { status: 400 }
+      );
+    }
+
     const namaPpkVal = String(body.namaPpk || 'NANANG SETIADI, S.Sos');
     const nipPpkVal = String(body.nipPpk || '19740210 200212 1 005');
 
-    await prisma.pembayaran.create({
-      data: {
-        kodePembayaran,
-        kodePengajuan,
-        detailBiayaJson: JSON.stringify(sanitized),
-        totalKeseluruhan,
-        sumberDana: String(body.sumberDana || 'APBN (DIPA KPU)'),
-        akunBelanja: String(body.akunBelanja || '524111'),
-        kodeKegiatan: String(body.kodeKegiatan || '-'),
-        namaPpk: namaPpkVal,
-        nipPpk: nipPpkVal,
-        namaBendahara: String(body.namaBendahara || 'ERI SOPYAN'),
-        nipBendahara: String(body.nipBendahara || '19740705 201407 1 003'),
-        status: 'Menunggu PPK',
-        createdBy: session.namaLengkap,
-      },
-    });
+    const result = await createWithNextCode('pembayaran', 'PMB', (kodePembayaran) =>
+      withLock(lockKey(kodePengajuan), async (tx) => {
+        const existing = await tx.pembayaran.findFirst({ where: { kodePengajuan }, orderBy: { id: 'desc' } });
+        if (existing) return { existing };
+        await tx.pembayaran.create({
+          data: {
+            kodePembayaran,
+            kodePengajuan,
+            detailBiayaJson: JSON.stringify(sanitized),
+            totalKeseluruhan,
+            sumberDana: String(body.sumberDana || 'APBN (DIPA KPU)'),
+            akunBelanja: String(body.akunBelanja || '524111'),
+            kodeKegiatan: String(body.kodeKegiatan || '-'),
+            namaPpk: namaPpkVal,
+            nipPpk: nipPpkVal,
+            namaBendahara: String(body.namaBendahara || 'ERI SOPYAN'),
+            nipBendahara: String(body.nipBendahara || '19740705 201407 1 003'),
+            status: 'Menunggu PPK',
+            createdBy: session.namaLengkap,
+          },
+        });
+        return { kodePembayaran };
+      })
+    );
+    if (!result.kodePembayaran) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            result.existing?.status === 'Ditolak'
+              ? `Pembayaran ${result.existing.kodePembayaran} untuk perjalanan ini ditolak PPK. Perbaiki lewat tombol Ajukan Ulang.`
+              : `Perjalanan ${kodePengajuan} sudah masuk ke proses pembayaran (${result.existing?.kodePembayaran}).`,
+        },
+        { status: 400 }
+      );
+    }
+    const kodePembayaran = result.kodePembayaran;
 
     // Kirim notifikasi email non-blocking ke PPK agar segera memverifikasi nominal
     try {

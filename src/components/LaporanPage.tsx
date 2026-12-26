@@ -346,6 +346,16 @@ export default function LaporanPage({
                           <ExternalLink className="w-3.5 h-3.5" /> Bukti Transport
                         </a>
                       )}
+                      {l.lainDocId && (
+                        <a
+                          href={`/api/documents/${l.lainDocId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-semibold text-blue-700 hover:underline inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Bukti Lainnya
+                        </a>
+                      )}
                       {l.finalTtdDocId && (
                         <a
                           href={`/api/documents/${l.finalTtdDocId}`}
@@ -524,7 +534,6 @@ export default function LaporanPage({
                   <label className="block border-2 border-dashed border-red-200 rounded-xl p-4 text-center hover:bg-red-50/40 cursor-pointer">
                     <input
                       type="file"
-                      required
                       accept=".jpg,.jpeg,.png,.pdf"
                       className="hidden"
                       onChange={(e) => setFileFoto(e.target.files?.[0] || null)}

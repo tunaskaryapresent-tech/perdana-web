@@ -22,6 +22,7 @@ import {
   formatTanggalSingkat,
   hitungLamaHari,
   isUserParticipantInTrip,
+  tanggalHariIni,
 } from '@/lib/perdana';
 import type { DashboardStats, LaporanItem, MenuId, PegawaiItem, PengajuanItem } from '@/lib/types';
 import ScheduleCalendar from './ScheduleCalendar';
@@ -109,7 +110,7 @@ export default function DashboardPage({
   const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
   const [chartMode, setChartMode] = useState<ChartMetricMode>('usulan');
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = tanggalHariIni();
 
   const completedReportCodes = useMemo(() => {
     const set = new Set<string>();
