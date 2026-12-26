@@ -11,7 +11,7 @@ Dimigrasi penuh dari **Google Apps Script + Google Sheets / Baserow** ke arsitek
 3. **Pengajuan Perjalanan Dinas**:
    - Pengurutan peserta otomatis mengikuti **hierarki resmi KPU** (Ketua → Anggota → Sekretaris → Kasubbag → PNS Fungsional → PNS Pelaksana → PPPK → Non-ASN).
    - **Deteksi Bentrok Jadwal Real-Time** lintas seluruh pengajuan aktif lengkap dengan modal konfirmasi.
-   - Persetujuan berjenjang (`Sekretariat` oleh Sekretaris/Admin, `Komisioner` oleh Admin) dengan penomoran otomatis **`{no}/RT.02.1-ST/{bulan}/{tahun}`** & **`-SPD/`**.
+   - Persetujuan berjenjang (`Sekretariat` oleh Sekretaris/Admin, `Komisioner` oleh Admin) dengan penomoran otomatis **`{no}/RT.02.1-ST/3202/{tahun}`** & **`-SPD/`**, mulai dari 1 setiap tahun (sejak 2027 satu urutan untuk kedua kategori).
    - Cetak / PDF resmi **Surat Tugas (ST)** (penandatangan dinamis Ketua tanpa NIP / Sekretaris dengan NIP) dan **SPPD** multi-halaman per peserta.
 4. **Pembayaran Perjalanan Dinas (PMK SBM)**:
    - Terkunci otomatis hingga Laporan TTD Basah berstatus Selesai.
@@ -47,6 +47,19 @@ Dimigrasi penuh dari **Google Apps Script + Google Sheets / Baserow** ke arsitek
 - **Pendaftar baru**: aktif setelah verifikasi email dan disetujui Admin di **Data Pegawai**.
 
 Wewenang menyetujui berasal dari **Peran Sistem** (Admin, Ketua, Sekretaris, PPK), bukan dari teks jabatan.
+
+## Tes Otomatis
+
+Tes menjalankan aplikasi dengan database sekali pakai di PostgreSQL lokal dan email tiruan:
+
+```bash
+npx next build
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres npm test
+```
+
+## Aplikasi Android
+
+Workflow **Build PERDANA Android APK** membutuhkan secret `PERDANA_KEYSTORE_BASE64` dan `PERDANA_KEYSTORE_PASS`. Simpan cadangannya: tanpa kunci yang sama, pembaruan tidak bisa dipasang di atas versi lama. Naikkan `versionCode` di setiap rilis.
 
 ## Deploy ke Vercel
 
