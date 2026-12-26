@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/app-data';
 import { createWithNextCode, withLock } from '@/lib/db-guard';
+import { MAX_FOTO_LAPORAN, MIN_FOTO_LAPORAN } from '@/lib/foto-laporan';
 import { isUserParticipantInTrip } from '@/lib/perdana';
 
 export async function POST(req: NextRequest) {
@@ -110,8 +111,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, message: 'Deskripsi hasil kegiatan wajib diisi.' }, { status: 400 });
     }
 
-    if (!Number(body.fotoDocId)) {
-      return NextResponse.json({ ok: false, message: 'Dokumentasi kegiatan wajib diunggah.' }, { status: 400 });
+    const fotoIds: number[] = Array.isArray(body.fotoDocIds)
+      ? [...new Set<number>(body.fotoDocIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0))]
+      : [];
+    if (fotoIds.length < MIN_FOTO_LAPORAN || fotoIds.length > MAX_FOTO_LAPORAN) {
+      return NextResponse.json(
+        { ok: false, message: `Unggah minimal ${MIN_FOTO_LAPORAN} dan maksimal ${MAX_FOTO_LAPORAN} foto kegiatan.` },
+        { status: 400 }
+      );
+    }
+    const fotoDocs = await prisma.document.findMany({
+      where: {
+        id: { in: fotoIds },
+        category: 'DOKUMENTASI',
+        uploadedBy: session.namaLengkap,
+        mimeType: { startsWith: 'image/' },
+      },
+      select: { id: true, fileName: true },
+    });
+    if (fotoDocs.length !== fotoIds.length) {
+      return NextResponse.json(
+        { ok: false, message: 'Foto kegiatan harus berupa JPG, PNG, atau WEBP. Silakan unggah ulang.' },
+        { status: 400 }
+      );
     }
 
     const selectedTrips = await prisma.pengajuan.findMany({
@@ -145,8 +167,10 @@ export async function POST(req: NextRequest) {
             pengajuanIds: selectedTrips.map((t) => t.kodePengajuan).join(','),
             judulGabungan,
             deskripsi,
-            fotoDocId: Number(body.fotoDocId),
-            fotoFileName: String(body.fotoFileName || ''),
+            fotoDocId: fotoIds[0],
+            fotoFileName: fotoDocs.find((d) => d.id === fotoIds[0])?.fileName || '',
+            foto2DocId: fotoIds[1],
+            foto3DocId: fotoIds[2] ?? null,
             hotelDocId: body.hotelDocId ? Number(body.hotelDocId) : null,
             hotelFileName: String(body.hotelFileName || ''),
             bensinDocId: body.bensinDocId ? Number(body.bensinDocId) : null,

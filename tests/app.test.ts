@@ -41,9 +41,20 @@ const putuskan = (client: Client, id: number, status = 'Disetujui') =>
 const unggah = (client: Client, base64Data = PDF) =>
   client('/api/documents', { fileName: 'scan.pdf', mimeType: 'application/pdf', base64Data, category: 'SCAN_TTD' });
 
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString('base64');
+
+async function unggahFoto(client: Client, jumlah: number, base64Data = PNG): Promise<number[]> {
+  const ids: number[] = [];
+  for (let i = 0; i < jumlah; i++) {
+    const res = await client('/api/documents', { fileName: `foto${i + 1}.png`, base64Data, category: 'DOKUMENTASI' });
+    assert.equal(res.status, 200, res.text);
+    ids.push(res.body.data.id);
+  }
+  return ids;
+}
+
 async function selesaikanLaporan(client: Client, kodePengajuan: string) {
-  const foto = await unggah(client);
-  const buat = await client('/api/laporan', { pengajuanIds: [kodePengajuan], deskripsi: 'Hasil kegiatan', fotoDocId: foto.body.data.id });
+  const buat = await client('/api/laporan', { pengajuanIds: [kodePengajuan], deskripsi: 'Hasil kegiatan', fotoDocIds: await unggahFoto(client, 2) });
   assert.equal(buat.status, 200, buat.text);
   const laporan = await app.db.laporan.findUniqueOrThrow({ where: { kodeLaporan: buat.body.kodeLaporan } });
   const doc = await unggah(client);
@@ -188,8 +199,7 @@ describe('email pengajuan', () => {
 test('laporan hanya selesai oleh pihak terkait dengan scan yang benar', async () => {
   const trip = await buatPengajuan(pegawai, 'Laporan', '2027-03-06');
   await putuskan(sekretaris, trip.id);
-  const foto = await unggah(pegawai);
-  const buat = await pegawai('/api/laporan', { pengajuanIds: [trip.kodePengajuan], deskripsi: 'x', fotoDocId: foto.body.data.id });
+  const buat = await pegawai('/api/laporan', { pengajuanIds: [trip.kodePengajuan], deskripsi: 'x', fotoDocIds: await unggahFoto(pegawai, 2) });
   const { id } = await app.db.laporan.findUniqueOrThrow({ where: { kodeLaporan: buat.body.kodeLaporan } });
   const kirim = (c: Client, finalTtdDocId: number) => c('/api/laporan', { action: 'uploadTtd', id, finalTtdDocId });
 
@@ -197,6 +207,26 @@ test('laporan hanya selesai oleh pihak terkait dengan scan yang benar', async ()
   assert.equal((await kirim(pegawaiLain, (await unggah(pegawaiLain)).body.data.id)).status, 403);
   const html = Buffer.from('<html><script>1</script></html>').toString('base64');
   assert.equal((await unggah(pegawai, html)).status, 400, 'HTML menyamar sebagai PDF');
+});
+
+test('laporan: 2 foto wajib, foto ke-3 opsional', async () => {
+  const trip = await buatPengajuan(pegawai, 'Foto', '2027-05-20');
+  await putuskan(sekretaris, trip.id);
+  const buat = (fotoDocIds: number[]) =>
+    pegawai('/api/laporan', { pengajuanIds: [trip.kodePengajuan], deskripsi: 'x', fotoDocIds });
+  const foto = await unggahFoto(pegawai, 4);
+
+  assert.equal((await buat([])).status, 400);
+  assert.equal((await buat([foto[0]])).status, 400);
+  assert.equal((await buat([foto[0], foto[0]])).status, 400, 'foto yang sama dihitung satu');
+  assert.equal((await buat(foto)).status, 400, 'lebih dari 3');
+  assert.equal((await buat([foto[0], ...(await unggahFoto(pegawai, 1, PDF))])).status, 400, 'PDF bukan foto');
+  assert.equal((await buat([foto[0], ...(await unggahFoto(pegawaiLain, 1))])).status, 400, 'foto milik orang lain');
+
+  const res = await buat([foto[2], foto[0], foto[1]]);
+  assert.equal(res.status, 200, res.text);
+  const laporan = (await data()).laporan.find((l: { kodeLaporan: string }) => l.kodeLaporan === res.body.kodeLaporan);
+  assert.deepEqual([laporan.fotoDocId, laporan.foto2DocId, laporan.foto3DocId], [foto[2], foto[0], foto[1]]);
 });
 
 test('pembayaran: pengaju, nama di formulir, dan Admin tidak bisa menyetujui', async () => {

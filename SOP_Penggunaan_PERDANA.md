@@ -11,7 +11,7 @@
    - Setelah disetujui, sistem menerbitkan **Nomor ST & SPPD otomatis** dan dokumen **ST** serta **SPPD** per peserta siap dicetak/simpan PDF.
 3. **Laporan Perjalanan Dinas**:
    - Setelah kegiatan selesai, pilih 1–2 perjalanan disetujui pada menu **Laporan Perjalanan → Buat Laporan Baru**.
-   - Lengkapi uraian kegiatan dan unggah foto dokumentasi (wajib) beserta bukti hotel/BBM (opsional).
+   - Lengkapi uraian kegiatan dan unggah foto kegiatan (2 foto wajib, foto ke-3 opsional; JPG, PNG, atau WEBP) beserta bukti hotel/BBM (opsional).
    - Cetak **Draft Laporan**, tanda tangani basah, lalu unggah hasil pindai melalui tombol **Upload Scan TTD Basah** agar status berubah menjadi **Selesai (Telah di-TTD)**.
 4. **Pembayaran (RPD & Kuitansi PMK SBM)**:
    - Hanya perjalanan dengan Laporan **Selesai (Telah di-TTD)** yang muncul di menu **Pembayaran → Ajukan Pembayaran Baru**.
