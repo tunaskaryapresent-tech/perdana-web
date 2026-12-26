@@ -4,6 +4,8 @@
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>PERDANA</AssemblyName>
     <RootNamespace>Perdana</RootNamespace>
+    <!-- Harus ditulis. Tanpa ini SDK di Windows hanya menyertakan WebView2Loader.dll 32-bit, dan aplikasi gagal dibuka di Windows 64-bit. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <LangVersion>10</LangVersion>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

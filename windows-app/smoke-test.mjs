@@ -65,12 +65,19 @@ async function close(app) {
 
 assert.equal(spawnSync(setup, ['/S']).status, 0, 'pemasangan gagal');
 assert.ok(existsSync(exe));
+for (const arch of ['x86', 'x64', 'arm64']) {
+  assert.ok(existsSync(path.join(installDir, 'runtimes', `win-${arch}`, 'native', 'WebView2Loader.dll')), `WebView2Loader.dll ${arch} tidak ikut terpasang`);
+}
 
 let app = start('--remote-debugging-port=9222');
 const browser = await waitFor(() => chromium.connectOverCDP('http://127.0.0.1:9222').catch((e) => { lastError = e; }), 'WebView2 aktif');
 const context = browser.contexts()[0];
 const page = await waitFor(() => context.pages().find((p) => p.url().startsWith(HOME)), 'halaman PERDANA terbuka');
 await page.locator('input[type="password"]').first().waitFor({ timeout: 30_000 });
+// Runner bisa punya WebView2Loader.dll sendiri di PATH, padahal komputer pengguna tidak.
+const loader = powershell(`(Get-Process -Id ${app.pid}).Modules | Where-Object ModuleName -eq 'WebView2Loader.dll' | ForEach-Object FileName`);
+console.log(`WebView2Loader.dll: ${loader}`);
+assert.ok(loader.toLowerCase().startsWith(installDir.toLowerCase()), 'WebView2Loader.dll harus berasal dari folder PERDANA');
 assert.match(await page.evaluate(() => navigator.userAgent), /PERDANA-Windows\/\d/);
 await sleep(3000);
 captureDesktop('1-masuk.png');
