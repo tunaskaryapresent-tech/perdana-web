@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 import { appendAuditLog } from '@/lib/app-data';
+import { ambilDasarSt } from '@/lib/dasar-st-db';
 import { createWithNextCode } from '@/lib/db-guard';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
 import { terbitkanNomorSt } from '@/lib/nomor-st';
@@ -399,6 +400,8 @@ export async function POST(req: NextRequest) {
             status: statusBaru,
             nomorSt,
             nomorSppd,
+            // Dasar disimpan bersama ST agar perubahan berikutnya tidak mengubah ST yang sudah terbit
+            ...(statusBaru === 'Disetujui' ? { dasarSt: (await ambilDasarSt()).join('\n') } : {}),
             catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
             approvedBy: session.namaLengkap,
             approvedAt: new Date(),

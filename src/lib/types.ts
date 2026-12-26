@@ -57,6 +57,7 @@ export interface PengajuanItem {
   status: string;
   nomorSt: string;
   nomorSppd: string;
+  dasarSt: string;
   undanganDocId: number | null;
   undanganFileName: string;
   createdBy: string;
@@ -186,6 +187,8 @@ export interface AppDataPayload {
   laporan: LaporanItem[];
   pembayaran: PembayaranItem[];
   roleMap: Record<string, MenuId[]>;
+  /** Butir Dasar yang berlaku untuk Surat Tugas berikutnya. */
+  dasarSt: string[];
   logs: AuditLogItem[];
   stats: DashboardStats;
 }
