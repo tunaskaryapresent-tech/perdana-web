@@ -97,11 +97,13 @@ export function buildBpkRowsFromTrips(
       const namaTanpaGelar = stripGelarNama(namaLengkap);
 
       // Cari rincian biaya peserta ini pada Pembayaran (jika sudah dibayarkan)
-      const biayaPst = pmb?.detailBiaya.find((b) => {
-        const cleanB = b.nama.trim().toLowerCase();
-        const cleanN = namaLengkap.trim().toLowerCase();
-        return cleanB === cleanN || cleanB.includes(cleanN) || cleanN.includes(cleanB);
-      });
+      const biayaPst =
+        pmb?.detailBiaya.find((b) => b.nama.trim().toLowerCase() === namaLengkap.trim().toLowerCase()) ||
+        pmb?.detailBiaya.find((b) => {
+          const cleanB = b.nama.trim().toLowerCase();
+          const cleanN = namaLengkap.trim().toLowerCase();
+          return cleanB === cleanN || cleanB.includes(cleanN) || cleanN.includes(cleanB);
+        });
 
       const totalTerima = isDibayar && biayaPst && biayaPst.total > 0 ? biayaPst.total : '';
       const tiket = isDibayar && biayaPst && biayaPst.transport > 0 ? biayaPst.transport : '';

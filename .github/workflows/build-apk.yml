@@ -30,27 +30,23 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Android Release Signing Keystore
+      # Kunci harus selalu sama. Android menolak pembaruan yang ditandatangani dengan kunci berbeda.
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PERDANA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.PERDANA_KEYSTORE_PASS }}
         run: |
-          keytool -genkeypair -v \
-            -keystore ${{ runner.temp }}/perdana-release.jks \
-            -storetype PKCS12 \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -alias perdana \
-            -storepass perdana2026kpu \
-            -keypass perdana2026kpu \
-            -dname "CN=PERDANA KPU Kabupaten Sukabumi, OU=Sekretariat Satker 657012, O=KPU Kabupaten Sukabumi, L=Cibadak, ST=Jawa Barat, C=ID"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::Secret PERDANA_KEYSTORE_BASE64 dan PERDANA_KEYSTORE_PASS belum diisi di Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/perdana-release.p12"
 
       - name: Build Signed Release APK
         env:
-          PERDANA_KEYSTORE_PATH: ${{ runner.temp }}/perdana-release.jks
-          PERDANA_KEYSTORE_PASS: perdana2026kpu
-          PERDANA_KEY_ALIAS: perdana
-          PERDANA_KEY_PASS: perdana2026kpu
-        run: |
-          gradle -p android-app assembleRelease --no-daemon
+          PERDANA_KEYSTORE_PATH: ${{ runner.temp }}/perdana-release.p12
+          PERDANA_KEYSTORE_PASS: ${{ secrets.PERDANA_KEYSTORE_PASS }}
+        run: gradle -p android-app assembleRelease --no-daemon
 
       - name: Prepare APK Output
         run: |
@@ -66,19 +62,19 @@ jobs:
           retention-days: 90
 
       - name: Publish Public GitHub Release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2-android
-          name: PERDANA Android APK (v2.2)
+          tag_name: v2.3-android
+          name: PERDANA Android APK (v2.3)
           body: |
             ## PERDANA — KPU Kabupaten Sukabumi (Satker 657012) untuk Android
 
             Aplikasi Android resmi untuk mengakses **PERDANA** (`https://perdana-web.vercel.app/`).
 
-            ### Pembaruan v2.2
-            - **Layar Pembuka (Splash Screen) Baru**: Tampilan masuk aplikasi lebih modern dan rapi
-            - **Fitur Chat Internal**: Mendukung **Chat Grup** & **Chat Pribadi** antar pegawai
-            - **Performa Lebih Ringan**: Memuat lebih cepat di HP maupun desktop tanpa animasi loading berat
-            - **Notifikasi Native Android** untuk perjalanan dinas, persetujuan nominal PPK, & pengingat H+3/H+5
+            ### Pembaruan v2.3
+            - Aplikasi kini memakai kunci tanda tangan tetap, sehingga versi berikutnya bisa dipasang langsung di atas versi ini.
+
+            **Sekali ini saja:** hapus (uninstall) PERDANA versi lama sebelum memasang v2.3. Data tersimpan di server dan tidak ikut terhapus.
           files: dist-apk/PERDANA-KPU-Sukabumi.apk
           make_latest: true

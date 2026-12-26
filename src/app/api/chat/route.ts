@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
 
@@ -17,17 +18,21 @@ function canAccessRoom(room: { type: string; memberIds: string }, userId: number
   return members.includes(userId);
 }
 
+/** Aman bila dua pengguna membuka ruang yang sama secara bersamaan. */
+async function createRoomOnce(data: Prisma.ChatRoomCreateManyInput) {
+  await prisma.chatRoom.createMany({ data, skipDuplicates: true });
+  return prisma.chatRoom.findUniqueOrThrow({ where: { kodeRoom: data.kodeRoom } });
+}
+
 async function ensureDefaultForumRoom() {
   const existing = await prisma.chatRoom.findUnique({ where: { kodeRoom: 'GRP-FORUM' } });
   if (existing) return existing;
-  return prisma.chatRoom.create({
-    data: {
-      kodeRoom: 'GRP-FORUM',
-      type: 'GROUP',
-      name: 'Forum PERDANA KPU Sukabumi',
-      memberIds: '',
-      createdBy: 'SYSTEM',
-    },
+  return createRoomOnce({
+    kodeRoom: 'GRP-FORUM',
+    type: 'GROUP',
+    name: 'Forum PERDANA KPU Sukabumi',
+    memberIds: '',
+    createdBy: 'SYSTEM',
   });
 }
 
@@ -160,14 +165,12 @@ export async function POST(req: NextRequest) {
       const kodeRoom = `DM-${a}-${b}`;
       let room = await prisma.chatRoom.findUnique({ where: { kodeRoom } });
       if (!room) {
-        room = await prisma.chatRoom.create({
-          data: {
-            kodeRoom,
-            type: 'DIRECT',
-            name: `${session.nama} & ${targetUser.namaBelakang || targetUser.namaLengkap}`,
-            memberIds: `${a},${b}`,
-            createdBy: session.namaLengkap,
-          },
+        room = await createRoomOnce({
+          kodeRoom,
+          type: 'DIRECT',
+          name: `${session.nama} & ${targetUser.namaBelakang || targetUser.namaLengkap}`,
+          memberIds: `${a},${b}`,
+          createdBy: session.namaLengkap,
         });
       }
 

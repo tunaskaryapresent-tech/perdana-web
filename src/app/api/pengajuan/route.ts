@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
-import { appendAuditLog, generateNextCode } from '@/lib/app-data';
+import { appendAuditLog } from '@/lib/app-data';
+import { createWithNextCode } from '@/lib/db-guard';
 import { sendPerdanaNotificationEmail } from '@/lib/mailer';
+import { terbitkanNomorSt } from '@/lib/nomor-st';
 import { getVerificationUrl } from '@/lib/notifications';
 import {
   cariUserDiList,
@@ -11,27 +13,12 @@ import {
   isKetuaUser,
   isKomisionerUser,
   isSekretarisUser,
+  isTanggalIso,
+  normalizeKategori,
   parseDaftarPeserta,
   sortPesertaByHierarki,
 } from '@/lib/perdana';
 import type { PengajuanItem } from '@/lib/types';
-
-/**
- * Nomor urut ST berikutnya untuk satu kategori. Penghitung disimpan terpisah dan dinaikkan secara
- * atomik, sehingga nomor tidak terpakai dua kali saat pengajuan dihapus atau disetujui bersamaan.
- */
-async function nextNomorUrutSt(kategori: string): Promise<number> {
-  const issued = await prisma.pengajuan.findMany({
-    where: { kategori, nomorSt: { not: '' } },
-    select: { nomorSt: true },
-  });
-  const highest = issued.reduce((max, p) => Math.max(max, parseInt(p.nomorSt, 10) || 0), 0);
-  const rows = await prisma.$queryRaw<{ last: number }[]>`
-    INSERT INTO "NomorCounter" ("key", "last") VALUES (${`ST:${kategori}`}, ${highest + 1})
-    ON CONFLICT ("key") DO UPDATE SET "last" = GREATEST("NomorCounter"."last", ${highest}) + 1
-    RETURNING "last"`;
-  return Number(rows[0].last);
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -167,7 +154,7 @@ export async function POST(req: NextRequest) {
       }
 
       const judul = String(body.judul || '').trim();
-      const kategori = String(body.kategori || 'Sekretariat').trim();
+      const kategori = normalizeKategori(body.kategori);
       const tujuan = String(body.tujuan || '').trim();
       const deskripsi = String(body.deskripsi || '').trim();
       const tglBerangkat = String(body.tglBerangkat || '').trim();
@@ -184,6 +171,9 @@ export async function POST(req: NextRequest) {
           { ok: false, message: 'Judul, tujuan, tanggal berangkat/kembali, dan minimal 1 peserta wajib diisi.' },
           { status: 400 }
         );
+      }
+      if (!isTanggalIso(tglBerangkat) || !isTanggalIso(tglKembali)) {
+        return NextResponse.json({ ok: false, message: 'Tanggal berangkat/kembali tidak valid.' }, { status: 400 });
       }
       if (new Date(tglKembali) < new Date(tglBerangkat)) {
         return NextResponse.json(
@@ -369,7 +359,7 @@ export async function POST(req: NextRequest) {
           existing.kodePengajuan,
           mappedUsersApprove
         );
-        if (conflicts.length > 0 && !body.allowOverlap) {
+        if (conflicts.length > 0 && !(body.allowOverlap && session.role === 'Admin')) {
           const sample = conflicts[0];
           return NextResponse.json(
             {
@@ -382,29 +372,42 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Klaim status lebih dulu agar dua persetujuan bersamaan tidak menerbitkan dua nomor ST
+      const claimed = await prisma.pengajuan.updateMany({
+        where: { id, status: existing.status, updatedAt: existing.updatedAt },
+        data: { status: statusBaru },
+      });
+      if (claimed.count === 0) {
+        return NextResponse.json(
+          { ok: false, message: 'Pengajuan ini baru saja diubah pengguna lain. Muat ulang lalu periksa kembali.' },
+          { status: 409 }
+        );
+      }
+
       let nomorSt = existing.nomorSt;
       let nomorSppd = existing.nomorSppd;
 
-      if (statusBaru === 'Disetujui' && !nomorSt) {
-        // Nomor ST & SPD dipisahkan tersendiri untuk kategori Komisioner vs Sekretariat
-        const noUrut = await nextNomorUrutSt(existing.kategori);
-        const now = new Date();
-        const tahun = now.getFullYear();
-        nomorSt = `${noUrut}/RT.02.1-ST/3202/${tahun}`;
-        nomorSppd = `${noUrut}/RT.02.1-SPD/3202/${tahun}`;
-      }
+      try {
+        if (statusBaru === 'Disetujui' && !nomorSt) {
+          // Aturan urutan nomor (per tahun, dan bersama sejak 2027) ada di lib/nomor-st
+          ({ nomorSt, nomorSppd } = await terbitkanNomorSt(existing.kategori));
+        }
 
-      await prisma.pengajuan.update({
-        where: { id },
-        data: {
-          status: statusBaru,
-          nomorSt,
-          nomorSppd,
-          catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
-          approvedBy: session.namaLengkap,
-          approvedAt: new Date(),
-        },
-      });
+        await prisma.pengajuan.update({
+          where: { id },
+          data: {
+            status: statusBaru,
+            nomorSt,
+            nomorSppd,
+            catatanPenolakan: statusBaru === 'Ditolak' ? catatanPenolakan : '',
+            approvedBy: session.namaLengkap,
+            approvedAt: new Date(),
+          },
+        });
+      } catch (err) {
+        await prisma.pengajuan.update({ where: { id }, data: { status: existing.status } });
+        throw err;
+      }
 
       // Kirim notifikasi email otomatis ke peserta (non-blocking) saat ST disetujui
       if (statusBaru === 'Disetujui') {
@@ -467,7 +470,7 @@ export async function POST(req: NextRequest) {
 
     // Create new pengajuan
     const judul = String(body.judul || '').trim();
-    const kategori = String(body.kategori || 'Sekretariat').trim();
+    const kategori = normalizeKategori(body.kategori);
     const tujuan = String(body.tujuan || '').trim();
     const deskripsi = String(body.deskripsi || '').trim();
     const tglBerangkat = String(body.tglBerangkat || '').trim();
@@ -486,6 +489,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!isTanggalIso(tglBerangkat) || !isTanggalIso(tglKembali)) {
+      return NextResponse.json({ ok: false, message: 'Tanggal berangkat/kembali tidak valid.' }, { status: 400 });
+    }
     if (new Date(tglKembali) < new Date(tglBerangkat)) {
       return NextResponse.json(
         { ok: false, message: 'Tanggal kembali tidak boleh lebih awal dari tanggal berangkat.' },
@@ -562,28 +568,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const kodePengajuan = await generateNextCode('pengajuan', 'PJN');
     const statusAwal = kategori === 'Sekretariat' ? 'Menunggu Sekretaris' : 'Menunggu Admin';
 
-    await prisma.pengajuan.create({
-      data: {
-        kodePengajuan,
-        judul,
-        kategori,
-        tujuan,
-        deskripsi,
-        tglBerangkat,
-        tglKembali,
-        transportasi,
-        paket,
-        alamat,
-        peserta: sortedPeserta.join('; '),
-        status: statusAwal,
-        undanganDocId: body.undanganDocId ? Number(body.undanganDocId) : null,
-        undanganFileName: String(body.undanganFileName || ''),
-        createdBy: session.namaLengkap,
-      },
-    });
+    const { kodePengajuan } = await createWithNextCode('pengajuan', 'PJN', (kodePengajuan) =>
+      prisma.pengajuan.create({
+        data: {
+          kodePengajuan,
+          judul,
+          kategori,
+          tujuan,
+          deskripsi,
+          tglBerangkat,
+          tglKembali,
+          transportasi,
+          paket,
+          alamat,
+          peserta: sortedPeserta.join('; '),
+          status: statusAwal,
+          undanganDocId: body.undanganDocId ? Number(body.undanganDocId) : null,
+          undanganFileName: String(body.undanganFileName || ''),
+          createdBy: session.namaLengkap,
+        },
+      })
+    );
 
     await appendAuditLog(
       session.kodeUser,

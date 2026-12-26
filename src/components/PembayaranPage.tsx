@@ -165,9 +165,8 @@ export default function PembayaranPage({
           .forEach((c) => validCodes.add(c));
       }
     }
-    const alreadyPaidCodes = new Set(
-      pembayaran.filter((m) => m.status !== 'Ditolak').map((m) => m.kodePengajuan.trim())
-    );
+    // Pembayaran yang ditolak diperbaiki lewat "Ajukan Ulang", bukan dibuat baru
+    const alreadyPaidCodes = new Set(pembayaran.map((m) => m.kodePengajuan.trim()));
     return pengajuan.filter(
       (p) => validCodes.has(p.kodePengajuan) && !alreadyPaidCodes.has(p.kodePengajuan)
     );

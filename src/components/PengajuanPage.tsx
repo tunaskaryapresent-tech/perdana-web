@@ -97,6 +97,7 @@ export default function PengajuanPage({
 
   useEffect(() => {
     if (initialMode === 'create') {
+      resetCreateForm();
       setView('create');
       onModeConsumed?.();
     }
@@ -343,7 +344,11 @@ export default function PengajuanPage({
     executeSavePengajuan();
   }
 
-  async function handleUpdateStatus(statusBaru: 'Disetujui' | 'Ditolak', catatanPenolakan = '') {
+  async function handleUpdateStatus(
+    statusBaru: 'Disetujui' | 'Ditolak',
+    catatanPenolakan = '',
+    allowOverlap = false
+  ) {
     if (!activeDetail) return;
     if (statusBaru === 'Ditolak' && !catatanPenolakan.trim()) {
       onToast('Tuliskan alasan penolakan terlebih dahulu.', 'error');
@@ -358,11 +363,21 @@ export default function PengajuanPage({
           action: 'updateStatus',
           id: activeDetail.id,
           status: statusBaru,
+          ...(allowOverlap ? { allowOverlap: true } : {}),
           ...(statusBaru === 'Ditolak' ? { catatanPenolakan: catatanPenolakan.trim() } : {}),
         }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
+        if (
+          userRole === 'Admin' &&
+          !allowOverlap &&
+          Array.isArray(json.conflicts) &&
+          confirm(`${json.message}\n\nTetap setujui sebagai Admin?`)
+        ) {
+          await handleUpdateStatus(statusBaru, catatanPenolakan, true);
+          return;
+        }
         onToast(json.message || 'Gagal memperbarui status.', 'error');
         return;
       }
@@ -681,7 +696,10 @@ export default function PengajuanPage({
             </button>
             <button
               type="button"
-              onClick={() => setView('list')}
+              onClick={() => {
+                resetCreateForm();
+                setView('list');
+              }}
               className="sm:w-36 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 py-3 rounded-xl text-sm font-semibold"
             >
               Batal
