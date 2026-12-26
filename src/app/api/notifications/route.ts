@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { getChatSummary } from '@/lib/chat';
 import {
   formatTanggalSingkat,
   getLaporanDeadlineStatus,
@@ -43,7 +44,7 @@ export async function GET() {
 
     const todayIso = tanggalHariIni();
 
-    const [actorDb, logs, allUsers, approvedTripsForReminder, completedReports] = await Promise.all([
+    const [actorDb, logs, allUsers, approvedTripsForReminder, completedReports, chat] = await Promise.all([
       prisma.user.findUnique({ where: { id: session.id } }),
       prisma.auditLog.findMany({
         where: { action: { in: RELEVANT_ACTIONS } },
@@ -72,6 +73,7 @@ export async function GET() {
         where: { status: { contains: 'Selesai' } },
         select: { pengajuanIds: true },
       }),
+      getChatSummary(session.id),
     ]);
 
     const currentUser = actorDb || {
@@ -279,7 +281,7 @@ export async function GET() {
     }
 
     const items = [...reminderItems.slice(0, 6), ...eventItems].slice(0, 24);
-    return NextResponse.json({ ok: true, items });
+    return NextResponse.json({ ok: true, items, chat });
   } catch (error) {
     return NextResponse.json(
       { ok: false, message: error instanceof Error ? error.message : String(error) },

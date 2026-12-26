@@ -175,6 +175,121 @@ test('Dasar ST: hanya Admin yang mengubah, dan ST yang sudah terbit tidak ikut b
   assert.match(dasarStPengajuan({ dasarSt: '' })[1], /Nomor 1 Tahun 2022/, 'ST sebelum fitur ini tetap memakai teks lama');
 });
 
+describe('chat', () => {
+  const sync = async (client: Client, body: Record<string, unknown> = {}) => {
+    const res = await client('/api/chat', { action: 'sync', ...body });
+    assert.equal(res.status, 200, res.text);
+    return res.body;
+  };
+  const kirim = async (client: Client, roomId: number, content: string, extra: Record<string, unknown> = {}) => {
+    const res = await client('/api/chat', { action: 'sendMessage', roomId, content, ...extra });
+    assert.equal(res.status, 200, res.text);
+    return res.body.message;
+  };
+  const idUser = async (namaBelakang: string) => (await app.db.user.findFirstOrThrow({ where: { namaBelakang } })).id;
+  const buatGrup = async (client: Client, ...nama: string[]) => {
+    const memberIds = await Promise.all(nama.map(idUser));
+    return (await client('/api/chat', { action: 'createGroup', name: 'Tim Tes', memberIds })).body.roomId as number;
+  };
+  const ruang = (data: { rooms: { id: number; unread: number }[] }, id: number) => data.rooms.find((r) => r.id === id);
+
+  test('belum dibaca, tanda dibaca, dan ringkasan notifikasi', async () => {
+    await Promise.all([sync(pegawai), sync(pegawaiLain)]);
+    const roomId = await buatGrup(pegawai, 'Kelvin');
+    const satu = await kirim(pegawai, roomId, 'Pesan satu');
+    const dua = await kirim(pegawai, roomId, 'Pesan dua');
+
+    assert.equal(ruang(await sync(pegawaiLain), roomId)?.unread, 2);
+    assert.equal(ruang(await sync(pegawai), roomId)?.unread, 0);
+    const notif = (await pegawaiLain('/api/notifications')).body.chat;
+    assert.equal(notif.latest.messageId, dua.id);
+
+    assert.equal(ruang(await sync(pegawaiLain, { roomId, readId: satu.id }), roomId)?.unread, 1);
+    assert.equal(ruang(await sync(pegawaiLain, { roomId, readId: 2147483647 }), roomId)?.unread, 0);
+    await sync(pegawaiLain, { roomId, readId: satu.id });
+    const reads = (await sync(pegawai, { roomId })).reads;
+    assert.deepEqual(reads, [{ userId: await idUser('Kelvin'), lastReadId: dua.id }]);
+  });
+
+  test('riwayat sebelum fitur ini tidak tampil sebagai belum dibaca', async () => {
+    const forum = await app.db.chatRoom.findUniqueOrThrow({ where: { kodeRoom: 'GRP-FORUM' } });
+    await kirim(pegawai, forum.id, 'Pesan lama');
+    await app.db.chatRead.deleteMany({ where: { userId: await idUser('Eri') } });
+    assert.equal(ruang(await sync(bendahara), forum.id)?.unread, 0);
+    await kirim(pegawai, forum.id, 'Pesan baru');
+    assert.equal(ruang(await sync(bendahara), forum.id)?.unread, 1);
+  });
+
+  test('orang luar tidak bisa membaca, mengirim, mencari, atau membuka lampiran', async () => {
+    const roomId = await buatGrup(pegawai, 'Kelvin');
+    const doc = await pegawai('/api/documents', {
+      fileName: 'rahasia.pdf', base64Data: PDF, category: 'CHAT', refCode: `CHAT-${roomId}`,
+    });
+    const docId = doc.body.data.id;
+    await kirim(pegawai, roomId, 'Rahasia', { docId });
+
+    const luar = await sync(bendahara, { roomId });
+    assert.equal(luar.roomId, null);
+    assert.deepEqual([luar.messages, luar.reads, ruang(luar, roomId)], [[], [], undefined]);
+    assert.equal((await bendahara(`/api/chat?roomId=${roomId}&q=Rahasia`)).status, 404);
+    assert.equal((await bendahara('/api/chat', { action: 'sendMessage', roomId, content: 'x' })).status, 403);
+    assert.equal((await bendahara('/api/chat', { action: 'addMembers', roomId, memberIds: [await idUser('Eri')] })).status, 403);
+    assert.equal((await bendahara(`/api/documents/${docId}`)).status, 404);
+    assert.equal((await admin(`/api/documents/${docId}`)).status, 404);
+    assert.equal((await pegawaiLain(`/api/documents/${docId}`)).status, 200);
+    const titip = await bendahara('/api/documents', {
+      fileName: 'x.pdf', base64Data: PDF, category: 'CHAT', refCode: `CHAT-${roomId}`,
+    });
+    assert.equal(titip.status, 403);
+    assert.equal(await app.db.auditLog.count({ where: { keterangan: { contains: 'rahasia.pdf' } } }), 0);
+  });
+
+  test('balas, kirim ulang tanpa ganda, dan hapus pesan sendiri', async () => {
+    const roomId = await buatGrup(pegawai, 'Kelvin');
+    const doc = await pegawai('/api/documents', {
+      fileName: 'foto.pdf', base64Data: PDF, category: 'CHAT', refCode: `CHAT-${roomId}`,
+    });
+    const asli = await kirim(pegawai, roomId, 'Berangkat jam 7', { docId: doc.body.data.id, clientId: 'a1' });
+    const ulang = await kirim(pegawai, roomId, 'Berangkat jam 7', { docId: doc.body.data.id, clientId: 'a1', retry: true });
+    assert.equal(ulang.id, asli.id);
+    const balasan = await kirim(pegawaiLain, roomId, 'Siap', { replyToId: asli.id });
+    assert.equal(balasan.replyTo.content, 'Berangkat jam 7');
+
+    assert.equal((await pegawaiLain('/api/chat', { action: 'deleteMessage', messageId: asli.id })).status, 403);
+    assert.equal((await pegawai('/api/chat', { action: 'deleteMessage', messageId: asli.id })).status, 200);
+    const data = await sync(pegawaiLain, { roomId, afterId: balasan.id, oldestId: asli.id });
+    assert.deepEqual(data.deletedIds, [asli.id]);
+    const isi = (await sync(pegawaiLain, { roomId })).messages;
+    assert.deepEqual([isi[0].content, isi[0].attachment, isi[0].deleted], ['', null, true]);
+    assert.equal(isi[1].replyTo.content, 'Pesan ini telah dihapus');
+    assert.equal(await app.db.document.count({ where: { id: doc.body.data.id } }), 0);
+  });
+
+  test('pesan lama bisa dimuat bertahap dan dicari', async () => {
+    const roomId = await buatGrup(pegawai, 'Kelvin');
+    const senderId = await idUser('Susanti');
+    await app.db.chatMessage.createMany({
+      data: Array.from({ length: 95 }, (_, i) => ({ roomId, senderId, senderName: 'SUSANTI', content: `Isi nomor ${i + 1}.` })),
+    });
+    const awal = await sync(pegawaiLain, { roomId });
+    assert.deepEqual([awal.messages.length, awal.hasOlder], [40, true]);
+    const kedua = (await pegawaiLain(`/api/chat?roomId=${roomId}&beforeId=${awal.messages[0].id}`)).body;
+    const ketiga = (await pegawaiLain(`/api/chat?roomId=${roomId}&beforeId=${kedua.messages[0].id}`)).body;
+    assert.deepEqual([ketiga.messages.length, ketiga.hasOlder, ketiga.messages[0].content], [15, false, 'Isi nomor 1.']);
+    const cari = (await pegawaiLain(`/api/chat?roomId=${roomId}&q=${encodeURIComponent('NOMOR 7.')}`)).body.messages;
+    assert.deepEqual(cari.map((m: { content: string }) => m.content), ['Isi nomor 7.']);
+  });
+
+  test('hanya pembuat grup yang menambah anggota, tanpa menandai riwayat belum dibaca', async () => {
+    const roomId = await buatGrup(pegawai, 'Kelvin');
+    await kirim(pegawai, roomId, 'Riwayat');
+    const memberIds = [await idUser('Eri')];
+    assert.equal((await pegawaiLain('/api/chat', { action: 'addMembers', roomId, memberIds })).status, 403);
+    assert.equal((await pegawai('/api/chat', { action: 'addMembers', roomId, memberIds })).status, 200);
+    assert.equal(ruang(await sync(bendahara), roomId)?.unread, 0);
+  });
+});
+
 test('halaman verifikasi publik tidak menampilkan nama dan tujuan', async () => {
   const trip = await buatPengajuan(pegawai, 'Verifikasi', '2027-03-08');
   const publik = await app.client()(`/verifikasi/${trip.kodePengajuan}`);

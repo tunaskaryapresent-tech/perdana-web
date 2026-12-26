@@ -206,6 +206,8 @@ export interface ChatRoomItem {
   lastSenderName?: string;
   lastMessageAt?: string | null;
   updatedAt: string;
+  unread: number;
+  canManage: boolean;
 }
 
 export interface ChatMessageItem {
@@ -215,4 +217,28 @@ export interface ChatMessageItem {
   senderName: string;
   content: string;
   createdAt: string;
+  clientId: string | null;
+  deleted: boolean;
+  replyTo: { id: number; senderName: string; content: string } | null;
+  attachment: { docId: number; fileName: string; mimeType: string } | null;
+}
+
+export interface ChatReadItem {
+  userId: number;
+  lastReadId: number;
+}
+
+export interface ChatSyncPayload {
+  rooms: ChatRoomItem[];
+  /** Ruang yang isinya disertakan; null bila tidak ada ruang yang bisa dibuka. */
+  roomId: number | null;
+  messages: ChatMessageItem[];
+  hasOlder: boolean;
+  deletedIds: number[];
+  reads: ChatReadItem[];
+}
+
+export interface ChatSummary {
+  unread: number;
+  latest: { messageId: number; roomId: number; roomName: string; senderName: string } | null;
 }

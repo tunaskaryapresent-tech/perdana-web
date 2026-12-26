@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSessionUser } from '@/lib/auth';
+import { CHAT_DOC_CATEGORY, canOpenChatDocument } from '@/lib/chat';
 import { detectDocumentMime } from '@/lib/document-type';
 
 export async function GET(
@@ -20,7 +21,7 @@ export async function GET(
     }
 
     const doc = await prisma.document.findUnique({ where: { id: docId } });
-    if (!doc) {
+    if (!doc || (doc.category === CHAT_DOC_CATEGORY && !(await canOpenChatDocument(doc.refCode, session.id)))) {
       return NextResponse.json({ ok: false, message: 'Dokumen tidak ditemukan.' }, { status: 404 });
     }
 

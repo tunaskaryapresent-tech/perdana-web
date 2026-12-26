@@ -2,9 +2,12 @@
  * Utilitas kompresi gambar otomatis & unggah dokumen aman untuk batas payload Vercel (4.5 MB).
  * Gambar besar (PNG/JPG/WEBP > 600KB) dikompres otomatis di browser ke JPEG tajam <= ~450KB.
  */
-async function compressImageToDataUrl(file: File): Promise<{ dataUrl: string; mimeType: string; fileName: string }> {
+async function compressImageToDataUrl(
+  file: File,
+  { skipBelow = 600 * 1024, maxDim = 1600 }: { skipBelow?: number; maxDim?: number } = {}
+): Promise<{ dataUrl: string; mimeType: string; fileName: string }> {
   const isImage = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type);
-  if (!isImage || file.size <= 600 * 1024) {
+  if (!isImage || file.size <= skipBelow) {
     const dataUrl = await fileToDataUrl(file);
     return { dataUrl, mimeType: file.type || 'application/octet-stream', fileName: file.name };
   }
@@ -15,7 +18,6 @@ async function compressImageToDataUrl(file: File): Promise<{ dataUrl: string; mi
     img.onload = () => {
       try {
         URL.revokeObjectURL(objectUrl);
-        const maxDim = 1600;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           const ratio = Math.min(maxDim / width, maxDim / height);
@@ -76,8 +78,9 @@ function fileToDataUrl(file: File): Promise<string> {
 
 export async function uploadDocumentSafe(
   file: File,
-  category: string
-): Promise<{ id: number; fileName: string }> {
+  category: string,
+  options: { refCode?: string; skipBelow?: number; maxDim?: number } = {}
+): Promise<{ id: number; fileName: string; mimeType: string }> {
   const isImage = /^image\/(jpeg|jpg|png|webp)$/i.test(file.type);
   if (!isImage && file.size > 3 * 1024 * 1024) {
     throw new Error(`Berkas PDF "${file.name}" melebihi batas 3 MB. Silakan kompres PDF terlebih dahulu.`);
@@ -86,7 +89,7 @@ export async function uploadDocumentSafe(
     throw new Error(`Ukuran berkas "${file.name}" terlalu besar (maks. 15 MB sebelum kompresi).`);
   }
 
-  const prepared = await compressImageToDataUrl(file);
+  const prepared = await compressImageToDataUrl(file, options);
   if (prepared.dataUrl.length > 4 * 1024 * 1024) {
     throw new Error(`Berkas "${file.name}" masih melebihi batas unggah server (3 MB).`);
   }
@@ -99,11 +102,12 @@ export async function uploadDocumentSafe(
       mimeType: prepared.mimeType,
       base64Data: prepared.dataUrl,
       category,
+      refCode: options.refCode,
     }),
   });
 
   const rawText = await res.text();
-  let json: { ok?: boolean; message?: string; data?: { id: number; fileName: string } } = {};
+  let json: { ok?: boolean; message?: string; data?: { id: number; fileName: string; mimeType: string } } = {};
   try {
     json = JSON.parse(rawText);
   } catch {
@@ -117,5 +121,5 @@ export async function uploadDocumentSafe(
     throw new Error(json.message || `Gagal mengunggah berkas "${file.name}".`);
   }
 
-  return { id: json.data.id, fileName: json.data.fileName };
+  return { id: json.data.id, fileName: json.data.fileName, mimeType: json.data.mimeType };
 }
